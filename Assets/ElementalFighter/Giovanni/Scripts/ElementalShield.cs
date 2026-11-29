@@ -11,6 +11,13 @@ public class ElementalShield : MonoBehaviour, IDamageable
         currentDurability = statSnapshot.ShieldDurability;
 
         transform.localScale = Vector3.one * statSnapshot.ScaleMultiplier;
+
+        ElementVisuals visuals = GetComponent<ElementVisuals>();
+        if (visuals != null)
+        {
+            visuals.ApplyElement(activeElement);
+        }
+
         Destroy(gameObject, statSnapshot.Lifetime);
     }
 

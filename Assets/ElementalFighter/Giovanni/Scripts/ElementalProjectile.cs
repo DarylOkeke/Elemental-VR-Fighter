@@ -17,6 +17,12 @@ public class ElementalProjectile : MonoBehaviour
 
         transform.localScale = Vector3.one * stats.ScaleMultiplier;
 
+        ElementVisuals visuals = GetComponent<ElementVisuals>();
+        if (visuals != null)
+        {
+            visuals.ApplyElement(activeElement);
+        }
+
         rb = GetComponent<Rigidbody>();
         rb.linearVelocity = direction.normalized * stats.ProjectileSpeed;
 

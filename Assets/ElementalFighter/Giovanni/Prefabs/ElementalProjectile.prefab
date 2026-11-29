@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 4872554940804953848}
   - component: {fileID: 3227130582527838555}
   - component: {fileID: 1919421458065978687}
+  - component: {fileID: 283785049077711080}
   m_Layer: 0
   m_Name: ElementalProjectile
   m_TagString: Untagged
@@ -153,3 +154,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2822a8658075f4b39b6bc0c4d7b8c490, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ElementalProjectile
+--- !u!114 &283785049077711080
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4787034243074380600}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4677ef8e314c143d0b835d2d1561c70d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ElementVisuals
+  targetRenderer: {fileID: 0}
+  fireMaterial: {fileID: 2100000, guid: 769542170765c49bc80010487388776d, type: 2}
+  waterMaterial: {fileID: 2100000, guid: e00b96674584f4c6a8cb07289df5b4f4, type: 2}
+  earthMaterial: {fileID: 2100000, guid: bc376fdbfdd014a118f5b0e96a834beb, type: 2}
+  airMaterial: {fileID: 2100000, guid: d58aac55725ae4dbf97fb85c898e3d3f, type: 2}

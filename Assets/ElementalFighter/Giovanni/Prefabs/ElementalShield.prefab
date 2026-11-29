@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 6810469664459784287}
   - component: {fileID: 1611645929747712862}
   - component: {fileID: 7611509128183662506}
+  - component: {fileID: -4239698144596422145}
   m_Layer: 0
   m_Name: ElementalShield
   m_TagString: Untagged
@@ -125,3 +126,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 11a28042dd399434bb1c54017060490e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ElementalShield
+--- !u!114 &-4239698144596422145
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5753451579721764948}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4677ef8e314c143d0b835d2d1561c70d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ElementVisuals
+  targetRenderer: {fileID: 0}
+  fireMaterial: {fileID: 2100000, guid: 769542170765c49bc80010487388776d, type: 2}
+  waterMaterial: {fileID: 2100000, guid: e00b96674584f4c6a8cb07289df5b4f4, type: 2}
+  earthMaterial: {fileID: 2100000, guid: bc376fdbfdd014a118f5b0e96a834beb, type: 2}
+  airMaterial: {fileID: 2100000, guid: d58aac55725ae4dbf97fb85c898e3d3f, type: 2}
