@@ -32,9 +32,21 @@ public class DashController : MonoBehaviour
             activeDashAction.Dispose();
             activeDashAction = null;
         }
+        StopDash();
+    }
+
+    public void ResetDash()
+    {
+        StopDash();
+        cooldownLeft = 0f;
+    }
+
+    private void StopDash()
+    {
         StopAllCoroutines();
         dashing = false;
     }
+
     private void Update() { cooldownLeft = Mathf.Max(0f, cooldownLeft - Time.deltaTime); }
     private void OnDashPressed(InputAction.CallbackContext context) { TryDash(); }
     public void TryDash()

@@ -125,6 +125,7 @@ public class PracticeArena : MonoBehaviour
         shot.gameObject.SetActive(false);
         dummyStatus = "Ready";
         dummy.material.color = new Color(.95f, .48f, .14f);
+        dash.ResetDash();
         rig.position = new Vector3(0, 0, -3);
         view.transform.localRotation = Quaternion.identity;
         health.ResetHealth();
