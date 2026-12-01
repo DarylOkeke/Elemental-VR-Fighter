@@ -87,7 +87,7 @@ PlayerSettings:
   androidApplicationEntry: 1
   defaultIsNativeResolution: 1
   macRetinaSupport: 1
-  runInBackground: 0
+  runInBackground: 1
   muteOtherAudioSources: 0
   Prepare IOS For Recording: 0
   Force IOS Speakers When Recording: 0
@@ -169,7 +169,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.1
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.UnityTechnologies.com.unity.template.urpblank
+    Android: com.CS417Team.ElementalVRFighter
     Standalone: com.Unity-Technologies.com.unity.template.urp-blank
     iPhone: com.Unity-Technologies.com.unity.template.urp-blank
   buildNumber:
@@ -829,7 +829,25 @@ PlayerSettings:
   webGLCloseOnQuit: 0
   webWasm2023: 1
   webEnableSubmoduleStrippingCompatibility: 0
-  scriptingDefineSymbols: {}
+  scriptingDefineSymbols:
+    Android: PUN_2_OR_NEWER;PHOTON_UNITY_NETWORKING;CROSS_PLATFORM_INPUT;MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4;USE_STICK_CONTROL_THUMBSTICKS
+    EmbeddedLinux: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    GameCoreScarlett: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    GameCoreXboxOne: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Kepler: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    LinuxHeadlessSimulation: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Nintendo Switch: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Nintendo Switch 2: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    PS4: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    PS5: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    QNX: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Standalone: PUN_2_OR_NEWER;PHOTON_UNITY_NETWORKING;PHOTON_REALTIME_4;CROSS_PLATFORM_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4;USE_STICK_CONTROL_THUMBSTICKS
+    VisionOS: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    WebGL: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Windows Store Apps: MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    XboxOne: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    iPhone: CROSS_PLATFORM_INPUT;MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    tvOS: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
