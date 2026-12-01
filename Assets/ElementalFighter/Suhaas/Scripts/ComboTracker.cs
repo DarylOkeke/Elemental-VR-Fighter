@@ -71,6 +71,23 @@ public class ComboTracker : MonoBehaviour
         OnHitCounted?.Invoke(hit, judgement);
     }
 
+    /// <summary>0..1 of the combo window still left (0 when no combo is active).</summary>
+    public float WindowRemaining01
+    {
+        get { return CurrentCombo > 0 ? Mathf.Clamp01((windowEndTime - Time.time) / ComboWindow) : 0f; }
+    }
+
+    /// <summary>Adds bonus combo (e.g. a completed sequence) and refreshes the window. Not judged or counted as a hit.</summary>
+    public void AddComboBonus(int amount)
+    {
+        if (amount <= 0) return;
+        CurrentCombo += amount;
+        if (CurrentCombo > MaxCombo) MaxCombo = CurrentCombo;
+        lastHitTime = Time.time;
+        windowEndTime = Time.time + ComboWindow;
+        OnComboChanged?.Invoke(CurrentCombo);
+    }
+
     /// <summary>Registers a miss/whiff: ends the active combo and raises OnMiss(Whiff). No-op without an active combo.</summary>
     public void RegisterWhiff()
     {

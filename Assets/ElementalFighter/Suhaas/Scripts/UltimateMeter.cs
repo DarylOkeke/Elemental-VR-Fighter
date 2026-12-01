@@ -74,6 +74,13 @@ public class UltimateMeter : MonoBehaviour
         return true;
     }
 
+    /// <summary>Adds meter directly (e.g. a sequence bonus). No-op when full.</summary>
+    public void AddMeter(float amount)
+    {
+        if (amount <= 0f || IsFull) return;
+        SetMeter(Meter + amount, true);
+    }
+
     public void ResetMeter() { if (Meter != 0f) SetMeter(0f, false); }
 
     /// <summary>Applies a replicated meter value (absolute, not normalized).</summary>

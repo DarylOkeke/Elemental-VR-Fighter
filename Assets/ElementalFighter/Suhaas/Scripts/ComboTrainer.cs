@@ -2,6 +2,7 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
 
 /// <summary>Playable training attacker for ComboTest: keyboard + XR controller input, world-space and OnGUI readouts.</summary>
 public class ComboTrainer : MonoBehaviour
@@ -17,14 +18,27 @@ public class ComboTrainer : MonoBehaviour
     public UltimateMeter meter;
     public ComboResources resources;
     public ComboJudge judge;
+    public ComboSequenceRunner runner;
+
+    [Header("Aiming")]
+    public float aimMaxAngle = 20f;
+    [Tooltip("With a headset, a manual selection change overrides gaze aiming for this long.")]
+    public float selectionHoldSeconds = 2f;
+    [Range(0.2f, 0.95f)] public float stickThreshold = 0.6f;
 
     [Header("World-space readout")]
     public bool showWorldReadout = true;
+    [Tooltip("Debug panel visibility; toggled with F1.")]
+    public bool showDebug = false;
     [Tooltip("Relative to the owner (player rig root).")]
     public Vector3 readoutLocalPosition = new Vector3(-0.9f, 1.15f, 2f);
     public float readoutRefreshInterval = 0.1f;
 
-    private InputAction fire, water, earth, air, whiff, ultimate, reset, enemyHit, xrHit, xrCycle;
+    private InputAction fire, water, earth, air, whiff, ultimate, reset, enemyHit, xrHit, xrCycle, nextChart, prevTarget, nextTarget, toggleDebug, stick, cycleSeq, stickClick;
+    private bool stickLatched;
+    private float lastSelectionChange = -999f;
+    private ComboTarget selected;
+    private GameObject worldPanel;
     private string lastUltimate = "(none yet)";
     private TextMeshPro worldText;
     private float nextRefresh;
@@ -33,6 +47,9 @@ public class ComboTrainer : MonoBehaviour
     private const string KeyHelp =
         "Keys: 1-4 hit Fire/Water/Earth/Air\n" +
         "W whiff | U ultimate | R reset\n" +
+        "C next chart | Left/Right select\n" +
+        "Tab / Shift+Tab sequence | R-stick click\n" +
+        "F1 toggle this panel\n" +
         "E enemy hits you (ignored)\n" +
         "VR: R-trigger hit | R-A element\n" +
         "R-B whiff | L-trigger ultimate";
@@ -45,6 +62,7 @@ public class ComboTrainer : MonoBehaviour
             if (meter == null) meter = tracker.GetComponent<UltimateMeter>();
             if (resources == null) resources = tracker.GetComponent<ComboResources>();
             if (judge == null) judge = tracker.GetComponent<ComboJudge>();
+            if (runner == null) runner = tracker.GetComponent<ComboSequenceRunner>();
         }
     }
 
@@ -57,6 +75,19 @@ public class ComboTrainer : MonoBehaviour
         enemyHit = Make("<Keyboard>/e");
         xrHit = Make("<XRController>{RightHand}/triggerPressed");
         xrCycle = Make("<XRController>{RightHand}/primaryButton");
+        nextChart = Make("<Keyboard>/c");
+        prevTarget = Make("<Keyboard>/leftArrow");
+        nextTarget = Make("<Keyboard>/rightArrow");
+        toggleDebug = Make("<Keyboard>/f1");
+        cycleSeq = Make("<Keyboard>/tab");
+        stickClick = Make("<XRController>{RightHand}/{Primary2DAxisClick}");
+        cycleSeq.performed += OnCycleSequenceKey; stickClick.performed += OnCycleSequenceStick;
+        stick = new InputAction(type: InputActionType.Value);
+        stick.AddBinding("<XRController>{RightHand}/{Primary2DAxis}");
+        stick.Enable();
+        nextChart.performed += OnNextChart; prevTarget.performed += OnPrevTarget;
+        nextTarget.performed += OnNextTarget; toggleDebug.performed += OnToggleDebug;
+        if (runner != null) { runner.OnChartLoaded += OnChartLoaded; SelectDefault(); }
 
         fire.performed += OnFire; water.performed += OnWater; earth.performed += OnEarth; air.performed += OnAir;
         xrHit.performed += OnXrHit; xrCycle.performed += OnXrCycle;
@@ -65,13 +96,15 @@ public class ComboTrainer : MonoBehaviour
 
     private void OnDisable()
     {
-        foreach (InputAction a in new[] { fire, water, earth, air, whiff, ultimate, reset, enemyHit, xrHit, xrCycle })
+        foreach (InputAction a in new[] { fire, water, earth, air, whiff, ultimate, reset, enemyHit, xrHit, xrCycle, nextChart, prevTarget, nextTarget, toggleDebug, stick, cycleSeq, stickClick })
         {
             if (a == null) continue;
             a.Disable();
             a.Dispose();
         }
         fire = water = earth = air = whiff = ultimate = reset = enemyHit = xrHit = xrCycle = null;
+        nextChart = prevTarget = nextTarget = toggleDebug = stick = cycleSeq = stickClick = null;
+        if (runner != null) runner.OnChartLoaded -= OnChartLoaded;
     }
 
     private static InputAction Make(params string[] paths)
@@ -96,10 +129,105 @@ public class ComboTrainer : MonoBehaviour
         CombatEvents.RaiseHit(new HitEvent(enemy, owner, ElementType.Fire, damage)); // must NOT count
     }
 
+    private void OnCycleSequenceKey(InputAction.CallbackContext c)
+    {
+        if (runner == null) return;
+        Keyboard kb = Keyboard.current;
+        bool shift = kb != null && kb.shiftKey.isPressed;
+        runner.CycleFocus(shift ? -1 : 1);
+    }
+    private void OnCycleSequenceStick(InputAction.CallbackContext c) { if (runner != null) runner.CycleFocus(1); }
+    private void OnNextChart(InputAction.CallbackContext c) { if (runner != null) runner.NextChart(); }
+    private void OnPrevTarget(InputAction.CallbackContext c) { StepSelection(-1); }
+    private void OnNextTarget(InputAction.CallbackContext c) { StepSelection(1); }
+    private void OnToggleDebug(InputAction.CallbackContext c)
+    {
+        showDebug = !showDebug;
+        if (worldPanel != null) worldPanel.SetActive(showDebug);
+    }
+    private void OnChartLoaded(ChartData data) { selected = null; SelectDefault(); }
+
+    private void SelectDefault()
+    {
+        if (runner != null && runner.Targets.Count > 0) SetSelected(runner.Targets[0]);
+    }
+
+    private void SetSelected(ComboTarget t)
+    {
+        if (selected != null && selected != t) selected.Deselect();
+        selected = t;
+        if (selected != null) selected.Select();
+    }
+
+    private void StepSelection(int dir)
+    {
+        if (runner == null || runner.Targets.Count == 0) return;
+        int n = runner.Targets.Count;
+        int i = -1;
+        for (int k = 0; k < n; k++) if (runner.Targets[k] == selected) { i = k; break; }
+        SetSelected(runner.Targets[((i + dir) % n + n) % n]);
+        lastSelectionChange = Time.unscaledTime; // only manual changes pause gaze aiming
+    }
+
+    private static bool HeadsetPresent()
+    {
+        // XRHMD.current does not exist in this Input System version.
+        return InputSystem.GetDevice<XRHMD>() != null;
+    }
+
+    private bool SelectionIsRecent { get { return Time.unscaledTime - lastSelectionChange < selectionHoldSeconds; } }
+
+    /// <summary>Why the current hit goes where it does (for the debug readout).</summary>
+    private string AimMode()
+    {
+        if (!HeadsetPresent()) return "selected (no headset: arrow keys only)";
+        return SelectionIsRecent ? "selected (changed < " + selectionHoldSeconds.ToString("0.#") + "s ago)" : "gaze, else selected";
+    }
+
+    /// <summary>
+    /// No headset: always the selected target. Headset: the ComboTarget closest to the gaze (within aimMaxAngle),
+    /// unless the selection changed in the last selectionHoldSeconds; then the selected one.
+    /// </summary>
+    private GameObject ResolveTarget()
+    {
+        if (runner == null || runner.Targets.Count == 0) return enemy;
+        bool useSelected = !HeadsetPresent() || SelectionIsRecent;
+        Camera cam = Camera.main;
+        ComboTarget best = null;
+        if (!useSelected && cam != null)
+        {
+            float bestAngle = aimMaxAngle;
+            foreach (ComboTarget t in runner.Targets)
+            {
+                if (t == null) continue;
+                float a = Vector3.Angle(cam.transform.forward, t.transform.position - cam.transform.position);
+                if (a < bestAngle) { bestAngle = a; best = t; }
+            }
+        }
+        if (best == null) best = selected;
+        return best != null ? best.gameObject : enemy;
+    }
+
+    private void PollStick()
+    {
+        if (stick == null) return;
+        float x = stick.ReadValue<Vector2>().x;
+        if (Mathf.Abs(x) < stickThreshold * 0.5f) { stickLatched = false; return; }
+        if (stickLatched || Mathf.Abs(x) < stickThreshold) return;
+        stickLatched = true;
+        StepSelection(x > 0f ? 1 : -1);
+    }
+
     private void Hit(ElementType e)
     {
         currentElement = e;
-        CombatEvents.RaiseHit(new HitEvent(owner, enemy, e, damage));
+        GameObject target = ResolveTarget();
+        CombatEvents.RaiseHit(new HitEvent(owner, target, e, damage));
+        if (target != null)
+        {
+            ComboTarget ct = target.GetComponent<ComboTarget>();
+            if (ct != null) ct.TakeDamage(damage, e, owner);
+        }
     }
 
     private void TryUltimate()
@@ -113,6 +241,7 @@ public class ComboTrainer : MonoBehaviour
         if (resources != null) resources.ResetAll();
         else if (tracker != null)
         {
+            if (runner != null) runner.ResetState();
             tracker.ResetAll();
             if (meter != null) meter.ResetMeter();
             if (judge != null) judge.ResetStats();
@@ -122,7 +251,8 @@ public class ComboTrainer : MonoBehaviour
 
     private void Update()
     {
-        if (!showWorldReadout || Time.unscaledTime < nextRefresh) return;
+        PollStick();
+        if (!showDebug || !showWorldReadout || Time.unscaledTime < nextRefresh) return;
         nextRefresh = Time.unscaledTime + readoutRefreshInterval;
         if (worldText == null) BuildWorldReadout();
         if (worldText != null) worldText.text = BuildText();
@@ -145,6 +275,10 @@ public class ComboTrainer : MonoBehaviour
         if (judge != null) sb.Append("  (misses ").Append(judge.MissCount).Append(')');
         sb.Append('\n');
         sb.Append("Element: ").Append(currentElement).Append('\n');
+        sb.Append("Selected target: ");
+        if (selected != null) sb.Append('#').Append(selected.index + 1).Append(' ').Append(selected.label).Append(" (index ").Append(selected.index).Append(')');
+        else sb.Append('-');
+        sb.Append('\n').Append("Aim: ").Append(AimMode()).Append('\n');
         sb.Append("Last ultimate: ").Append(lastUltimate).Append("\n\n").Append(KeyHelp);
         return sb.ToString();
     }
@@ -153,6 +287,7 @@ public class ComboTrainer : MonoBehaviour
     {
         Transform parent = owner != null ? owner.transform : transform;
         var panel = new GameObject("ComboReadoutPanel");
+        worldPanel = panel;
         panel.SetActive(false);
         panel.transform.SetParent(parent, false);
         panel.transform.localPosition = readoutLocalPosition;
@@ -188,7 +323,7 @@ public class ComboTrainer : MonoBehaviour
 
     private void OnGUI()
     {
-        if (tracker == null || meter == null) return;
+        if (!showDebug || tracker == null || meter == null) return;
         GUI.matrix = Matrix4x4.Scale(Vector3.one * 1.5f);
         string text = BuildText();
         GUI.Box(new Rect(10, 10, 380, 24 + 16 * (text.Split('\n').Length)), text);

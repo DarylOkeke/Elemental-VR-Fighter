@@ -5,7 +5,8 @@ using UnityEngine;
 public enum ResourceId
 {
     Combo, MaxCombo, UltimateMeter, DamageDealt, HitsLanded, PerfectHits, ComboMultiplier,
-    Score, UltimatesUsed, FireCharge, WaterCharge, EarthCharge, AirCharge
+    Score, UltimatesUsed, FireCharge, WaterCharge, EarthCharge, AirCharge,
+    SequencesCompleted
 }
 
 /// <summary>Named values mirrored from the tracker, meter and judge, plus the ones it owns. No UI.</summary>
@@ -23,6 +24,7 @@ public class ComboResources : MonoBehaviour
     private ComboTracker tracker;
     private UltimateMeter meter;
     private ComboJudge judge;
+    private ComboSequenceRunner runner;
 
     private int hitsLanded;
     private float score;
@@ -36,6 +38,7 @@ public class ComboResources : MonoBehaviour
         if (tracker == null) tracker = GetComponent<ComboTracker>();
         if (meter == null) meter = GetComponent<UltimateMeter>();
         if (judge == null) judge = GetComponent<ComboJudge>();
+        if (runner == null) runner = GetComponent<ComboSequenceRunner>();
     }
 
     private void OnEnable()
@@ -91,6 +94,7 @@ public class ComboResources : MonoBehaviour
             case ResourceId.WaterCharge: return charges[(int)ElementType.Water];
             case ResourceId.EarthCharge: return charges[(int)ElementType.Earth];
             case ResourceId.AirCharge: return charges[(int)ElementType.Air];
+            case ResourceId.SequencesCompleted: return runner != null ? runner.CompletedCount : 0;
             default: return 0f;
         }
     }
@@ -112,6 +116,7 @@ public class ComboResources : MonoBehaviour
             case ResourceId.WaterCharge: return "Water Charge";
             case ResourceId.EarthCharge: return "Earth Charge";
             case ResourceId.AirCharge: return "Air Charge";
+            case ResourceId.SequencesCompleted: return "Sequences Completed";
             default: return id.ToString();
         }
     }
@@ -123,6 +128,7 @@ public class ComboResources : MonoBehaviour
         tracker.ResetAll();
         meter.ResetMeter();
         if (judge != null) judge.ResetStats();
+        if (runner != null) runner.ResetState();
         hitsLanded = 0;
         score = 0f;
         ultimatesUsed = 0;
