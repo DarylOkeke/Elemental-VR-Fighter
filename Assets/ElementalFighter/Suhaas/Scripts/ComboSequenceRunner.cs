@@ -35,6 +35,33 @@ public class ComboSequenceRunner : MonoBehaviour
     public event Action<ChartData> OnChartLoaded;
     /// <summary>Raised when CycleFocus changes the focused sequence by hand.</summary>
     public event Action<ChartSequence> OnFocusChanged;
+    public event Action<bool> OnEnabledChanged;
+
+    private bool sequencesEnabled = true;
+
+    /// <summary>
+    /// Progression gating (default true). While false, hits are ignored and the chart's targets stay hidden; the
+    /// single fallback dummy stays visible as the early target.
+    /// </summary>
+    public bool Enabled
+    {
+        get { return sequencesEnabled; }
+        set
+        {
+            if (sequencesEnabled == value) return;
+            sequencesEnabled = value;
+            ApplyVisibility();
+            OnEnabledChanged?.Invoke(value);
+        }
+    }
+
+    private void ApplyVisibility()
+    {
+        bool chartHasTargets = Chart != null && Chart.targets != null && Chart.targets.Length > 0;
+        foreach (ComboTarget t in targets)
+            if (t != null && t.gameObject != fallbackTarget) t.gameObject.SetActive(sequencesEnabled);
+        if (fallbackTarget != null && chartHasTargets) fallbackTarget.SetActive(!sequencesEnabled);
+    }
 
     public ChartData Chart { get; private set; }
     public int ChartIndex { get; private set; } = -1;
@@ -125,7 +152,7 @@ public class ComboSequenceRunner : MonoBehaviour
             return;
         }
 
-        if (fallbackTarget != null) fallbackTarget.SetActive(false);
+        if (fallbackTarget != null) fallbackTarget.SetActive(!sequencesEnabled);
         if (targetsRoot == null) targetsRoot = new GameObject("Targets").transform;
         Transform rig = tracker != null && tracker.Owner != null ? tracker.Owner.transform : transform;
 
@@ -144,6 +171,7 @@ public class ComboSequenceRunner : MonoBehaviour
             ct.tintRenderer = go.GetComponent<Renderer>();
             ct.Configure(t.index, t.label, Palette[Mathf.Abs(t.index) % Palette.Length]);
             targets.Add(ct);
+            go.SetActive(sequencesEnabled); // hidden until the progression enables sequences
         }
     }
 
@@ -162,7 +190,7 @@ public class ComboSequenceRunner : MonoBehaviour
 
     private void HandleHit(HitEvent hit)
     {
-        if (Chart == null || !BelongsToOwner(hit.Attacker)) return;
+        if (!sequencesEnabled || Chart == null || !BelongsToOwner(hit.Attacker)) return;
         ComboTarget ct = hit.Target != null ? hit.Target.GetComponentInParent<ComboTarget>() : null;
         int targetIndex = ct != null ? ct.index : -1;
 

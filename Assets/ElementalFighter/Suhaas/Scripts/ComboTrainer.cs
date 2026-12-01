@@ -19,6 +19,8 @@ public class ComboTrainer : MonoBehaviour
     public ComboResources resources;
     public ComboJudge judge;
     public ComboSequenceRunner runner;
+    [Tooltip("Optional: gates elements, the ultimate and sequences. Auto-found; absent = everything unlocked.")]
+    public ComboProgression progression;
 
     [Header("Aiming")]
     public float aimMaxAngle = 20f;
@@ -50,12 +52,15 @@ public class ComboTrainer : MonoBehaviour
         "C next chart | Left/Right select\n" +
         "Tab / Shift+Tab sequence | R-stick click\n" +
         "F1 toggle this panel\n" +
+        "Enter/Space close reveal | Enter skip sandbox\n" +
+        "K debug: clear next threshold | Home reset\n" +
         "E enemy hits you (ignored)\n" +
         "VR: R-trigger hit | R-A element\n" +
         "R-B whiff | L-trigger ultimate";
 
     private void Awake()
     {
+        if (progression == null) progression = FindAnyObjectByType<ComboProgression>();
         if (tracker == null) tracker = FindAnyObjectByType<ComboTracker>();
         if (tracker != null)
         {
@@ -87,7 +92,7 @@ public class ComboTrainer : MonoBehaviour
         stick.Enable();
         nextChart.performed += OnNextChart; prevTarget.performed += OnPrevTarget;
         nextTarget.performed += OnNextTarget; toggleDebug.performed += OnToggleDebug;
-        if (runner != null) { runner.OnChartLoaded += OnChartLoaded; SelectDefault(); }
+        if (runner != null) { runner.OnChartLoaded += OnChartLoaded; runner.OnEnabledChanged += OnRunnerEnabledChanged; SelectDefault(); }
 
         fire.performed += OnFire; water.performed += OnWater; earth.performed += OnEarth; air.performed += OnAir;
         xrHit.performed += OnXrHit; xrCycle.performed += OnXrCycle;
@@ -104,7 +109,23 @@ public class ComboTrainer : MonoBehaviour
         }
         fire = water = earth = air = whiff = ultimate = reset = enemyHit = xrHit = xrCycle = null;
         nextChart = prevTarget = nextTarget = toggleDebug = stick = cycleSeq = stickClick = null;
-        if (runner != null) runner.OnChartLoaded -= OnChartLoaded;
+        if (runner != null) { runner.OnChartLoaded -= OnChartLoaded; runner.OnEnabledChanged -= OnRunnerEnabledChanged; }
+    }
+
+    private bool SequencesOn { get { return runner != null && runner.Enabled; } }
+
+    private void OnRunnerEnabledChanged(bool on)
+    {
+        if (on) { selected = null; SelectDefault(); }
+        else if (selected != null) { selected.Deselect(); selected = null; }
+    }
+
+    /// <summary>Returns true (and shows "LOCKED - goal") when the progression still gates this feature.</summary>
+    private bool IsLocked(ThresholdUnlock what, bool unlockedNow)
+    {
+        if (progression == null || unlockedNow) return false;
+        progression.NotifyLocked(what);
+        return true;
     }
 
     private static InputAction Make(params string[] paths)
@@ -120,7 +141,15 @@ public class ComboTrainer : MonoBehaviour
     private void OnEarth(InputAction.CallbackContext c) { Hit(ElementType.Earth); }
     private void OnAir(InputAction.CallbackContext c) { Hit(ElementType.Air); }
     private void OnXrHit(InputAction.CallbackContext c) { Hit(currentElement); }
-    private void OnXrCycle(InputAction.CallbackContext c) { currentElement = (ElementType)(((int)currentElement + 1) % 4); }
+    private void OnXrCycle(InputAction.CallbackContext c)
+    {
+        // skip locked elements
+        for (int i = 0; i < 4; i++)
+        {
+            currentElement = (ElementType)(((int)currentElement + 1) % 4);
+            if (progression == null || progression.IsElementUnlocked(currentElement)) break;
+        }
+    }
     private void OnWhiff(InputAction.CallbackContext c) { if (tracker != null) tracker.RegisterWhiff(); }
     private void OnUltimate(InputAction.CallbackContext c) { TryUltimate(); }
     private void OnReset(InputAction.CallbackContext c) { DoReset(); }
@@ -131,13 +160,19 @@ public class ComboTrainer : MonoBehaviour
 
     private void OnCycleSequenceKey(InputAction.CallbackContext c)
     {
-        if (runner == null) return;
+        if (runner == null || IsLocked(ThresholdUnlock.Sequences, SequencesOn)) return;
         Keyboard kb = Keyboard.current;
         bool shift = kb != null && kb.shiftKey.isPressed;
         runner.CycleFocus(shift ? -1 : 1);
     }
-    private void OnCycleSequenceStick(InputAction.CallbackContext c) { if (runner != null) runner.CycleFocus(1); }
-    private void OnNextChart(InputAction.CallbackContext c) { if (runner != null) runner.NextChart(); }
+    private void OnCycleSequenceStick(InputAction.CallbackContext c)
+    {
+        if (runner != null && !IsLocked(ThresholdUnlock.Sequences, SequencesOn)) runner.CycleFocus(1);
+    }
+    private void OnNextChart(InputAction.CallbackContext c)
+    {
+        if (runner != null && !IsLocked(ThresholdUnlock.Sequences, SequencesOn)) runner.NextChart();
+    }
     private void OnPrevTarget(InputAction.CallbackContext c) { StepSelection(-1); }
     private void OnNextTarget(InputAction.CallbackContext c) { StepSelection(1); }
     private void OnToggleDebug(InputAction.CallbackContext c)
@@ -149,7 +184,7 @@ public class ComboTrainer : MonoBehaviour
 
     private void SelectDefault()
     {
-        if (runner != null && runner.Targets.Count > 0) SetSelected(runner.Targets[0]);
+        if (SequencesOn && runner.Targets.Count > 0) SetSelected(runner.Targets[0]);
     }
 
     private void SetSelected(ComboTarget t)
@@ -161,7 +196,7 @@ public class ComboTrainer : MonoBehaviour
 
     private void StepSelection(int dir)
     {
-        if (runner == null || runner.Targets.Count == 0) return;
+        if (!SequencesOn || runner.Targets.Count == 0) return;
         int n = runner.Targets.Count;
         int i = -1;
         for (int k = 0; k < n; k++) if (runner.Targets[k] == selected) { i = k; break; }
@@ -190,7 +225,7 @@ public class ComboTrainer : MonoBehaviour
     /// </summary>
     private GameObject ResolveTarget()
     {
-        if (runner == null || runner.Targets.Count == 0) return enemy;
+        if (!SequencesOn || runner.Targets.Count == 0) return enemy; // sequences locked: the dummy is the target
         bool useSelected = !HeadsetPresent() || SelectionIsRecent;
         Camera cam = Camera.main;
         ComboTarget best = null;
@@ -220,6 +255,12 @@ public class ComboTrainer : MonoBehaviour
 
     private void Hit(ElementType e)
     {
+        // locked elements raise no hit; the HUD shows "LOCKED - <goal>"
+        if (progression != null && !progression.IsElementUnlocked(e))
+        {
+            progression.NotifyLocked(ComboProgression.UnlockFor(e));
+            return;
+        }
         currentElement = e;
         GameObject target = ResolveTarget();
         CombatEvents.RaiseHit(new HitEvent(owner, target, e, damage));
@@ -232,6 +273,11 @@ public class ComboTrainer : MonoBehaviour
 
     private void TryUltimate()
     {
+        if (IsLocked(ThresholdUnlock.Ultimate, progression == null || progression.IsUltimateUnlocked))
+        {
+            lastUltimate = "LOCKED";
+            return;
+        }
         bool ok = meter != null && meter.TryActivateUltimate();
         lastUltimate = ok ? "ACTIVATED (t=" + Time.time.ToString("F1") + ")" : "REFUSED - meter not full";
     }
@@ -279,6 +325,12 @@ public class ComboTrainer : MonoBehaviour
         if (selected != null) sb.Append('#').Append(selected.index + 1).Append(' ').Append(selected.label).Append(" (index ").Append(selected.index).Append(')');
         else sb.Append('-');
         sb.Append('\n').Append("Aim: ").Append(AimMode()).Append('\n');
+        if (progression != null)
+        {
+            sb.Append("Progression: cleared ").Append(progression.ClearedCount).Append('/').Append(progression.ThresholdCount)
+              .Append("  phase ").Append(progression.Phase).Append("  stage ").Append(progression.Stage)
+              .Append("  sandboxes ").Append(progression.SandboxesCompleted).Append('\n');
+        }
         sb.Append("Last ultimate: ").Append(lastUltimate).Append("\n\n").Append(KeyHelp);
         return sb.ToString();
     }

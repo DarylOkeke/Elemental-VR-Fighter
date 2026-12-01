@@ -13,6 +13,11 @@ public class UltimateMeter : MonoBehaviour
     public event Action OnMeterFull;
     public event Action<ElementType> OnUltimateActivated;
 
+    /// <summary>When false the meter gains nothing and the ultimate cannot be activated (progression gating). Default true.</summary>
+    public bool Unlocked { get; set; } = true;
+    /// <summary>Multiplier on meter gained from counted hits (a progression sandbox uses 3). Default 1.</summary>
+    public float GainMultiplier { get; set; } = 1f;
+
     public float Meter { get; private set; }
     public float MaxMeter => maxMeter;
     public float Normalized => Meter / maxMeter;
@@ -52,9 +57,9 @@ public class UltimateMeter : MonoBehaviour
     // Runs after the tracker has counted the hit, so CurrentCombo already includes it.
     private void HandleHitCounted(HitEvent hit, HitJudgement judgement)
     {
-        if (IsFull) return;
+        if (!Unlocked || IsFull) return;
         float mult = judge != null ? judge.GetMultiplier(judgement) : 1f;
-        SetMeter(Meter + baseGain * (1f + 0.1f * tracker.CurrentCombo) * mult, true);
+        SetMeter(Meter + baseGain * (1f + 0.1f * tracker.CurrentCombo) * mult * GainMultiplier, true);
     }
 
     private void SetMeter(float value, bool checkFull)
@@ -67,7 +72,7 @@ public class UltimateMeter : MonoBehaviour
 
     public bool TryActivateUltimate()
     {
-        if (!IsFull) return false;
+        if (!Unlocked || !IsFull) return false;
         ElementType element = elementMenu != null ? elementMenu.currentElement : tracker.LastElement;
         SetMeter(0f, false);
         OnUltimateActivated?.Invoke(element);
@@ -77,7 +82,7 @@ public class UltimateMeter : MonoBehaviour
     /// <summary>Adds meter directly (e.g. a sequence bonus). No-op when full.</summary>
     public void AddMeter(float amount)
     {
-        if (amount <= 0f || IsFull) return;
+        if (!Unlocked || amount <= 0f || IsFull) return;
         SetMeter(Meter + amount, true);
     }
 

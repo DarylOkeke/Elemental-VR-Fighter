@@ -74,6 +74,7 @@ Basic: 4 targets, steps use mostly any target (lengths 2, 2, 3, 3, 4). Advanced:
 ### Trainer additions
 - Hit target (`ResolveTarget`): with **no headset device** (`InputSystem.GetDevice<XRHMD>() == null`) it is always the selected target (arrow keys), never gaze. With a headset it is the `ComboTarget` closest to the head's gaze (under `aimMaxAngle` = 20 degrees), else the selected one, except that a manual selection change (arrow keys or right thumbstick) within the last `selectionHoldSeconds` (2 s) makes the selected target win. Chart loads and R do not count as manual changes.
 - Selected highlight (`ComboTarget.Select`): yellow pulsing tint, 1.3x pulsing scale, a camera-facing yellow ring, and a larger label "> 2: Right <" with "HITS GO HERE". The debug readout (F1) shows "Selected target: #2 Right (index 1)" and "Aim: ..." (selected / gaze mode).
+- Progression keys (Enter / Space / K / Home) are handled by `ComboProgression`, see the Mastery progression section.
 - Keys: `Tab` next sequence, `Shift+Tab` previous sequence (VR: right thumbstick click = next), `C` next chart, Left/Right arrows (or right thumbstick left/right) change the selected target, `F1` toggles the debug panel (hidden by default; the OnGUI version follows the same flag), `R` also resets sequence progress and the sequence count.
 
 ## Combo HUD (Part B)
@@ -81,7 +82,7 @@ Basic: 4 targets, steps use mostly any target (lengths 2, 2, 3, 3, 4). Advanced:
 - Placement (corrected): the HUD root is a `RectTransform`, so `localPosition` was ignored and the instance ended at floor level; position must be set with `anchoredPosition3D`. The prefab default is now local (-1.3, 1.4, 2.0), yaw -30 degrees (head height). The `ComboTest` instance is overridden to local **(-1.3, 0.85, 2.0)** (0.9 before the sequence list made the canvas taller), yaw -30, scale 0.0012, because at head height it hid the Advanced chart's "Left Pillar" (rig-local (-2, 1.5, 3.5)) from the default view. At (-1.3, 0.9, 2.0) every target in both charts clears the HUD by more than 0.9 m and none is behind it (checked from an eye at rig-local (0, 1.6, 0)). Yaw is -30, not +20: a world-space canvas on the player's left must turn its front toward the right (negative yaw); +20 turns it further away (facing dot 0.60 versus 1.00).
 - `EditorHeadHeightFallback` (own GameObject in `ComboTest`): editor only. When `InputSystem.GetDevice<XRHMD>()` is null it sets the rig's "Camera Offset" local Y (in `LateUpdate`, after `XROrigin`) so the camera is 1.6 m above the rig: 1.6 minus the camera's own local Y (exactly 1.6 when the camera is untracked at local Y 0; -0.05 here because the Main Camera is serialized at local Y 1.65). With a headset device present it does nothing and restores the original offset if it had changed it.
 - `ComboHUD` only reads state: combo number with scale punch on increases, multiplier, combo-window bar, PERFECT/GOOD/LATE popups (gold/white/grey) and a red MISS (0.6 s fade), ultimate bar + percent + "READY - press U / left trigger", four element-charge bars, sequence panel, score and hits.
-- Sequence panel layout (canvas now 700 x 690 px, about 0.84 x 0.83 m; everything above y=326 is unchanged):
+- Sequence panel layout (this was written for a 700 x 690 canvas; the progression update made the canvas 700 x 900 and shifted every y below by +64, see "HUD additions"):
   - y 334: chart name + "C: next chart    Tab: next sequence".
   - y 360-400: full-width "SEQUENCE COMPLETE" flash strip (moved here so it no longer covers the steps or list).
   - Left column (x 20-380, y 404-): focused sequence name, up to 5 steps with `[X]` / `[>]` / `[ ]` and the step time limit.
@@ -89,6 +90,50 @@ Basic: 4 targets, steps use mostly any target (lengths 2, 2, 3, 3, 4). Advanced:
   - y 622: step-time bar (full width); y 644: score and hits.
   - The list is rebuilt on `OnChartLoaded` and refreshed (dirty flag, applied in the next `Update`) on `OnSequenceProgress`, `OnSequenceFailed`, `OnSequenceCompleted` and `OnFocusChanged`. More than 6 sequences are not shown (extra rows are not created).
   - The details (steps, step-time bar, flash) always follow `FocusSequence`, including after `Tab`.
+
+## Mastery progression (ComboTest only)
+
+`ComboProgression` lives on a new `Progression` GameObject in `ComboTest`. It is **not** on `Suhaas_CombosUltimates`, so the core system is ungated in any other scene (the hooks below default to "unlocked"; the HUD and trainer show everything when no `ComboProgression` exists).
+
+### Gating hooks in the core scripts (all default to ungated)
+- `UltimateMeter.Unlocked` (default true): when false there is no meter gain (hits or `AddMeter`) and `TryActivateUltimate()` refuses. `UltimateMeter.GainMultiplier` (default 1) multiplies gain from counted hits (sandbox 1 sets 3).
+- `ComboSequenceRunner.Enabled` (default true): when false it ignores hits, the chart's spawned targets are hidden and the single `Enemy_DummyTarget` stays visible. Event `OnEnabledChanged(bool)`. The trainer then ignores C / Tab / arrow selection and always hits the dummy.
+- `ComboTrainer`: a hit with a locked element raises no `HitEvent` (`NotifyLocked` -> HUD "LOCKED - <goal>"); the same for U while the ultimate is locked and for C / Tab while sequences are locked; the controller element cycle skips locked elements.
+
+### Thresholds (data-driven `ThresholdDef[5]`, serialized; defaults are built in code, also restored by `Reset()`)
+Cleared strictly in order. Conditions use totals/peaks since the game started and are only evaluated while no reveal or sandbox is showing.
+
+| # | Title | Goal text | Condition (peak/total) | Unlocks | Sandbox (different from the threshold) |
+|---|-------|-----------|------------------------|---------|----------------------------------------|
+| T1 | Warm Embers | Reach a 5-combo | `MaxCombo >= 5` | Ultimate meter + ultimate | S1 "Stoke the Fire": meter gain x3; success = activate the ultimate (U / left trigger) |
+| T2 | Rising Tide | Reach an 8-combo | `MaxCombo >= 8` | Water | S2 "Steam Test": a Fire hit then a Water hit within 3 s |
+| T3 | Perfect Form | Land 5 Perfect hits | `PerfectHits >= 5` | Earth | S3 "Stone Stack": 3 Earth hits in a row (another element only restarts the count) |
+| T4 | Rising Wind | Score 500 points | `Score >= 500` | Air | S4 "Gust Flurry": 2 Air hits within 1 s |
+| T5 | Elemental Harmony | Use all four elements in one combo | all four `ElementType`s counted within one combo (set cleared on `OnComboReset`, latched once reached) | Challenge Sequences (charts, sequence panel, C / Tab) | S5 "First Kata": complete any sequence once |
+
+Flow per threshold: condition met -> `OnThresholdCleared`, `ClearedCount` +1 -> **reveal card** (new content still locked) -> card closes (6 s, or Enter / Space / right grip) -> `OnRevealClosed`, the unlock is applied, `Phase` +1, `OnPhaseChanged` -> **sandbox** starts (`OnSandboxStarted`) -> target state reached -> text + colour flash + procedural chime (`AudioClip.Create`, E5 then A5) + "SANDBOX COMPLETE" banner for 2.5 s with the next goal (`OnSandboxCompleted`, `SandboxesCompleted` +1) -> back to idle, the next threshold is evaluated. No sandbox has a time limit or a penalty (a wrong hit never resets the combo or anything else). Enter skips a sandbox (`OnSandboxSkipped`, not counted as completed).
+
+Reveal card: world-space uGUI canvas built at runtime, 1.1 x 0.42 m, child of the player rig at local (0, 1.6, 2.0) (eye level, 2 m ahead, not head-locked); title + the metaphor line + "Press Enter / Space (right grip) to continue" + a shrinking 6 s timer bar. Texts: ULTIMATE METER ("Every clean hit stokes your inner fire. Fill it, then unleash a finisher."), WATER, EARTH, AIR, CHALLENGE SEQUENCES, as specified.
+
+### Public API
+- Read-only: `ClearedCount` (conditions met), `Phase` (unlocks applied, 0..5), `SandboxesCompleted`, `Stage` (`Idle`, `Reveal`, `Sandbox`, `SandboxDone`), `CurrentGoalText`, `IsElementUnlocked(ElementType)` (Fire always true), `IsUltimateUnlocked`, `AreSequencesUnlocked`, `Thresholds`, `ThresholdCount`, `RevealIndex`, `SandboxIndex`, `StageTime`, sandbox display values (`SandboxTitle`, `SandboxInstruction`, `SandboxProgress01`, `SandboxProgressText`, `SandboxMessage`), `LockedHint`, `LockedHintRemaining01`.
+- Events: `OnThresholdCleared(int)`, `OnPhaseChanged(int)`, `OnRevealShown(int)`, `OnRevealClosed(int)`, `OnSandboxStarted(int)`, `OnSandboxCompleted(int)`, `OnSandboxSkipped(int)`, `OnLockedAttempt(ThresholdUnlock)`.
+- Methods: `ResetProgression()` (back to the start state and zeroes the stats via `ComboResources.ResetAll()`, otherwise the stored peaks would re-clear thresholds at once), `DebugClearNext()`, `NotifyLocked(ThresholdUnlock)`.
+- Types (global namespace): `ThresholdDef`, `SandboxDef`, enums `ThresholdCondition`, `ThresholdUnlock`, `SandboxKind`, `ProgressionStage`.
+
+### Keys
+Enter / Space (right grip) close the reveal card; Enter skips the sandbox; **K** (debug, listed in the F1 readout only) finishes whatever is showing (close reveal, skip sandbox) and otherwise clears the next threshold at once; **Home** resets the progression. Start state: only Fire, no meter / ultimate, no Water / Earth / Air, only the Fire charge bar, no sequence panel, no chart targets (the dummy is the target).
+
+### HUD additions (prefab canvas now 700 x 900 px, about 0.84 x 1.08 m)
+- Top band (y 0-64): "MASTERY n/5", five pips (gold when cleared), "Next goal: ..." (replaced by "ALL MASTERY CLEARED" at 5/5). Everything that used to start at y=0 moved down 64 px.
+- Sections are grouped (`UltimateSection`, `ChargeSection_<ELEMENT>`, `SequencePanel`) and hidden / shown from the progression state.
+- Bottom: the sandbox banner (title, instruction, progress bar + text, "Enter: skip"; y 754-854), and a full-HUD colour flash overlay. The locked hint is a full-width dark strip (700 x 56 px at y 252, directly under the combo number, drawn over the ultimate row while it shows) with 34 px bold white text "[LOCKED] <goal>" (the tag in red-orange). It shows for `lockedHintSeconds` = 3.5 s, restarts on every locked press (even the same key), flashes orange for 0.15 s on each press (via `ComboProgression.OnLockedAttempt`) and fades over its last quarter second.
+- Scene instance: local (-1.3, 0.78, 2.0), yaw -30 (range y 0.24-1.32). Only the Advanced chart's "Left Pillar" line of sight crosses it, clearing the top edge by 0.10 m; every other target is more than 0.4 m off to the side. Prefab default stays (-1.3, 1.4, 2.0).
+
+### Progression test steps
+1. Play `ComboTest`. Only the Fire charge bar is shown; press 2, 3, 4, U, C, Tab: nothing is raised and the HUD shows "LOCKED - <goal>".
+2. Press 1 five times quickly: the reveal card "ULTIMATE METER" appears and the meter section is still hidden; press Enter: the meter appears and sandbox "Stoke the Fire" starts (x3 gain); fill the meter and press U for the flash, chime and "SANDBOX COMPLETE".
+3. Keep going through T2-T5 (8-combo, 5 Perfect hits, 500 score, then 1-2-3-4 in one combo) or press K repeatedly to jump through everything; Home restores the start state.
 
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
@@ -115,6 +160,7 @@ Basic: 4 targets, steps use mostly any target (lengths 2, 2, 3, 3, 4). Advanced:
 - The world-space panel is created at runtime. If TextMeshPro Essential Resources are not imported, it builds a font asset from Unity's built-in font.
 - Earlier scene/prefab edits and `.meta` files were written by hand; the runner, HUD prefab and scene wiring were done through the Unity editor.
 - Guesses: thumbstick binding is `<XRController>{RightHand}/{Primary2DAxis}` (untested on a headset); the runner is added to the `Suhaas_CombosUltimates` prefab so every ComboSystem has it; the dummy is hidden while a chart has its own targets; `AddComboBonus` extends the combo window but is not judged or counted as a hit; the resource list printed in the debug panel now shows 14 entries.
+- Progression guesses: (1) conditions use peaks (`MaxCombo`, total Perfect hits, total score) rather than the live combo, so a threshold can clear the moment the previous reveal and sandbox finish; (2) `ClearedCount` goes up when the condition is met, `Phase` only when the card closes (that is when the content unlocks), so the pips fill before the content appears; (3) hits, whiffs and the other keys keep working while a reveal card is up (only the new content waits); (4) skipping a sandbox with Enter raises `OnSandboxSkipped` and does not count towards `SandboxesCompleted`; (5) "Perfect hits", "Score" and the peak combo are the ones in `ComboResources` / `ComboTracker`, so R (`ResetAll`) also zeroes them; Home resets them too; (6) sandbox 2 needs the Water hit to directly follow the Fire hit (no other hit between); (7) the reveal timer, sandbox flash and hint use unscaled time; (8) the grip binding is `<XRController>{RightHand}/gripPressed` (untested on a headset); (9) the card, hint and banner were not inspected visually, only through state checks in Play mode. The "missing script (Unknown)" warning that sometimes shows after a recompile did not come from this project's scenes (a scan found none).
 - HUD size change: the taller canvas (0.83 m) moved the scene instance to local (-1.3, 0.85, 2.0), yaw -30 (prefab default stays (-1.3, 1.4, 2.0)). Span from the default eye (rig-local (0, 1.6, 0)): y 0.44-1.26, about 20 degrees horizontally, pitch -25 to -7 degrees; every target in both charts is at least 0.9 m clear and none is behind it. The right-stick click binding is `<XRController>{RightHand}/{Primary2DAxisClick}` (untested on a headset). Verified in Play with simulated keys: the list contents, Tab / Shift+Tab / wrap, a completion tick and the focus override on progress/fail/complete. Not looked at on screen.
 - The trainer's headset check also uses `InputSystem.GetDevice<XRHMD>()` (presence, not tracking state), same as the fallback below. Verified in Play mode with simulated keys: Right Arrow then 1 sends the hit to target index 1, although target 0 is nearest the camera forward.
 - `XRHMD.current` does not exist in this Input System version, so the fallback uses `InputSystem.GetDevice<XRHMD>()`. It checks device presence only (not tracking state), so a briefly untracked real headset doesn't move the rig.

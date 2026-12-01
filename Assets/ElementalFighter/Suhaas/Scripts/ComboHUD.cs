@@ -32,6 +32,30 @@ public class ComboHUD : MonoBehaviour
     [SerializeField] private Text[] listNameTexts;
     [SerializeField] private Text[] listStatusTexts;
 
+    [Header("Progression gating (everything shows when the scene has no ComboProgression)")]
+    [SerializeField] private GameObject ultimateSection;
+    [SerializeField] private GameObject[] chargeSections = new GameObject[4];   // Fire (never hidden), Water, Earth, Air
+    [SerializeField] private GameObject sequenceSection;
+
+    [Header("Mastery board")]
+    [SerializeField] private GameObject masteryBoard;
+    [SerializeField] private Text masteryText;
+    [SerializeField] private UnityEngine.UI.Image[] masteryPips;
+    [SerializeField] private Text goalText;
+
+    [Header("Sandbox banner")]
+    [SerializeField] private GameObject sandboxBanner;
+    [SerializeField] private UnityEngine.UI.Image sandboxBannerBg;
+    [SerializeField] private Text sandboxTitleText;
+    [SerializeField] private Text sandboxInstructionText;
+    [SerializeField] private Text sandboxProgressText;
+    [SerializeField] private RectTransform sandboxProgressFill;
+    [SerializeField] private UnityEngine.UI.Image flashOverlay;
+    [SerializeField] private Text lockedHintText;
+    [Tooltip("Dark strip behind the locked hint; it is shown only while the hint is, and flashes on every locked press.")]
+    [SerializeField] private UnityEngine.UI.Image lockedHintStrip;
+    [SerializeField] private float lockedFlashSeconds = 0.15f;
+
     [Header("Score")]
     [SerializeField] private Text scoreText;
 
@@ -49,6 +73,7 @@ public class ComboHUD : MonoBehaviour
     private UltimateMeter meter;
     private ComboResources resources;
     private ComboSequenceRunner runner;
+    private ComboProgression progression;
 
     private int lastCombo;
     private float punchT = 99f;
@@ -57,6 +82,11 @@ public class ComboHUD : MonoBehaviour
     private readonly StringBuilder sb = new StringBuilder(64);
     private bool listDirty = true;
     private string tick = "OK";
+    private float lockedFlashT = 99f;
+    private CanvasGroup lockedHintGroup;
+
+    private static readonly Color LockedStripColor = new Color(0.06f, 0.03f, 0.03f, 0.9f);
+    private static readonly Color LockedFlashColor = new Color(1f, 0.3f, 0.1f, 0.95f);
 
     private static readonly Color Focus = new Color(0.35f, 0.9f, 1f);
     private static readonly Color Done = new Color(0.4f, 1f, 0.5f);
@@ -69,6 +99,8 @@ public class ComboHUD : MonoBehaviour
         meter = tracker.GetComponent<UltimateMeter>();
         resources = tracker.GetComponent<ComboResources>();
         runner = tracker.GetComponent<ComboSequenceRunner>();
+        progression = FindAnyObjectByType<ComboProgression>();
+        if (progression != null) progression.OnLockedAttempt += OnLockedAttempt;
 
         tracker.OnComboChanged += OnComboChanged;
         if (judge != null) { judge.OnJudged += OnJudged; judge.OnMiss += OnMiss; }
@@ -88,8 +120,11 @@ public class ComboHUD : MonoBehaviour
         if (sequenceCompleteText != null) sequenceCompleteText.gameObject.SetActive(false);
     }
 
+    private void OnLockedAttempt(ThresholdUnlock what) { lockedFlashT = 0f; } // every locked press restarts the flash
+
     private void OnDisable()
     {
+        if (progression != null) progression.OnLockedAttempt -= OnLockedAttempt;
         if (tracker != null) tracker.OnComboChanged -= OnComboChanged;
         if (judge != null) { judge.OnJudged -= OnJudged; judge.OnMiss -= OnMiss; }
         if (runner != null)
@@ -179,6 +214,7 @@ public class ComboHUD : MonoBehaviour
         UpdatePopups();
         UpdateUltimate();
         UpdateSequence();
+        UpdateProgression();
         if (scoreText != null && resources != null)
             scoreText.text = "Score " + Mathf.RoundToInt(resources.Get(ResourceId.Score)) +
                              "    Hits " + Mathf.RoundToInt(resources.Get(ResourceId.HitsLanded));
@@ -264,6 +300,105 @@ public class ComboHUD : MonoBehaviour
             sequenceCompleteText.gameObject.SetActive(flash);
             if (flash) SetAlpha(sequenceCompleteText, 1f - Mathf.Clamp01((completeT - 0.6f) / (completeFlashDuration - 0.6f)));
         }
+    }
+
+    // Reads ComboProgression only: section visibility, mastery board, sandbox banner, flash and locked hint.
+    private void UpdateProgression()
+    {
+        ComboProgression p = progression;
+        bool gated = p != null;
+
+        SetActive(ultimateSection, !gated || p.IsUltimateUnlocked);
+        if (chargeSections != null)
+            for (int i = 0; i < chargeSections.Length; i++)
+                SetActive(chargeSections[i], i == 0 || !gated || p.IsElementUnlocked((ElementType)i));
+        SetActive(sequenceSection, !gated || p.AreSequencesUnlocked);
+        SetActive(masteryBoard, gated);
+
+        if (!gated)
+        {
+            SetActive(sandboxBanner, false);
+            SetAlpha(flashOverlay, 0f);
+            if (lockedHintText != null) lockedHintText.text = "";
+            SetActive(lockedHintStrip != null ? lockedHintStrip.gameObject : null, false);
+            return;
+        }
+
+        // mastery board
+        int total = p.ThresholdCount;
+        bool all = total > 0 && p.ClearedCount >= total;
+        if (masteryText != null) masteryText.text = "MASTERY " + p.ClearedCount + "/" + total;
+        if (masteryPips != null)
+            for (int i = 0; i < masteryPips.Length; i++)
+                if (masteryPips[i] != null) masteryPips[i].color = i < p.ClearedCount ? Gold : new Color(0.22f, 0.26f, 0.34f, 1f);
+        if (goalText != null)
+        {
+            goalText.text = all ? "ALL MASTERY CLEARED" : "Next goal: " + p.CurrentGoalText;
+            goalText.color = all ? Gold : new Color(0.7f, 0.8f, 1f);
+        }
+
+        // sandbox banner
+        bool inSandbox = p.Stage == ProgressionStage.Sandbox;
+        bool done = p.Stage == ProgressionStage.SandboxDone;
+        SetActive(sandboxBanner, inSandbox || done);
+        if (inSandbox || done)
+        {
+            if (sandboxTitleText != null)
+            {
+                sandboxTitleText.text = done ? "SANDBOX COMPLETE" : "SANDBOX: " + p.SandboxTitle;
+                sandboxTitleText.color = done ? Done : Gold;
+            }
+            if (sandboxInstructionText != null) sandboxInstructionText.text = done ? p.SandboxMessage : p.SandboxInstruction;
+            if (sandboxProgressText != null)
+                sandboxProgressText.text = done ? (all ? "ALL MASTERY CLEARED" : "Next goal: " + p.CurrentGoalText) : p.SandboxProgressText + "    Enter: skip";
+            SetFill(sandboxProgressFill, done ? 1f : p.SandboxProgress01);
+            if (sandboxBannerBg != null)
+                sandboxBannerBg.color = done ? Color.Lerp(new Color(0.15f, 0.5f, 0.25f, 0.95f), new Color(0.08f, 0.1f, 0.18f, 0.92f), Mathf.Clamp01(p.StageTime / 1.2f))
+                                             : new Color(0.08f, 0.1f, 0.18f, 0.92f);
+        }
+
+        // colour flash over the whole HUD when the sandbox target state is reached
+        float flash = done ? Mathf.Clamp01(1f - p.StageTime / 0.6f) : 0f;
+        if (flashOverlay != null)
+        {
+            Color fc = Done; fc.a = 0.35f * flash;
+            flashOverlay.color = fc;
+        }
+
+        // "LOCKED - <goal>" hint after trying something that is still locked
+        UpdateLockedHint(p);
+    }
+
+    // "[LOCKED] <goal>" on a dark strip under the combo number; the strip flashes briefly on every locked press.
+    private void UpdateLockedHint(ComboProgression p)
+    {
+        float rem = p.LockedHintRemaining01;
+        bool show = rem > 0f && !string.IsNullOrEmpty(p.LockedHint);
+        GameObject strip = lockedHintStrip != null ? lockedHintStrip.gameObject : (lockedHintText != null ? lockedHintText.gameObject : null);
+        SetActive(strip, show);
+        if (!show) { if (lockedHintText != null) lockedHintText.text = ""; return; }
+
+        if (lockedHintText != null)
+        {
+            const string prefix = "LOCKED - ";
+            string goal = p.LockedHint.StartsWith(prefix) ? p.LockedHint.Substring(prefix.Length) : p.LockedHint;
+            lockedHintText.text = "<color=#FF4A1E>[LOCKED]</color> " + goal;
+            lockedHintText.color = Color.white;
+        }
+
+        lockedFlashT += Time.deltaTime;
+        if (lockedHintStrip != null)
+        {
+            float f = Mathf.Clamp01(1f - lockedFlashT / lockedFlashSeconds);
+            lockedHintStrip.color = Color.Lerp(LockedStripColor, LockedFlashColor, f);
+            if (lockedHintGroup == null) lockedHintGroup = lockedHintStrip.GetComponent<CanvasGroup>();
+            if (lockedHintGroup != null) lockedHintGroup.alpha = Mathf.Clamp01(rem * 4f); // fade out over the last quarter second
+        }
+    }
+
+    private static void SetActive(GameObject go, bool on)
+    {
+        if (go != null && go.activeSelf != on) go.SetActive(on);
     }
 
     private string DescribeStep(ChartStep s, int i, bool done, bool current)

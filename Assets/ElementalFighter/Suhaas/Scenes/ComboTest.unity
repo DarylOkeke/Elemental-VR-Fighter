@@ -538,6 +538,7 @@ MonoBehaviour:
   resources: {fileID: 0}
   judge: {fileID: 0}
   runner: {fileID: 0}
+  progression: {fileID: 0}
   aimMaxAngle: 20
   selectionHoldSeconds: 2
   stickThreshold: 0.6
@@ -751,7 +752,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5392665568918357749, guid: 78c86f9412abf05499925a1b05d58184, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 0.85
+      value: 0.78
       objectReference: {fileID: 0}
     - target: {fileID: 5392665568918357749, guid: 78c86f9412abf05499925a1b05d58184, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -779,6 +780,131 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5392665568918357749, guid: 78c86f9412abf05499925a1b05d58184, type: 3}
   m_PrefabInstance: {fileID: 1436462548}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1573546270
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1573546272}
+  - component: {fileID: 1573546271}
+  m_Layer: 0
+  m_Name: Progression
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1573546271
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1573546270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be42a43ff9bc76343bf90a0bcfc45b11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ComboProgression
+  thresholds:
+  - id: T1
+    title: Warm Embers
+    goalText: Reach a 5-combo
+    condition: 0
+    value: 5
+    unlock: 0
+    revealTitle: ULTIMATE METER
+    revealBody: Every clean hit stokes your inner fire. Fill it, then unleash a finisher.
+    sandbox:
+      kind: 0
+      title: Stoke the Fire
+      instruction: Meter gain is x3. Fill it, then press U / left trigger.
+      amount: 3
+      window: 0
+      successMessage: The fire answers you!
+  - id: T2
+    title: Rising Tide
+    goalText: Reach an 8-combo
+    condition: 0
+    value: 8
+    unlock: 1
+    revealTitle: WATER
+    revealBody: Flow around your opponent. Water pairs with fire to make steam.
+    sandbox:
+      kind: 1
+      title: Steam Test
+      instruction: Hit Fire (1), then Water (2) within 3 seconds.
+      amount: 0
+      window: 3
+      successMessage: Steam rises - fire and water meet!
+  - id: T3
+    title: Perfect Form
+    goalText: Land 5 Perfect hits
+    condition: 1
+    value: 5
+    unlock: 2
+    revealTitle: EARTH
+    revealBody: Heavy and steady. Perfect timing makes the stone hold.
+    sandbox:
+      kind: 2
+      title: Stone Stack
+      instruction: Land 3 Earth hits (3) in a row.
+      amount: 3
+      window: 0
+      successMessage: The stone holds firm!
+  - id: T4
+    title: Rising Wind
+    goalText: Score 500 points
+    condition: 2
+    value: 500
+    unlock: 3
+    revealTitle: AIR
+    revealBody: Quick and light. Chain gusts to build momentum.
+    sandbox:
+      kind: 3
+      title: Gust Flurry
+      instruction: Land 2 Air hits (4) within 1 second.
+      amount: 2
+      window: 1
+      successMessage: The wind carries you!
+  - id: T5
+    title: Elemental Harmony
+    goalText: Use all four elements in one combo
+    condition: 3
+    value: 4
+    unlock: 4
+    revealTitle: CHALLENGE SEQUENCES
+    revealBody: Hit the right element on the right target in order, like a martial-arts
+      kata.
+    sandbox:
+      kind: 4
+      title: First Kata
+      instruction: Complete any sequence once. Arrows pick a target, Tab a sequence.
+      amount: 0
+      window: 0
+      successMessage: A kata, well performed!
+  revealSeconds: 6
+  sandboxDoneSeconds: 2.5
+  lockedHintSeconds: 3.5
+  revealLocalPosition: {x: 0, y: 1.6, z: 2}
+--- !u!4 &1573546272
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1573546270}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -791,3 +917,4 @@ SceneRoots:
   - {fileID: 80}
   - {fileID: 1024824207}
   - {fileID: 117855049}
+  - {fileID: 1573546272}
