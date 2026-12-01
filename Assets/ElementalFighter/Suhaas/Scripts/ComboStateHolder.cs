@@ -1,16 +1,18 @@
 using UnityEngine;
 
-/// <summary>Snapshot/restore of combo + meter state for networking. No UI dependency.</summary>
+/// <summary>Snapshot/restore of combo + meter + score state for networking. No UI dependency.</summary>
 [RequireComponent(typeof(ComboTracker), typeof(UltimateMeter))]
 public class ComboStateHolder : MonoBehaviour
 {
     private ComboTracker tracker;
     private UltimateMeter meter;
+    private ComboResources resources;
 
     private void Cache()
     {
         if (tracker == null) tracker = GetComponent<ComboTracker>();
         if (meter == null) meter = GetComponent<UltimateMeter>();
+        if (resources == null) resources = GetComponent<ComboResources>();
     }
 
     public ComboState GetState()
@@ -21,7 +23,8 @@ public class ComboStateHolder : MonoBehaviour
             combo = tracker.CurrentCombo,
             maxCombo = tracker.MaxCombo,
             meter = meter.Meter,
-            totalDamage = tracker.TotalDamageDealt
+            totalDamage = tracker.TotalDamageDealt,
+            score = resources != null ? resources.Get(ResourceId.Score) : 0f
         };
     }
 
@@ -30,5 +33,6 @@ public class ComboStateHolder : MonoBehaviour
         Cache();
         tracker.ApplyState(state.combo, state.maxCombo, state.totalDamage);
         meter.ApplyMeter(state.meter);
+        if (resources != null) resources.ApplyScore(state.score);
     }
 }

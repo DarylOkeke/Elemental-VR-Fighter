@@ -8,4 +8,5 @@ public struct ComboState
     public int maxCombo;
     public float meter;
     public float totalDamage;
+    public float score;
 }

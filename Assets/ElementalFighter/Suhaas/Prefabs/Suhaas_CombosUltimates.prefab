@@ -12,6 +12,9 @@ GameObject:
   - component: {fileID: 7100000000000000001}
   - component: {fileID: 7100000000000000002}
   - component: {fileID: 7100000000000000003}
+  - component: {fileID: 7100000000000000004}
+  - component: {fileID: 7100000000000000005}
+  - component: {fileID: 7100000000000000006}
   m_Layer: 0
   m_Name: Suhaas_CombosUltimates
   m_TagString: Untagged
@@ -76,3 +79,47 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5a0c1d2e3f4051627384950a1b2c3d03, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &7100000000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9221628890470940911}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0c1d2e3f4051627384950a1b2c3d06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  comboWindow: 3
+  perfectWindow: 1
+  goodWindow: 2
+  toleranceScale: 1
+--- !u!114 &7100000000000000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9221628890470940911}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0c1d2e3f4051627384950a1b2c3d07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  perfectMultiplier: 1.5
+  goodMultiplier: 1
+  lateMultiplier: 0.5
+--- !u!114 &7100000000000000006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9221628890470940911}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0c1d2e3f4051627384950a1b2c3d08, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  chargeDecayPerSecond: 0.25

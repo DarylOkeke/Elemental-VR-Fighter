@@ -19,11 +19,13 @@ public class UltimateMeter : MonoBehaviour
     public bool IsFull => Meter >= maxMeter;
 
     private ComboTracker tracker;
+    private ComboJudge judge;
     private GestureRecognizer subscribedRecognizer;
 
     private void OnEnable()
     {
         tracker = GetComponent<ComboTracker>();
+        judge = GetComponent<ComboJudge>();
         tracker.OnHitCounted += HandleHitCounted;
         if (gestureRecognizer != null)
         {
@@ -48,10 +50,11 @@ public class UltimateMeter : MonoBehaviour
     }
 
     // Runs after the tracker has counted the hit, so CurrentCombo already includes it.
-    private void HandleHitCounted(HitEvent hit)
+    private void HandleHitCounted(HitEvent hit, HitJudgement judgement)
     {
         if (IsFull) return;
-        SetMeter(Meter + baseGain * (1f + 0.1f * tracker.CurrentCombo), true);
+        float mult = judge != null ? judge.GetMultiplier(judgement) : 1f;
+        SetMeter(Meter + baseGain * (1f + 0.1f * tracker.CurrentCombo) * mult, true);
     }
 
     private void SetMeter(float value, bool checkFull)
