@@ -41,6 +41,9 @@ public class PracticeArena : MonoBehaviour
     InputAction tradeAction;
     Renderer wardVisual;
     PracticeFeedback feedback;
+    PracticeComfort comfort;
+    PracticeConsole console;
+    PracticeTeleport teleport;
     readonly PracticeTrialStats trial = new PracticeTrialStats();
     float nextTrialShot;
     bool wasDashing;
@@ -76,6 +79,7 @@ public class PracticeArena : MonoBehaviour
     void Start()
     {
         Application.runInBackground = true;
+        Transform trackingSpace = view.transform.parent;
         headset = Application.platform == RuntimePlatform.Android;
         if (headset)
         {
@@ -107,9 +111,10 @@ public class PracticeArena : MonoBehaviour
             observer.fieldOfView = 48;
         }
         RenderSettings.ambientLight = new Color(.55f, .6f, .7f);
-        CreateBlock("Test floor", new Vector3(0, -.12f, 0), new Vector3(6, .2f, 11), new Color(.09f, .14f, .19f));
+        var floor = CreateBlock("Test floor", new Vector3(0, -.12f, 0), new Vector3(6, .2f, 11), new Color(.09f, .14f, .19f));
         for (int z = -4; z <= 4; z++)
-            CreateBlock("Distance mark", new Vector3(0, .005f, z), new Vector3(4, .015f, .035f), new Color(.2f, .38f, .44f));
+            CreateBlock("Distance mark", new Vector3(0, .005f, z), new Vector3(4, .015f, .035f), new Color(.2f, .38f, .44f))
+                .GetComponent<Collider>().enabled = false;
 
         var dummyObject = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         dummyObject.name = "Practice dummy";
@@ -136,6 +141,15 @@ public class PracticeArena : MonoBehaviour
         lessonSign = CreateLessonSign();
         feedback = new PracticeFeedback(transform);
         wardVisual = CreateWard();
+        comfort = gameObject.AddComponent<PracticeComfort>();
+        comfort.Initialize(view, headset, observer);
+        if (headset)
+        {
+            console = gameObject.AddComponent<PracticeConsole>();
+            console.Initialize(trackingSpace, UseShot, StartTrial, UseReset);
+            teleport = gameObject.AddComponent<PracticeTeleport>();
+            teleport.Initialize(view, rig, floor.GetComponent<Collider>());
+        }
         SetLesson(guidedTraining ? Lesson.Welcome : Lesson.Free);
     }
 
@@ -145,6 +159,13 @@ public class PracticeArena : MonoBehaviour
             trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
 
         UpdateTrial();
+        comfort.PollControls(Time.unscaledDeltaTime);
+        comfort.Tick(dash.IsDashing, Time.unscaledDeltaTime);
+        if (console != null)
+            console.Tick(lesson == Lesson.Free && !trial.IsRunning, !dash.IsDashing);
+        if (teleport != null)
+            teleport.Tick(lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready &&
+                !dash.IsDashing && health.IsAlive);
         wardVisual.enabled = trial.IsRunning && GuardHeld() && trial.Ward >= PracticeTrialStats.BlockCost;
         if (dash.IsDashing && !wasDashing)
             feedback.Confirm(rig.position + Vector3.up * .4f);
@@ -176,7 +197,7 @@ public class PracticeArena : MonoBehaviour
         }
 
         // stand in for headset tracking during the desktop test
-        view.transform.position = rig.position + Vector3.up * headHeight;
+        view.transform.position = rig.position + Vector3.up * (headHeight + comfort.HeightOffset);
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
         if (keyboard.rKey.wasPressedThisFrame) UseReset();
@@ -553,7 +574,8 @@ public class PracticeArena : MonoBehaviour
         if (lesson == Lesson.Free)
         {
             Panel(width * .5f - 240, height - 162, 470, 57);
-            Label(width * .5f - 223, height - 154, TrialLine(), 18, Teal);
+            Label(width * .5f - 223, height - 154,
+                comfort.VignetteEnabled ? $"Comfort | {comfort.HeightLabel}  (Up/Down)" : TrialLine(), 18, Teal);
             if (trial.IsRunning)
                 Label(width * .5f - 223, height - 116, "G Ward   M Kit   Q Trade Focus", 14, Muted);
         }
@@ -632,7 +654,9 @@ public class PracticeArena : MonoBehaviour
         if (Time.time < guidanceUntil) controls = guidance;
         headsetStatus.text = $"{health.CurrentHealth:0}/{health.MaxHealth:0} HP   |   {next}\n{controls}";
         headsetStatus.color = Time.time < hitUntil || !health.IsAlive ? Impact : Color.white;
-        trialHud.text = lesson == Lesson.Free ? TrialLine() : string.Empty;
+        trialHud.text = comfort.VignetteEnabled && !trial.IsRunning
+            ? $"Comfort on | {comfort.HeightLabel}\nRight stick: adjust height"
+            : lesson == Lesson.Free ? TrialLine() : string.Empty;
     }
 
     void DrawHealthCard()
@@ -716,7 +740,7 @@ public class PracticeArena : MonoBehaviour
         return material;
     }
 
-    void CreateBlock(string name, Vector3 position, Vector3 size, Color color)
+    GameObject CreateBlock(string name, Vector3 position, Vector3 size, Color color)
     {
         var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
         block.name = name;
@@ -724,6 +748,7 @@ public class PracticeArena : MonoBehaviour
         block.transform.position = position;
         block.transform.localScale = size;
         block.GetComponent<Renderer>().material = MakeMaterial(color);
+        return block;
     }
 
     void OnDestroy()
