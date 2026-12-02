@@ -36,6 +36,10 @@ public class PracticeArena : MonoBehaviour
     Text lessonSign;
     Text trialHud;
     InputAction trialAction;
+    InputAction blockAction;
+    InputAction healAction;
+    InputAction tradeAction;
+    Renderer wardVisual;
     PracticeFeedback feedback;
     readonly PracticeTrialStats trial = new PracticeTrialStats();
     float nextTrialShot;
@@ -131,6 +135,7 @@ public class PracticeArena : MonoBehaviour
         dash.AllowDash = CanDash;
         lessonSign = CreateLessonSign();
         feedback = new PracticeFeedback(transform);
+        wardVisual = CreateWard();
         SetLesson(guidedTraining ? Lesson.Welcome : Lesson.Free);
     }
 
@@ -140,6 +145,7 @@ public class PracticeArena : MonoBehaviour
             trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
 
         UpdateTrial();
+        wardVisual.enabled = trial.IsRunning && GuardHeld() && trial.Ward >= PracticeTrialStats.BlockCost;
         if (dash.IsDashing && !wasDashing)
             feedback.Confirm(rig.position + Vector3.up * .4f);
         bool cooling = dash.CooldownRemaining > 0f;
@@ -163,6 +169,8 @@ public class PracticeArena : MonoBehaviour
             if (shotAction.WasPressedThisFrame()) UseShot();
             if (resetAction.WasPressedThisFrame()) UseReset();
             if (trialAction.WasPressedThisFrame()) StartTrial();
+            if (healAction.WasPressedThisFrame()) UseKit();
+            if (tradeAction.WasPressedThisFrame()) TradeFocus();
             UpdateHeadsetHud();
             return;
         }
@@ -174,6 +182,8 @@ public class PracticeArena : MonoBehaviour
         if (keyboard.rKey.wasPressedThisFrame) UseReset();
         if (keyboard.hKey.wasPressedThisFrame) UseShot();
         if (keyboard.tKey.wasPressedThisFrame) StartTrial();
+        if (keyboard.mKey.wasPressedThisFrame) UseKit();
+        if (keyboard.qKey.wasPressedThisFrame) TradeFocus();
         if (keyboard.bKey.wasPressedThisFrame) showHurtbox = !showHurtbox;
         if (dash.IsDashing || lesson != Lesson.Free || !health.IsAlive || TrialEnded()) return;
         float movement = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
@@ -324,10 +334,48 @@ public class PracticeArena : MonoBehaviour
     string TrialLine()
     {
         if (trial.Result == PracticeTrialResult.Ready) return "Survival trial  |  " + (headset ? "Y: start" : "T: start");
-        string counters = $"Stamina {trial.Stamina:0}   Time {trial.TimeLeft:0}s   Dodges {trial.Dodges}/{PracticeTrialStats.DodgeGoal}";
+        string counters = $"Stamina {trial.Stamina:0}   Ward {trial.Ward:0}   Kits {trial.RepairKits}   Focus {trial.Focus}";
         string outcome = trial.IsRunning ? "Survive" : trial.Result == PracticeTrialResult.Cleared
             ? "Cleared" : trial.Result == PracticeTrialResult.KnockedOut ? "Knocked out" : "Time expired";
-        return outcome + "\n" + counters;
+        return $"{outcome}  {trial.TimeLeft:0}s  |  Dodges {trial.Dodges}/{PracticeTrialStats.DodgeGoal}\n{counters}";
+    }
+
+    bool GuardHeld()
+    {
+        return headset ? blockAction.IsPressed() : Keyboard.current?.gKey.isPressed == true;
+    }
+
+    void UseKit()
+    {
+        if (!trial.IsRunning) { Explain("Kits are available during a survival run."); return; }
+        if (health.CurrentHealth >= health.MaxHealth) { Explain("You're at full health. Save the kit."); return; }
+        if (!trial.TryUseKit(true)) { Explain("No kits. Earn Focus by dodging, then trade it for one."); return; }
+        health.Heal(25f);
+        feedback.Confirm(rig.position + Vector3.up * .6f);
+        Explain("Repair kit used. Recover 25 HP, up to full.");
+    }
+
+    void TradeFocus()
+    {
+        if (!trial.IsRunning) { Explain("Start a survival run before trading Focus."); return; }
+        if (trial.RepairKits >= PracticeTrialStats.MaxKits) { Explain("Your kit pouch is full."); return; }
+        if (!trial.TryTradeFocus()) { Explain("Dodge a live shot to earn Focus first."); return; }
+        feedback.Confirm(rig.position + Vector3.up * .6f);
+        Explain("Traded one Focus for a repair kit.");
+    }
+
+    Renderer CreateWard()
+    {
+        var ward = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ward.name = "Ward marker";
+        ward.transform.SetParent(view.transform, false);
+        ward.transform.localPosition = new Vector3(0, -.32f, .72f);
+        ward.transform.localScale = new Vector3(.42f, .035f, .045f);
+        Destroy(ward.GetComponent<Collider>());
+        var renderer = ward.GetComponent<Renderer>();
+        renderer.material = MakeMaterial(new Color(.15f, .66f, .96f));
+        renderer.enabled = false;
+        return renderer;
     }
 
     bool Explain(string message)
@@ -403,6 +451,7 @@ public class PracticeArena : MonoBehaviour
         dodgedAfterLaunch = false;
         dummyStatus = "Shot incoming";
         bool landed = false;
+        bool blocked = false;
         float distance = 0;
         while (distance < 12)
         {
@@ -411,6 +460,13 @@ public class PracticeArena : MonoBehaviour
             Physics.SyncTransforms();
             if (bodyCollider.Raycast(new Ray(shot.position, direction), out RaycastHit hit, step))
             {
+                if (GuardHeld() && trial.TryBlock())
+                {
+                    blocked = true;
+                    feedback.Confirm(hit.point);
+                    Explain("Ward blocked the shot. No HP lost and no dodge scored.");
+                    break;
+                }
                 float before = health.CurrentHealth;
                 bodyHurtbox.ApplyHit(hitDamage, hit.point);
                 trial.RecordHit(before - health.CurrentHealth);
@@ -425,11 +481,11 @@ public class PracticeArena : MonoBehaviour
         }
         shot.gameObject.SetActive(false);
         dummy.material.color = new Color(.95f, .48f, .14f);
-        dummyStatus = landed ? "Hit connected" : "Shot missed";
+        dummyStatus = blocked ? "Shot blocked" : landed ? "Hit connected" : "Shot missed";
         attacking = false;
         shotInFlight = false;
         if (landed && lesson == Lesson.TakeHit) SetLesson(Lesson.Reset);
-        bool clearedShot = !landed && dodgedAfterLaunch && Vector3.Distance(dodgeStart, rig.position) > .25f;
+        bool clearedShot = !blocked && !landed && dodgedAfterLaunch && Vector3.Distance(dodgeStart, rig.position) > .25f;
         if (trial.IsRunning)
         {
             if (clearedShot)
@@ -437,7 +493,7 @@ public class PracticeArena : MonoBehaviour
                 trial.RecordDodge();
                 feedback.Confirm(dummy.transform.position);
             }
-            else if (!landed) Explain("A miss only counts after you dash away from the live shot.");
+            else if (!landed && !blocked) Explain("A miss only counts after you dash away from the live shot.");
             nextTrialShot = Time.time + 1.1f;
         }
         if (sandboxShot && lesson == Lesson.Dodge)
@@ -498,6 +554,8 @@ public class PracticeArena : MonoBehaviour
         {
             Panel(width * .5f - 240, height - 162, 470, 57);
             Label(width * .5f - 223, height - 154, TrialLine(), 18, Teal);
+            if (trial.IsRunning)
+                Label(width * .5f - 223, height - 116, "G Ward   M Kit   Q Trade Focus", 14, Muted);
         }
         if (!health.IsAlive)
         {
@@ -523,9 +581,15 @@ public class PracticeArena : MonoBehaviour
         shotAction = new InputAction(binding: "<XRController>{RightHand}/primaryButton");
         resetAction = new InputAction(binding: "<XRController>{RightHand}/secondaryButton");
         trialAction = new InputAction(binding: "<XRController>{LeftHand}/secondaryButton");
+        blockAction = new InputAction(binding: "<XRController>{LeftHand}/gripPressed");
+        healAction = new InputAction(binding: "<XRController>{RightHand}/gripPressed");
+        tradeAction = new InputAction(binding: "<XRController>{RightHand}/thumbstickClicked");
         shotAction.Enable();
         resetAction.Enable();
         trialAction.Enable();
+        blockAction.Enable();
+        healAction.Enable();
+        tradeAction.Enable();
 
         var hud = view.transform.Find("Health HUD");
         if (hud == null) return;
@@ -564,6 +628,7 @@ public class PracticeArena : MonoBehaviour
         string controls = lesson == Lesson.Free || lesson == Lesson.Dodge
             ? $"{dashStatus}   X: dash   A: shot   B: reset"
             : lesson == Lesson.TakeHit ? "A: test shot" : "B: reset";
+        if (trial.IsRunning) controls = "X Dash  |  L Grip Ward  |  R Grip Kit  |  R Stick Trade";
         if (Time.time < guidanceUntil) controls = guidance;
         headsetStatus.text = $"{health.CurrentHealth:0}/{health.MaxHealth:0} HP   |   {next}\n{controls}";
         headsetStatus.color = Time.time < hitUntil || !health.IsAlive ? Impact : Color.white;
@@ -667,6 +732,9 @@ public class PracticeArena : MonoBehaviour
         shotAction?.Dispose();
         resetAction?.Dispose();
         trialAction?.Dispose();
+        blockAction?.Dispose();
+        healAction?.Dispose();
+        tradeAction?.Dispose();
         feedback?.Dispose();
         if (health != null) health.OnHealthChanged.RemoveListener(OnHealthChanged);
     }

@@ -64,4 +64,31 @@ public class PracticeTrialStatsTests
         Assert.That(trial.TimeLeft, Is.EqualTo(PracticeTrialStats.Duration));
         Assert.That(trial.TrySpendDash(), Is.True);
     }
+    [Test]
+    public void WardKitsAndFocusHaveIndependentCosts()
+    {
+        var trial = new PracticeTrialStats();
+        trial.StartRun();
+        Assert.IsTrue(trial.TryBlock());
+        Assert.IsTrue(trial.TryBlock());
+        Assert.IsFalse(trial.TryBlock());
+        Assert.AreEqual(30f, trial.Ward);
+        trial.Tick(1.5f);
+        Assert.AreEqual(30f, trial.Ward);
+        trial.Tick(.5f);
+        Assert.AreEqual(39f, trial.Ward);
+
+        Assert.IsFalse(trial.TryUseKit(false));
+        Assert.IsTrue(trial.TryUseKit(true));
+        Assert.IsFalse(trial.TryTradeFocus());
+        trial.RecordDodge();
+        Assert.AreEqual(1, trial.Focus);
+        Assert.IsTrue(trial.TryTradeFocus());
+        Assert.AreEqual(0, trial.Focus);
+        Assert.AreEqual(PracticeTrialStats.MaxKits, trial.RepairKits);
+        Assert.AreEqual(1, trial.Dodges);
+        trial.RecordKO();
+        Assert.IsFalse(trial.TryUseKit(true));
+        Assert.IsFalse(trial.TryBlock());
+    }
 }

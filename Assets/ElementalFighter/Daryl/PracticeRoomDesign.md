@@ -30,8 +30,8 @@ Open PracticeArena in the separate Android profile. Confirm tracking and readabl
 
 After the warm-up or skip, press **left Y** on Quest or **T** on desktop. The dummy telegraphs each shot and fires on its own. Start with 100 HP, 100 stamina and 30 seconds. A dash spends 40 stamina. Recovery starts one second after the last dash, so early presses can leave you without enough to dodge. To score, dash after launch and move out of the actual shot path. Four dodges clear the trial. Knockout or timeout ends the run and blocks further dash/shot until reset or a new trial. Right B returns to free practice; left Y starts a fresh trial.
 
-- **Resource Content candidate:** HP, stamina, and time are visible and have gameplay consequences. Whether the timer counts as a player resource needs confirmation; do not claim the first point only from counting HUD fields.
-- **Passive Dynamics candidate:** show dash cooldown, stamina recovery, and the timer separately. The statted-prefab prerequisite and whether the timer counts must be verified before scoring.
+- **Resource Content (5 resources, 2 points candidate):** HP, stamina, Ward charge, repair kits and Focus are separate visible resources with defined costs or uses. Show each one changing during real play. Do not count time or dodge progress to reach this tier.
+- **Passive Dynamics candidate:** show dash cooldown, stamina recovery, and Ward recovery separately. Verify the statted-prefab prerequisite before scoring.
 - **Resource Loss candidate:** take hits until 0 HP during the trial, show that it ends and that dash/shot no longer work. This is not the separate Death story, which requires a destroyed statted instance.
 - **Feedback candidates:** begin/dash/reset and starting a run produce visible bursts and spatialized cues. A hit and dash-ready transition give feedback on changes during play. Record the actual audiovisual events before claiming tiers. The first Multimodal Feedback tier needs two verified modalities; the intended pair is spatial sound and a particle burst, not two UI changes.
 
@@ -44,3 +44,9 @@ After the warm-up or skip, press **left Y** on Quest or **T** on desktop. The du
 5. Verify the shot warnings, damage cues, readiness cues, and instructional signs are legible and audible in recorded Quest footage. If feedback is missing, do not claim it.
 
 The trial rules are in PracticeTrialStats.cs; PracticeArena.cs owns the scene and inputs, and PracticeFeedback.cs owns sound and particles. No team scenes or team mechanics are changed.
+
+## Survival loadout
+
+Hold left grip on Quest (G on desktop) to raise Ward. An incoming hit consumes 35 Ward first. It will not spend charge on a miss and a block will not score a dodge. Ward begins regenerating 1.5 seconds after it was spent. Right grip (M) spends one repair kit to restore up to 25 HP; it never spends a kit at full health. A true dodge earns Focus, separate from the count of dodges that wins the trial. Right stick click (Q) trades one Focus for one kit when capacity is available. The four consumable gauges plus HP are shown during the drill.
+
+Record a hit followed by a repair, a Ward block with unchanged HP, and a dash that both spends stamina and avoids a live shot. Show Focus rise on the dodge and fall when it buys a kit. Avoid hiding the HUD during these transactions. Verify controller bindings and cue visibility on Quest before claiming any of it. Five pure trial-rule tests (including Ward resource and exchange rules) were run against the compiled test assembly; they do not test hardware or Unity scene behavior.
