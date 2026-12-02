@@ -36,6 +36,7 @@ public class PracticeArena : MonoBehaviour
     const float HitCueSeconds = .75f;
     static readonly Color Teal = new Color(.25f, .92f, .77f);
     static readonly Color Amber = new Color(1f, .69f, .36f);
+    static readonly Color Impact = new Color(1f, .45f, .42f);
     static readonly Color Muted = new Color(.68f, .78f, .84f);
     string hitText;
     string dummyStatus = "Ready";
@@ -100,7 +101,7 @@ public class PracticeArena : MonoBehaviour
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
         if (keyboard.rKey.wasPressedThisFrame) Restart();
-        if (keyboard.hKey.wasPressedThisFrame && !attacking) StartCoroutine(FireShot());
+        if (keyboard.hKey.wasPressedThisFrame) TryFireShot();
         if (keyboard.bKey.wasPressedThisFrame) showHurtbox = !showHurtbox;
         if (dash.IsDashing) return;
         float movement = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
@@ -143,6 +144,11 @@ public class PracticeArena : MonoBehaviour
         hitUntil = 0;
     }
 
+    void TryFireShot()
+    {
+        if (!attacking && health.IsAlive) StartCoroutine(FireShot());
+    }
+
     IEnumerator FireShot()
     {
         attacking = true;
@@ -153,6 +159,7 @@ public class PracticeArena : MonoBehaviour
         Vector3 direction = (bodyCollider.bounds.center - shot.position).normalized;
         shot.gameObject.SetActive(true);
         dummyStatus = "Shot incoming";
+        bool landed = false;
         float distance = 0;
         while (distance < 12)
         {
@@ -162,7 +169,7 @@ public class PracticeArena : MonoBehaviour
             if (bodyCollider.Raycast(new Ray(shot.position, direction), out RaycastHit hit, step))
             {
                 bodyHurtbox.ApplyHit(hitDamage, hit.point);
-                dummyStatus = "Hit connected";
+                landed = true;
                 break;
             }
             shot.position += direction * step;
@@ -171,7 +178,7 @@ public class PracticeArena : MonoBehaviour
         }
         shot.gameObject.SetActive(false);
         dummy.material.color = new Color(.95f, .48f, .14f);
-        if (distance >= 12) dummyStatus = "Missed";
+        dummyStatus = landed ? "Hit connected" : "Shot missed";
         attacking = false;
     }
 
@@ -208,6 +215,14 @@ public class PracticeArena : MonoBehaviour
         DrawHealthCard();
         DrawDummyCard(width - 318);
         DrawControls(width, height);
+        if (!health.IsAlive)
+        {
+            float x = width * .5f - 144;
+            float y = height * .5f - 40;
+            Panel(x, y, 288, 80);
+            Label(x + 20, y + 8, "Knocked out", 24, Impact);
+            Label(x + 20, y + 44, "Press R to reset", 16, Color.white);
+        }
         if (showHurtbox)
         {
             Vector3 p = observer.WorldToScreenPoint(bodyCollider.bounds.center + Vector3.up * .8f);
@@ -225,9 +240,9 @@ public class PracticeArena : MonoBehaviour
         Label(40, 32, "PLAYER  /  HEALTH", 14, Teal);
         Label(40, 56, health.CurrentHealth.ToString("0") + " / " + health.MaxHealth.ToString("0"), 28, Color.white);
         if (Time.time < hitUntil)
-            Label(236, 60, hitText, 20, Amber);
+            Label(236, 60, hitText, 20, Impact);
         else if (!health.IsAlive)
-            Label(236, 60, "DOWN", 20, Amber);
+            Label(236, 60, "DOWN", 20, Impact);
 
         float max = Mathf.Max(1f, health.MaxHealth);
         Bar(new Rect(40, 107, 322, 13), health.CurrentHealth / max, Teal, trailingHealth / max);
@@ -237,7 +252,11 @@ public class PracticeArena : MonoBehaviour
     {
         Panel(x, 24, 294, 86);
         Label(x + 16, 31, "PRACTICE DUMMY", 14, Muted);
-        Label(x + 16, 56, dummyStatus, 22, attacking ? Amber : Color.white);
+        Color statusColor = Color.white;
+        if (attacking) statusColor = Amber;
+        else if (dummyStatus == "Shot missed") statusColor = Teal;
+        else if (dummyStatus == "Hit connected") statusColor = Impact;
+        Label(x + 16, 56, dummyStatus, 22, statusColor);
     }
 
     void DrawControls(float width, float height)
@@ -250,8 +269,10 @@ public class PracticeArena : MonoBehaviour
         Label(40, height - 56, "Space  Dash    H  Test shot    W/S  Move    A/D  Turn    B  Hurtbox    R  Reset", 15, Muted);
 
         if (GUI.Button(new Rect(width - 404, height - 84, 108, 42), "Dash")) dash.TryDash();
-        if (GUI.Button(new Rect(width - 286, height - 84, 120, 42), "Test shot") && !attacking)
-            StartCoroutine(FireShot());
+        bool wasEnabled = GUI.enabled;
+        GUI.enabled = wasEnabled && !attacking && health.IsAlive;
+        if (GUI.Button(new Rect(width - 286, height - 84, 120, 42), "Test shot")) TryFireShot();
+        GUI.enabled = wasEnabled;
         if (GUI.Button(new Rect(width - 156, height - 84, 116, 42), "Reset")) Restart();
     }
 
