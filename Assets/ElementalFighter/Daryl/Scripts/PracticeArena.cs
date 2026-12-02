@@ -30,6 +30,13 @@ public class PracticeArena : MonoBehaviour
     bool attacking;
     float hitUntil;
     float previousHealth;
+    float trailingHealth;
+    GUIStyle labelStyle;
+
+    const float HitCueSeconds = .75f;
+    static readonly Color Teal = new Color(.25f, .92f, .77f);
+    static readonly Color Amber = new Color(1f, .69f, .36f);
+    static readonly Color Muted = new Color(.68f, .78f, .84f);
     string hitText;
     string dummyStatus = "Ready";
 
@@ -46,7 +53,7 @@ public class PracticeArena : MonoBehaviour
 
         bodyCollider = rig.GetComponentInChildren<CapsuleCollider>();
         bodyHurtbox = bodyCollider.GetComponent<Hurtbox>();
-        previousHealth = health.CurrentHealth;
+        previousHealth = trailingHealth = health.CurrentHealth;
         health.OnHealthChanged.AddListener(OnHealthChanged);
 
         observer = new GameObject("Practice observer").AddComponent<Camera>();
@@ -85,6 +92,9 @@ public class PracticeArena : MonoBehaviour
 
     void Update()
     {
+        if (Time.time >= hitUntil - .5f)
+            trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
+
         // stand in for headset tracking during the desktop test
         view.transform.position = rig.position + Vector3.up * headHeight;
         var keyboard = Keyboard.current;
@@ -129,19 +139,20 @@ public class PracticeArena : MonoBehaviour
         rig.position = new Vector3(0, 0, -3);
         view.transform.localRotation = Quaternion.identity;
         health.ResetHealth();
+        trailingHealth = health.CurrentHealth;
         hitUntil = 0;
     }
 
     IEnumerator FireShot()
     {
         attacking = true;
-        dummyStatus = "Preparing hit";
+        dummyStatus = "Winding up";
         dummy.material.color = new Color(1, .75f, .3f);
         yield return new WaitForSeconds(warningTime);
         shot.position = dummy.transform.position;
         Vector3 direction = (bodyCollider.bounds.center - shot.position).normalized;
         shot.gameObject.SetActive(true);
-        dummyStatus = "Shot fired";
+        dummyStatus = "Shot incoming";
         float distance = 0;
         while (distance < 12)
         {
@@ -166,69 +177,111 @@ public class PracticeArena : MonoBehaviour
 
     void OnHealthChanged()
     {
-        float damage = previousHealth - health.CurrentHealth;
+        float current = health.CurrentHealth;
+        float damage = previousHealth - current;
         if (damage > 0)
         {
-            hitText = "HIT  -" + damage.ToString("0");
-            hitUntil = Time.time + .6f;
+            trailingHealth = Mathf.Max(trailingHealth, previousHealth);
+            hitText = "-" + damage.ToString("0") + " HP";
+            hitUntil = Time.time + HitCueSeconds;
         }
-        previousHealth = health.CurrentHealth;
+        else if (current > previousHealth)
+        {
+            trailingHealth = current;
+            hitUntil = 0;
+        }
+        previousHealth = current;
     }
 
     void OnGUI()
     {
-        if (health == null) return;
-        GUI.matrix = Matrix4x4.Scale(Vector3.one * (Screen.width / 1280f));
-        float height = Screen.height * 1280f / Screen.width;
-        Panel(24, 24, 300, 116);
-        Label(40, 34, "MOVEMENT + HEALTH", 16, new Color(.6f, .85f, .86f));
-        Label(40, 63, "Health   " + health.CurrentHealth.ToString("0") + " / " + health.MaxHealth.ToString("0"), 25, Color.white);
-        Bar(40, 108, 268, 10, health.CurrentHealth / health.MaxHealth, new Color(.18f, .85f, .65f));
-        Panel(24, height - 100, 640, 76);
-        if (GUI.Button(new Rect(700, height - 90, 140, 44), "Dash")) dash.TryDash();
-        if (GUI.Button(new Rect(850, height - 90, 140, 44), "Test shot") && !attacking) StartCoroutine(FireShot());
-        if (GUI.Button(new Rect(1000, height - 90, 110, 44), "Reset")) Restart();
-        string dashStatus = dash.IsDashing ? "Dashing" : dash.CooldownRemaining > 0 ? "Dash ready in " + dash.CooldownRemaining.ToString("0.0") + "s" : "Dash ready";
-        Label(40, height - 93, dashStatus + "    |    Dummy: " + dummyStatus, 18, Color.white);
-        Label(40, height - 59, "SPACE dash   H test shot   W/S move   A/D turn   B hurtbox   R reset", 15, new Color(.6f, .85f, .86f));
-        if (showHurtbox && bodyCollider != null)
+        if (health == null || observer == null) return;
+
+        // fit the same layout in both wide and tall game views
+        var oldMatrix = GUI.matrix;
+        var oldColor = GUI.color;
+        float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+        float width = Screen.width / scale;
+        float height = Screen.height / scale;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+
+        DrawHealthCard();
+        DrawDummyCard(width - 318);
+        DrawControls(width, height);
+        if (showHurtbox)
         {
-            Vector3 labelPoint = observer.WorldToScreenPoint(bodyCollider.bounds.center + Vector3.up * .8f);
-            Label(labelPoint.x * 1280f / Screen.width - 55, (Screen.height - labelPoint.y) * 1280f / Screen.width, "BODY HURTBOX", 14, new Color(.3f, 1, .85f));
+            Vector3 p = observer.WorldToScreenPoint(bodyCollider.bounds.center + Vector3.up * .8f);
+            if (p.z > 0)
+                Label(p.x / scale - 55, (Screen.height - p.y) / scale, "BODY HURTBOX", 14, Teal);
         }
+
+        GUI.matrix = oldMatrix;
+        GUI.color = oldColor;
+    }
+
+    void DrawHealthCard()
+    {
+        Panel(24, 24, 354, 112);
+        Label(40, 32, "PLAYER  /  HEALTH", 14, Teal);
+        Label(40, 56, health.CurrentHealth.ToString("0") + " / " + health.MaxHealth.ToString("0"), 28, Color.white);
         if (Time.time < hitUntil)
-        {
-            float fade = (hitUntil - Time.time) / .6f;
-            GUI.color = new Color(1, .3f, .1f, fade * .35f);
-            GUI.DrawTexture(new Rect(0, 0, 1280, 8), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            Label(550, 36, hitText, 24, new Color(1, .65f, .3f, fade));
-        }
+            Label(236, 60, hitText, 20, Amber);
+        else if (!health.IsAlive)
+            Label(236, 60, "DOWN", 20, Amber);
+
+        float max = Mathf.Max(1f, health.MaxHealth);
+        Bar(new Rect(40, 107, 322, 13), health.CurrentHealth / max, Teal, trailingHealth / max);
+    }
+
+    void DrawDummyCard(float x)
+    {
+        Panel(x, 24, 294, 86);
+        Label(x + 16, 31, "PRACTICE DUMMY", 14, Muted);
+        Label(x + 16, 56, dummyStatus, 22, attacking ? Amber : Color.white);
+    }
+
+    void DrawControls(float width, float height)
+    {
+        Panel(24, height - 98, width - 48, 74);
+        string status = dash.IsDashing ? "Dashing" : dash.CooldownRemaining > 0
+            ? "Dash in " + dash.CooldownRemaining.ToString("0.0") + "s"
+            : "Dash ready";
+        Label(40, height - 93, status, 20, dash.CooldownRemaining > 0 ? Amber : Teal);
+        Label(40, height - 56, "Space  Dash    H  Test shot    W/S  Move    A/D  Turn    B  Hurtbox    R  Reset", 15, Muted);
+
+        if (GUI.Button(new Rect(width - 404, height - 84, 108, 42), "Dash")) dash.TryDash();
+        if (GUI.Button(new Rect(width - 286, height - 84, 120, 42), "Test shot") && !attacking)
+            StartCoroutine(FireShot());
+        if (GUI.Button(new Rect(width - 156, height - 84, 116, 42), "Reset")) Restart();
     }
 
     void Panel(float x, float y, float width, float height)
     {
-        GUI.color = new Color(.025f, .045f, .07f, .95f);
-        GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
+        Fill(new Rect(x, y, width, height), new Color(.025f, .045f, .07f, .95f));
     }
 
-    void Bar(float x, float y, float width, float height, float value, Color color)
+    void Bar(Rect area, float value, Color color, float trail)
     {
-        GUI.color = new Color(.18f, .25f, .3f);
-        GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
+        Fill(area, new Color(.18f, .25f, .3f));
+        if (trail > 0) Fill(new Rect(area.x, area.y, area.width * Mathf.Clamp01(trail), area.height), Amber);
+        Fill(new Rect(area.x, area.y, area.width * Mathf.Clamp01(value), area.height), color);
+    }
+
+    void Fill(Rect area, Color color)
+    {
         GUI.color = color;
-        GUI.DrawTexture(new Rect(x, y, width * Mathf.Clamp01(value), height), Texture2D.whiteTexture);
+        GUI.DrawTexture(area, Texture2D.whiteTexture);
         GUI.color = Color.white;
     }
 
     void Label(float x, float y, string text, int size, Color color)
     {
-        var style = new GUIStyle(GUI.skin.label);
-        style.fontSize = size;
-        style.normal.textColor = color;
-        GUI.Label(new Rect(x, y, 900, 36), text, style);
+        labelStyle ??= new GUIStyle(GUI.skin.label);
+        labelStyle.fontSize = size;
+        labelStyle.normal.textColor = color;
+        GUI.Label(new Rect(x, y, 900, 38), text, labelStyle);
     }
+
 
     Material MakeMaterial(Color color)
     {
