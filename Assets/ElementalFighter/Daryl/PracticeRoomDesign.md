@@ -61,10 +61,30 @@ Candidates, pending Quest evidence: Teleportation (1), FOV Restriction (1), Heig
 
 ## Target bay and practice record
 
-Skip or finish training and stay out of a scored run to use the target bay. Teleport into reach of the baton rack, hold the right trigger near the handle to pick it up, and pull back between touches. The five target outcomes are bell swing, rail slide, tether rebound, core fracture, and feeding a new rigidbody orb. The three joints are a hinged bell, a one-axis rail plate, and a spring tether. All are practice-room props; none changes an opponent or teammate’s code.
+Skip or finish training and stay out of a scored run to use the target bay. Teleport into reach of the baton rack, hold the right trigger near the handle to pick it up, and pull back between touches. The five target outcomes are bell swing, rail slide, tether rebound, core fracture, and feeding a new rigidbody orb. The three joints are a hinged bell, a one-axis rail plate, and a spring tether. Do not claim a fixed tether displacement if the recording only shows free drift. All are practice-room props; none changes an opponent or teammate’s code.
 
-Record each distinct baton action, including the rail staying on one axis and the bell and tether moving only as constrained. Count 5 Hitbox Verbs (2), 3 constraints (1), and the physics orb Copier (1) only after observing them. The current props are runtime built in the practice room; do not count prefab-content or collision-script tiers from this build.
+Record each distinct baton action, including the rail staying on one axis and the bell and tether moving only as constrained. Count 5 Hitbox Verbs (2), 3 constraints (1), and the physics orb Copier (1) only after observing them. The five station prefabs each carry the PracticeStationState component and create their training appearance/physics at runtime. Do not count Prefab Content or collision-script tiers unless their additional conditions are met.
 
 The trophy shelf awards one object each for the first Ward block, first Focus trade, and first completed survival run. Save or Load by poking the right-side buttons at spawn (K and L or the desktop buttons). The save contains trophies and best dodge count only; it does not restore the active run. Record the earned trophies, save, leave/relaunch, then use Load to restore the shelf. Achievement Content (three trophies, 2) and Inter-session Saves (3, requires verified Restart Option) are candidates until this works on Quest.
 
 Feedback now includes a moving eased world cue in addition to the spatial tone and particle burst. At least three distinct modalities must be captured to support the 2-point multimodal tier; a text label or pulse alone is not a modality. When available, desktop with an already-running OpenXR display can use the same tracked-camera path as Android. Otherwise it still opens the flat spectator camera. Use a Quest APK if hosted-device Link is not configured.
+
+## Station stats and first encounters
+
+Bell, Rail, Tether, Core and Feeder are actual prefabs with a visible state component. Named stats: Rings, Swing, Resonance, Rail Travel, Rail Trips, Drive Recovery, Tether Offset, Integrity, Orbs Launched and Refill. Show each claimed value changing, not only its label. Bell resonance, rail drive and feeder refill advance over time on the station component. The core starts at 3 integrity, is destroyed at 0 and has a dedicated silhouette shader. Do not claim Prefab Content (three qualifying interactions per prefab) or the five-collision-scripts tier.
+
+The guided lesson now shows a short introduction before making each new mechanic available. After the first dash, actual damage, and reset, press **A** again to enter the next lesson. The reset unlocks the sandbox; clearing the sandbox separately requires getting out of a live shot path. The first-use signs near teleport access, the left console, the baton rack, the rail, and the feeder supplement the three guided instructions. Signs appear once on approach when you face them. Watch for short recovery messages on early dash, early shot, early reset, cooldown and an overlapping shot request.
+
+## Candidate point ledger (not a grade)
+
+| Bundle | Candidate | Evidence needed before claiming |
+| --- | ---: | --- |
+| Movement and comfort | 6 | Constant Velocity 1, Teleportation 1, FOV Restriction 1, Height Adjustment 2, Rest-frame Dots 1. Verify with real tracked movement. |
+| Physical interaction | 5 | At least 3 distinct poke actions 1, 5 held-object strikes 2, 3 working constraints 1, and Copier 1. The optional five-poke tier and controller-velocity mapping are fallback candidates, not included. |
+| Simulation | 7 | Five resources 2, eight named stats on actual stations 3, a destroyed core 1, and three passive station dynamics 1. |
+| Feedback | 8 | Seven distinct audiovisual confirmations 3, four ambient changes 2, three qualifying modalities 2, and rendered outline shader 1. Capture audio; do not count several cues from one affordance as separate affordances. |
+| Learning | 12 | Eight first-use pop-ups 3, staged tutorial 1, three real unlock thresholds 3, five distinct error catches 2, experimental sandbox 1, and three introductions before the corresponding controls appear 2. Verify staff accepts the actual events shown, not just the design. |
+| Records and recovery | 6 | Visible trophy rewards 2, relaunch and explicit saved-record restore 3, restart from safe spawn 1. |
+| Candidate ceiling | 44 | No points assumed from the old MP2B rubric, earlier WIP merge, or a shared task without attribution. Real headset evidence, rule interpretation, and attribution may reduce this. |
+
+For the feedback row, use direct confirmations for Begin, Dash, Manual Shot, Reset, Start Trial, Kit and Focus Trade. For ambient changes, capture the automatic dummy windup, real damage, cooldown reaching ready and trial timeout; do not use the manual shot windup in both rows. Spatial tone, particle burst and the world cue's eased movement are three modalities, not three affordances. 

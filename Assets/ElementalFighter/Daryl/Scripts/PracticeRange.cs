@@ -16,7 +16,8 @@ public sealed class PracticeRange : MonoBehaviour
         public Collider Collider;
         public Text Label;
         public Vector3 Start;
-        public int Count;
+        public PracticeStationState Stats;
+        public Material Outline;
         public float NextHit;
         public bool Touching;
     }
@@ -130,11 +131,21 @@ public sealed class PracticeRange : MonoBehaviour
             target.Touching = inside;
             if (!entered || velocity.sqrMagnitude < .36f || Time.time < target.NextHit) continue;
             target.NextHit = Time.time + .50f;
-            target.Count++;
+            if (target.Type == Station.Feeder && !target.Stats.TryFeed())
+            {
+                hint("Wait for the orb feeder to refill, then strike it again.");
+                break;
+            }
+            if (target.Type == Station.Rail && !target.Stats.TryDrive())
+            {
+                hint("The rail drive is recovering. Wait for it to reach zero.");
+                break;
+            }
             confirm(target.Object.transform.position);
             switch (target.Type)
             {
                 case Station.Bell:
+                    target.Stats.Ring();
                     target.Body.AddForce(Vector3.right * .95f * Mathf.Sign(velocity.x == 0 ? 1f : velocity.x), ForceMode.Impulse);
                     hint("Bell rings and swings around its hinge.");
                     break;
@@ -148,9 +159,9 @@ public sealed class PracticeRange : MonoBehaviour
                     hint("The orb rebounds on its tether.");
                     break;
                 case Station.Core:
-                    if (target.Count == 3)
+                    if (target.Stats.TakeStrike())
                     {
-                        target.Label.text = "Core  |  broken";
+                        target.Label.text = "Core  |  0 integrity";
                         target.Object.SetActive(false);
                         Destroy(target.Object);
                         hint("Core integrity reached zero. Target shattered.");
@@ -177,38 +188,56 @@ public sealed class PracticeRange : MonoBehaviour
             if (target.Object == null) continue;
             switch (target.Type)
             {
-                case Station.Bell: target.Label.text = "Bell  |  " + target.Count + " strikes"; break;
-                case Station.Rail: target.Label.text = $"Rail  |  {Mathf.Abs(target.Body.position.x - target.Start.x):0.00} m"; break;
-                case Station.Tether: target.Label.text = $"Tether  |  {Vector3.Distance(target.Body.position, target.Start):0.00} m"; break;
-                case Station.Core: target.Label.text = "Core  |  " + Mathf.Max(0, 3 - target.Count) + " integrity"; break;
-                case Station.Feeder: target.Label.text = "Orb feeder  |  " + target.Count; break;
+                case Station.Bell:
+                    target.Stats.TrackSwing(target.Body.rotation.eulerAngles.z);
+                    target.Label.text = $"Bell | Rings {target.Stats.Rings}   Swing {target.Stats.Swing:0}°\nResonance {target.Stats.Resonance:0.00}";
+                    break;
+                case Station.Rail:
+                    target.Stats.TrackRail(target.Body.position.x - target.Start.x);
+                    target.Label.text = $"Rail | Travel {target.Stats.RailTravel:0.00} m   Trips {target.Stats.RailTrips}\nDrive {target.Stats.DriveRecovery:0.0}s";
+                    break;
+                case Station.Tether:
+                    target.Stats.TrackTether(Vector3.Distance(target.Body.position, target.Start));
+                    target.Label.text = $"Tether | Offset {target.Stats.TetherOffset:0.00} m";
+                    break;
+                case Station.Core: target.Label.text = $"Core | Integrity {target.Stats.Integrity}"; break;
+                case Station.Feeder:
+                    target.Label.text = $"Feeder | Orbs {target.Stats.OrbsLaunched}   Refill {target.Stats.Refill:0.0}s";
+                    break;
             }
         }
     }
 
     void AddTarget(Station kind, PrimitiveType shape, float x, string label, Color tint)
     {
-        var item = GameObject.CreatePrimitive(shape);
+        var prefab = Resources.Load<GameObject>("PracticeStations/" + kind);
+        var item = prefab != null ? Instantiate(prefab, bay) : new GameObject(kind.ToString());
         item.name = kind.ToString();
         item.transform.SetParent(bay, false);
         var start = new Vector3(x, 1.19f, 1.78f);
         item.transform.position = start;
-        item.transform.localScale = Vector3.one * .26f;
-        Paint(item, tint);
-        var collider = item.GetComponent<Collider>();
+        var visual = GameObject.CreatePrimitive(shape);
+        visual.name = kind + " visual";
+        visual.transform.SetParent(item.transform, false);
+        visual.transform.localScale = Vector3.one * .26f;
+        Paint(visual, tint);
+        var collider = visual.GetComponent<Collider>();
         collider.isTrigger = true;
+        var stats = item.GetComponent<PracticeStationState>();
+        if (stats == null) stats = item.AddComponent<PracticeStationState>();
         var target = new Target
         {
-            Type = kind, Object = item, Collider = collider, Start = start,
+            Type = kind, Object = item, Collider = collider, Start = start, Stats = stats,
             Label = Label(label, start + Vector3.up * .36f, .0016f)
         };
         targets[(int)kind] = target;
+        if (kind == Station.Core) target.Outline = AddOutline(visual);
 
         if (kind == Station.Bell)
         {
             target.Body = item.AddComponent<Rigidbody>();
             var hinge = item.AddComponent<HingeJoint>();
-            hinge.anchor = new Vector3(0, .75f, 0);
+            hinge.anchor = new Vector3(0, .195f, 0);
             hinge.axis = Vector3.forward;
             hinge.useLimits = true;
             hinge.limits = new JointLimits { min = -55f, max = 55f, bounciness = .1f };
@@ -237,6 +266,18 @@ public sealed class PracticeRange : MonoBehaviour
             tether.spring = 35f;
             tether.damper = 4f;
         }
+    }
+
+    static Material AddOutline(GameObject visual)
+    {
+        var shader = Resources.Load<Shader>("PracticeOutline");
+        if (shader == null) return null;
+        var shell = new GameObject("Core outline");
+        shell.transform.SetParent(visual.transform, false);
+        shell.AddComponent<MeshFilter>().sharedMesh = visual.GetComponent<MeshFilter>().sharedMesh;
+        var material = new Material(shader);
+        shell.AddComponent<MeshRenderer>().sharedMaterial = material;
+        return material;
     }
 
     void SpawnOrb(Vector3 source)
@@ -305,5 +346,7 @@ public sealed class PracticeRange : MonoBehaviour
         rotation?.Dispose();
         tracked?.Dispose();
         grip?.Dispose();
+        foreach (Target target in targets)
+            if (target != null && target.Outline != null) Destroy(target.Outline);
     }
 }
