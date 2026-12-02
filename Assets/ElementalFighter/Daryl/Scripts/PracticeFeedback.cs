@@ -9,6 +9,7 @@ public sealed class PracticeFeedback
     readonly AudioClip hit;
     readonly Material particleMaterial;
     readonly Transform cueGem;
+    readonly Transform room;
     readonly Renderer gemRenderer;
     float cueStart;
     Vector3 cuePosition;
@@ -16,6 +17,7 @@ public sealed class PracticeFeedback
 
     public PracticeFeedback(Transform parent)
     {
+        room = parent;
         var effects = new GameObject("Practice feedback");
         effects.transform.SetParent(parent, false);
         effects.SetActive(false);
@@ -60,7 +62,18 @@ public sealed class PracticeFeedback
     {
         burst.transform.position = point;
         burst.Emit(new ParticleSystem.EmitParams { startColor = color }, 16);
-        AudioSource.PlayClipAtPoint(clip, point, .28f);
+        var sound = new GameObject("Practice spatial cue");
+        sound.transform.SetParent(room, false);
+        sound.transform.position = point;
+        var source = sound.AddComponent<AudioSource>();
+        source.spatialBlend = 1f;
+        source.rolloffMode = AudioRolloffMode.Linear;
+        source.minDistance = 1.5f;
+        source.maxDistance = 12f;
+        source.dopplerLevel = 0f;
+        source.volume = .42f;
+        source.PlayOneShot(clip);
+        Object.Destroy(sound, clip.length + .15f);
         cuePosition = point;
         cueStart = Time.time;
         var tint = new MaterialPropertyBlock();

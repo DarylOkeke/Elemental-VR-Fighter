@@ -88,3 +88,5 @@ The guided lesson now shows a short introduction before making each new mechanic
 | Candidate ceiling | 44 | No points assumed from the old MP2B rubric, earlier WIP merge, or a shared task without attribution. Real headset evidence, rule interpretation, and attribution may reduce this. |
 
 For the feedback row, use direct confirmations for Begin, Dash, Manual Shot, Reset, Start Trial, Kit and Focus Trade. For ambient changes, capture the automatic dummy windup, real damage, cooldown reaching ready and trial timeout; do not use the manual shot windup in both rows. Spatial tone, particle burst and the world cue's eased movement are three modalities, not three affordances. 
+
+You can hold right B for a little over one second to leave a lesson and go straight to free practice (Escape on desktop). A point-blank shot is rejected rather than treating a ray that starts inside the hurtbox as a clean miss. The sound cues are spatial and audible across the room, with a softer falloff beyond the lane.

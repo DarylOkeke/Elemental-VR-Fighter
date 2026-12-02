@@ -31,6 +31,9 @@ public class PracticeArena : MonoBehaviour
     Hurtbox bodyHurtbox;
     Camera observer;
     bool headset;
+    bool initialized;
+    float resetHeldSince = -1f;
+    bool resetHoldHandled;
     InputAction shotAction;
     InputAction resetAction;
     Text headsetStatus;
@@ -84,6 +87,26 @@ public class PracticeArena : MonoBehaviour
 
     void Start()
     {
+        if (health == null || dash == null || rig == null || view == null)
+        {
+            Debug.LogError("PracticeArena needs its player rig, camera, dash and health references.", this);
+            enabled = false;
+            return;
+        }
+        foreach (var candidate in rig.GetComponentsInChildren<CapsuleCollider>())
+        {
+            if (!candidate.TryGetComponent(out Hurtbox hurtbox)) continue;
+            bodyCollider = candidate;
+            bodyHurtbox = hurtbox;
+            if (candidate.gameObject.name == "Body Hurtbox") break;
+        }
+        if (bodyHurtbox == null)
+        {
+            Debug.LogError("PracticeArena could not find the rig's capsule hurtbox.", this);
+            enabled = false;
+            return;
+        }
+
         Application.runInBackground = true;
         Transform trackingSpace = view.transform.parent;
         headset = UsingHeadset();
@@ -102,8 +125,6 @@ public class PracticeArena : MonoBehaviour
             if (oldHud != null) oldHud.gameObject.SetActive(false);
         }
 
-        bodyCollider = rig.GetComponentInChildren<CapsuleCollider>();
-        bodyHurtbox = bodyCollider.GetComponent<Hurtbox>();
         previousHealth = trailingHealth = health.CurrentHealth;
         health.OnHealthChanged.AddListener(OnHealthChanged);
 
@@ -173,10 +194,12 @@ public class PracticeArena : MonoBehaviour
             tips.Add(new Vector3(1.6f, 1.73f, 1.78f), 1.20f, "Orb feeder\nStrike it to launch an orb. Let the feeder refill between launches.");
         }
         SetLesson(guidedTraining ? Lesson.Welcome : Lesson.Free);
+        initialized = true;
     }
 
     void Update()
     {
+        if (!initialized) return;
         if (Time.time >= hitUntil - .5f)
             trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
 
@@ -216,6 +239,7 @@ public class PracticeArena : MonoBehaviour
         {
             if (shotAction.WasPressedThisFrame()) UseShot();
             if (resetAction.WasPressedThisFrame()) UseReset();
+            PollSkipHold();
             if (trialAction.WasPressedThisFrame()) StartTrial();
             if (healAction.WasPressedThisFrame()) UseKit();
             if (tradeAction.WasPressedThisFrame()) TradeFocus();
@@ -228,6 +252,7 @@ public class PracticeArena : MonoBehaviour
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
         if (keyboard.rKey.wasPressedThisFrame) UseReset();
+        if (keyboard.escapeKey.wasPressedThisFrame && lesson != Lesson.Free) SkipTraining();
         if (keyboard.hKey.wasPressedThisFrame) UseShot();
         if (keyboard.tKey.wasPressedThisFrame) StartTrial();
         if (keyboard.mKey.wasPressedThisFrame) UseKit();
@@ -262,6 +287,7 @@ public class PracticeArena : MonoBehaviour
 
     void LateUpdate()
     {
+        if (!initialized) return;
         if (lessonSign != null && lessonSign.gameObject.activeInHierarchy)
         {
             Vector3 away = Vector3.ProjectOnPlane(lessonSign.transform.position - view.transform.position, Vector3.up);
@@ -306,6 +332,29 @@ public class PracticeArena : MonoBehaviour
         hitUntil = 0;
         dashWasCooling = false;
         wasDashing = false;
+    }
+
+    void PollSkipHold()
+    {
+        if (!resetAction.IsPressed())
+        {
+            resetHeldSince = -1f;
+            resetHoldHandled = false;
+            return;
+        }
+        if (resetHeldSince < 0f) resetHeldSince = Time.unscaledTime;
+        if (!resetHoldHandled && lesson != Lesson.Free && Time.unscaledTime - resetHeldSince > 1.2f)
+        {
+            resetHoldHandled = true;
+            SkipTraining();
+        }
+    }
+
+    void SkipTraining()
+    {
+        Restart();
+        SetLesson(Lesson.Free);
+        Explain("Training skipped. The full practice controls are available.");
     }
 
     bool CanDash()
@@ -556,7 +605,17 @@ public class PracticeArena : MonoBehaviour
         dummy.material.color = new Color(1, .75f, .3f);
         yield return new WaitForSeconds(warningTime);
         shot.position = dummy.transform.position;
-        Vector3 direction = (bodyCollider.bounds.center - shot.position).normalized;
+        Vector3 toBody = bodyCollider.bounds.center - shot.position;
+        if (toBody.sqrMagnitude < .16f)
+        {
+            attacking = false;
+            dummyStatus = "Too close";
+            dummy.material.color = new Color(.95f, .48f, .14f);
+            nextTrialShot = Time.time + 1.15f;
+            Explain("Move away from the dummy so it can fire safely.");
+            yield break;
+        }
+        Vector3 direction = toBody.normalized;
         shot.gameObject.SetActive(true);
         shotInFlight = true;
         dodgedAfterLaunch = false;
@@ -642,7 +701,7 @@ public class PracticeArena : MonoBehaviour
 
     void OnGUI()
     {
-        if (health == null || observer == null) return;
+        if (!initialized || observer == null) return;
 
         // fit the same layout in both wide and tall game views
         var oldMatrix = GUI.matrix;
