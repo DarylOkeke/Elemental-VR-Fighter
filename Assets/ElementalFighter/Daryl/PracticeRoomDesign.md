@@ -58,3 +58,13 @@ Record a hit followed by a repair, a Ward block with unchanged HP, and a dash th
 - Near the left-hand panel at spawn, physically poke **Shot**, **Trial**, or **Reset** using the tracked left controller tip. These use the same action rules as the face buttons. Poke is available in free practice, not active scored trials.
 
 Candidates, pending Quest evidence: Teleportation (1), FOV Restriction (1), Height Adjustment (2), Rest-frame Dots (1), Poke Verb Content (three distinct outcomes, 1). Record valid and invalid landing previews, trim in two directions, a dash with and without the vignette, dot behavior through real versus virtual motion, and each poke action. If a Quest control doesn't respond, don't claim its story. The face buttons should still work.
+
+## Target bay and practice record
+
+Skip or finish training and stay out of a scored run to use the target bay. Teleport into reach of the baton rack, hold the right trigger near the handle to pick it up, and pull back between touches. The five target outcomes are bell swing, rail slide, tether rebound, core fracture, and feeding a new rigidbody orb. The three joints are a hinged bell, a one-axis rail plate, and a spring tether. All are practice-room props; none changes an opponent or teammate’s code.
+
+Record each distinct baton action, including the rail staying on one axis and the bell and tether moving only as constrained. Count 5 Hitbox Verbs (2), 3 constraints (1), and the physics orb Copier (1) only after observing them. The current props are runtime built in the practice room; do not count prefab-content or collision-script tiers from this build.
+
+The trophy shelf awards one object each for the first Ward block, first Focus trade, and first completed survival run. Save or Load by poking the right-side buttons at spawn (K and L or the desktop buttons). The save contains trophies and best dodge count only; it does not restore the active run. Record the earned trophies, save, leave/relaunch, then use Load to restore the shelf. Achievement Content (three trophies, 2) and Inter-session Saves (3, requires verified Restart Option) are candidates until this works on Quest.
+
+Feedback now includes a moving eased world cue in addition to the spatial tone and particle burst. At least three distinct modalities must be captured to support the 2-point multimodal tier; a text label or pulse alone is not a modality. When available, desktop with an already-running OpenXR display can use the same tracked-camera path as Android. Otherwise it still opens the flat spectator camera. Use a Quest APK if hosted-device Link is not configured.

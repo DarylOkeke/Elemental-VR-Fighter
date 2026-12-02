@@ -1,0 +1,309 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+// practice-only target bay; it does not change anyone's elemental combat
+public sealed class PracticeRange : MonoBehaviour
+{
+    enum Station { Bell, Rail, Tether, Core, Feeder }
+
+    sealed class Target
+    {
+        public Station Type;
+        public GameObject Object;
+        public Rigidbody Body;
+        public Collider Collider;
+        public Text Label;
+        public Vector3 Start;
+        public int Count;
+        public float NextHit;
+        public bool Touching;
+    }
+
+    readonly Target[] targets = new Target[5];
+    Transform trackingSpace;
+    Transform bay;
+    GameObject baton;
+    Collider tip;
+    InputAction position;
+    InputAction rotation;
+    InputAction tracked;
+    InputAction grip;
+    Transform view;
+    Action<string> hint;
+    Action<Vector3> confirm;
+    bool held;
+    bool gripWasHeld;
+    Vector3 lastTip;
+    Vector3 rackAt;
+    GameObject lastOrb;
+
+    public void Initialize(Transform trackingFrame, Transform viewer, Action<string> report, Action<Vector3> cue)
+    {
+        trackingSpace = trackingFrame;
+        view = viewer;
+        hint = report;
+        confirm = cue;
+        var root = new GameObject("Practice target bay");
+        bay = root.transform;
+        bay.SetParent(transform, false);
+
+        AddTarget(Station.Bell, PrimitiveType.Capsule, -1.6f, "Bell  |  0 strikes", new Color(.94f, .68f, .2f));
+        AddTarget(Station.Rail, PrimitiveType.Cube, -.8f, "Rail  |  .00 m", new Color(.15f, .62f, .9f));
+        AddTarget(Station.Tether, PrimitiveType.Sphere, 0f, "Tether  |  .00 m", new Color(.26f, .8f, .66f));
+        AddTarget(Station.Core, PrimitiveType.Cube, .8f, "Core  |  3 integrity", new Color(.73f, .23f, .23f));
+        AddTarget(Station.Feeder, PrimitiveType.Cube, 1.6f, "Orb feeder  |  0", new Color(.63f, .36f, .83f));
+
+        rackAt = new Vector3(-1.5f, 1.1f, .82f);
+        baton = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        baton.name = "Training baton tip";
+        baton.transform.SetParent(bay, false);
+        baton.transform.position = rackAt;
+        baton.transform.localScale = Vector3.one * .13f;
+        tip = baton.GetComponent<Collider>();
+        tip.isTrigger = true;
+        Paint(baton, new Color(.16f, .85f, .94f));
+        var shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        shaft.name = "Training baton grip";
+        shaft.transform.SetParent(baton.transform, false);
+        shaft.transform.localPosition = Vector3.back * 1.1f;
+        shaft.transform.localRotation = Quaternion.Euler(90, 0, 0);
+        shaft.transform.localScale = new Vector3(.36f, 1.1f, .36f);
+        shaft.GetComponent<Collider>().enabled = false;
+        Paint(shaft, new Color(.45f, .68f, .72f));
+        Label("Baton rack\nHold right trigger nearby", rackAt + Vector3.up * .2f, .0017f);
+
+        position = Bind("<XRController>{RightHand}/devicePosition", InputActionType.Value);
+        rotation = Bind("<XRController>{RightHand}/deviceRotation", InputActionType.Value);
+        tracked = Bind("<XRController>{RightHand}/isTracked", InputActionType.Button);
+        grip = Bind("<XRController>{RightHand}/triggerPressed", InputActionType.Button);
+        root.SetActive(false);
+    }
+
+    public void Tick(bool allowed, float deltaTime)
+    {
+        if (bay == null) return;
+        if (bay.gameObject.activeSelf != allowed) bay.gameObject.SetActive(allowed);
+        if (!allowed || !tracked.IsPressed())
+        {
+            ReturnBaton();
+            return;
+        }
+
+        Vector3 hand = trackingSpace.TransformPoint(position.ReadValue<Vector3>());
+        Quaternion aim = trackingSpace.rotation * rotation.ReadValue<Quaternion>();
+        Vector3 intended = hand + aim * Vector3.forward * .22f;
+        bool pressed = grip.IsPressed();
+        if (pressed && !gripWasHeld && Vector3.Distance(hand, rackAt) < .4f)
+        {
+            held = true;
+            lastTip = intended;
+            hint("Baton held. Strike a target once, then pull back.");
+        }
+        gripWasHeld = pressed;
+        if (!pressed)
+        {
+            ReturnBaton();
+        }
+        else if (held)
+        {
+            baton.transform.SetPositionAndRotation(intended, aim);
+            Vector3 speed = (intended - lastTip) / Mathf.Max(.001f, deltaTime);
+            lastTip = intended;
+            CheckHits(speed);
+        }
+
+        UpdateTargets();
+    }
+
+    void CheckHits(Vector3 velocity)
+    {
+        foreach (Target target in targets)
+        {
+            if (target.Object == null) continue;
+            bool inside = Physics.ComputePenetration(
+                tip, tip.transform.position, tip.transform.rotation,
+                target.Collider, target.Collider.transform.position, target.Collider.transform.rotation,
+                out _, out _);
+            bool entered = inside && !target.Touching;
+            target.Touching = inside;
+            if (!entered || velocity.sqrMagnitude < .36f || Time.time < target.NextHit) continue;
+            target.NextHit = Time.time + .50f;
+            target.Count++;
+            confirm(target.Object.transform.position);
+            switch (target.Type)
+            {
+                case Station.Bell:
+                    target.Body.AddForce(Vector3.right * .95f * Mathf.Sign(velocity.x == 0 ? 1f : velocity.x), ForceMode.Impulse);
+                    hint("Bell rings and swings around its hinge.");
+                    break;
+                case Station.Rail:
+                    target.Body.AddForce(Vector3.right * .85f * (target.Body.position.x > target.Start.x + .08f ? -1 : 1),
+                        ForceMode.Impulse);
+                    hint("Rail plate slides sideways on a locked track.");
+                    break;
+                case Station.Tether:
+                    target.Body.AddForce(Vector3.ClampMagnitude(velocity, 2.5f) * .30f, ForceMode.Impulse);
+                    hint("The orb rebounds on its tether.");
+                    break;
+                case Station.Core:
+                    if (target.Count == 3)
+                    {
+                        target.Label.text = "Core  |  broken";
+                        target.Object.SetActive(false);
+                        Destroy(target.Object);
+                        hint("Core integrity reached zero. Target shattered.");
+                    }
+                    else hint("Core loses one integrity.");
+                    break;
+                case Station.Feeder:
+                    SpawnOrb(target.Object.transform.position);
+                    hint("The feeder launches a physics orb.");
+                    break;
+            }
+            break;
+        }
+    }
+
+    void UpdateTargets()
+    {
+        foreach (Target target in targets)
+        {
+            if (target.Label == null) continue;
+            Vector3 away = Vector3.ProjectOnPlane(target.Label.transform.position - view.position, Vector3.up);
+            if (away.sqrMagnitude > .01f)
+                target.Label.transform.parent.rotation = Quaternion.LookRotation(away);
+            if (target.Object == null) continue;
+            switch (target.Type)
+            {
+                case Station.Bell: target.Label.text = "Bell  |  " + target.Count + " strikes"; break;
+                case Station.Rail: target.Label.text = $"Rail  |  {Mathf.Abs(target.Body.position.x - target.Start.x):0.00} m"; break;
+                case Station.Tether: target.Label.text = $"Tether  |  {Vector3.Distance(target.Body.position, target.Start):0.00} m"; break;
+                case Station.Core: target.Label.text = "Core  |  " + Mathf.Max(0, 3 - target.Count) + " integrity"; break;
+                case Station.Feeder: target.Label.text = "Orb feeder  |  " + target.Count; break;
+            }
+        }
+    }
+
+    void AddTarget(Station kind, PrimitiveType shape, float x, string label, Color tint)
+    {
+        var item = GameObject.CreatePrimitive(shape);
+        item.name = kind.ToString();
+        item.transform.SetParent(bay, false);
+        var start = new Vector3(x, 1.19f, 1.78f);
+        item.transform.position = start;
+        item.transform.localScale = Vector3.one * .26f;
+        Paint(item, tint);
+        var collider = item.GetComponent<Collider>();
+        collider.isTrigger = true;
+        var target = new Target
+        {
+            Type = kind, Object = item, Collider = collider, Start = start,
+            Label = Label(label, start + Vector3.up * .36f, .0016f)
+        };
+        targets[(int)kind] = target;
+
+        if (kind == Station.Bell)
+        {
+            target.Body = item.AddComponent<Rigidbody>();
+            var hinge = item.AddComponent<HingeJoint>();
+            hinge.anchor = new Vector3(0, .75f, 0);
+            hinge.axis = Vector3.forward;
+            hinge.useLimits = true;
+            hinge.limits = new JointLimits { min = -55f, max = 55f, bounciness = .1f };
+        }
+        else if (kind == Station.Rail)
+        {
+            target.Body = item.AddComponent<Rigidbody>();
+            target.Body.useGravity = false;
+            target.Body.linearDamping = 1.4f;
+            var rail = item.AddComponent<ConfigurableJoint>();
+            rail.xMotion = ConfigurableJointMotion.Limited;
+            rail.yMotion = rail.zMotion = ConfigurableJointMotion.Locked;
+            rail.angularXMotion = rail.angularYMotion = rail.angularZMotion = ConfigurableJointMotion.Locked;
+            rail.linearLimit = new SoftJointLimit { limit = .25f, bounciness = .15f };
+        }
+        else if (kind == Station.Tether)
+        {
+            target.Body = item.AddComponent<Rigidbody>();
+            target.Body.useGravity = false;
+            target.Body.linearDamping = 1f;
+            var tether = item.AddComponent<SpringJoint>();
+            tether.autoConfigureConnectedAnchor = false;
+            tether.connectedAnchor = start + Vector3.up * .3f;
+            tether.minDistance = .20f;
+            tether.maxDistance = .30f;
+            tether.spring = 35f;
+            tether.damper = 4f;
+        }
+    }
+
+    void SpawnOrb(Vector3 source)
+    {
+        if (lastOrb != null) Destroy(lastOrb);
+        var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        lastOrb = orb;
+        orb.name = "Practice physics orb";
+        orb.transform.SetParent(bay, false);
+        orb.transform.position = source + Vector3.up * .25f;
+        orb.transform.localScale = Vector3.one * .16f;
+        Paint(orb, new Color(.78f, .52f, .96f));
+        var body = orb.AddComponent<Rigidbody>();
+        body.AddForce((Vector3.up - Vector3.forward * .35f) * 2f, ForceMode.VelocityChange);
+        Destroy(orb, 5f);
+    }
+
+    Text Label(string value, Vector3 where, float scale)
+    {
+        var sign = new GameObject("Target sign", typeof(RectTransform), typeof(Canvas));
+        sign.transform.SetParent(bay, false);
+        sign.transform.position = where;
+        sign.transform.localScale = Vector3.one * scale;
+        sign.GetComponent<RectTransform>().sizeDelta = new Vector2(430, 100);
+        sign.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        var text = new GameObject("Text", typeof(RectTransform)).AddComponent<Text>();
+        text.transform.SetParent(sign.transform, false);
+        text.rectTransform.anchorMin = Vector2.zero;
+        text.rectTransform.anchorMax = Vector2.one;
+        text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = 24;
+        text.text = value;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.raycastTarget = false;
+        text.gameObject.AddComponent<Outline>().effectColor = Color.black;
+        return text;
+    }
+
+    static void Paint(GameObject target, Color value)
+    {
+        var props = new MaterialPropertyBlock();
+        props.SetColor("_BaseColor", value);
+        target.GetComponent<Renderer>().SetPropertyBlock(props);
+    }
+
+    static InputAction Bind(string path, InputActionType type)
+    {
+        var action = new InputAction(type: type, binding: path);
+        action.Enable();
+        return action;
+    }
+
+    void ReturnBaton()
+    {
+        if (held)
+            foreach (Target target in targets) target.Touching = false;
+        held = false;
+        gripWasHeld = grip != null && grip.IsPressed();
+        baton.transform.SetPositionAndRotation(rackAt, Quaternion.identity);
+    }
+
+    void OnDestroy()
+    {
+        position?.Dispose();
+        rotation?.Dispose();
+        tracked?.Dispose();
+        grip?.Dispose();
+    }
+}

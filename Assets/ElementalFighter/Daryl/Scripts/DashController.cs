@@ -17,6 +17,7 @@ public class DashController : MonoBehaviour
     public float CooldownRemaining => cooldownLeft;
     public bool IsDashing => dashing;
     public System.Func<bool> AllowDash { private get; set; }
+    public System.Func<Vector3, Vector3> AdjustDestination { private get; set; }
     private void OnEnable()
     {
         if (dashAction == null || dashAction.action == null) return;
@@ -68,6 +69,7 @@ public class DashController : MonoBehaviour
         var start = playerRoot.position;
         var target = start + direction * Mathf.Max(0f, dashDistance);
         if (arenaBounds != null) target = arenaBounds.ClampPosition(target);
+        if (AdjustDestination != null) target = AdjustDestination(target);
         float elapsed = 0f;
         float duration = Mathf.Max(0.01f, dashDuration);
         while (elapsed < duration)

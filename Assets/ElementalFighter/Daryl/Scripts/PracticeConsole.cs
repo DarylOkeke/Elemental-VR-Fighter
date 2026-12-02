@@ -17,7 +17,7 @@ public sealed class PracticeConsole : MonoBehaviour
     InputAction trackedAction;
     bool allowed;
 
-    public void Initialize(Transform trackingSpace, Action shot, Action trial, Action reset)
+    public void Initialize(Transform trackingSpace, Action shot, Action trial, Action reset, Action save, Action load)
     {
         var manager = FindAnyObjectByType<XRInteractionManager>();
         if (manager == null)
@@ -34,6 +34,8 @@ public sealed class PracticeConsole : MonoBehaviour
         AddButton(manager, "Shot", -.22f, new Color(.88f, .47f, .17f), shot);
         AddButton(manager, "Trial", 0, new Color(.19f, .67f, .64f), trial);
         AddButton(manager, "Reset", .22f, new Color(.28f, .44f, .78f), reset);
+        AddButton(manager, "Save", 1.12f, new Color(.28f, .50f, .52f), save);
+        AddButton(manager, "Load", 1.34f, new Color(.34f, .42f, .68f), load);
 
         var trackedHand = new GameObject("Practice left hand");
         trackedHand.transform.SetParent(trackingSpace, false);

@@ -8,6 +8,11 @@ public sealed class PracticeFeedback
     readonly AudioClip warning;
     readonly AudioClip hit;
     readonly Material particleMaterial;
+    readonly Transform cueGem;
+    readonly Renderer gemRenderer;
+    float cueStart;
+    Vector3 cuePosition;
+    const float CueDuration = .32f;
 
     public PracticeFeedback(Transform parent)
     {
@@ -36,6 +41,12 @@ public sealed class PracticeFeedback
         }
         effects.SetActive(true);
         burst.Play();
+        cueGem = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+        cueGem.name = "Practice cue";
+        cueGem.SetParent(parent, false);
+        cueGem.GetComponent<Collider>().enabled = false;
+        gemRenderer = cueGem.GetComponent<Renderer>();
+        gemRenderer.enabled = false;
         confirm = Tone("Practice confirm", 580, 820, .12f);
         warning = Tone("Practice warning", 310, 430, .23f);
         hit = Tone("Practice hit", 190, 90, .18f);
@@ -50,6 +61,27 @@ public sealed class PracticeFeedback
         burst.transform.position = point;
         burst.Emit(new ParticleSystem.EmitParams { startColor = color }, 16);
         AudioSource.PlayClipAtPoint(clip, point, .28f);
+        cuePosition = point;
+        cueStart = Time.time;
+        var tint = new MaterialPropertyBlock();
+        tint.SetColor("_BaseColor", color);
+        gemRenderer.SetPropertyBlock(tint);
+        gemRenderer.enabled = true;
+    }
+
+    public void Tick()
+    {
+        if (!gemRenderer.enabled) return;
+        float t = (Time.time - cueStart) / CueDuration;
+        if (t >= 1f)
+        {
+            gemRenderer.enabled = false;
+            return;
+        }
+        float arc = Mathf.SmoothStep(0f, 1f, Mathf.Sin(t * Mathf.PI));
+        cueGem.position = cuePosition + Vector3.up * (.18f + .30f * arc);
+        cueGem.localScale = Vector3.one * (.02f + .11f * arc);
+        cueGem.rotation = Quaternion.Euler(30f, t * 90f, 45f);
     }
 
     static AudioClip Tone(string name, float startHz, float endHz, float duration)
@@ -76,5 +108,6 @@ public sealed class PracticeFeedback
         Object.Destroy(hit);
         if (particleMaterial != null) Object.Destroy(particleMaterial);
         Object.Destroy(burst.gameObject);
+        Object.Destroy(cueGem.gameObject);
     }
 }

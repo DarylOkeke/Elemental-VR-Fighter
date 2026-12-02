@@ -1,8 +1,10 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.UI;
+using UnityEngine.XR;
 
 // local movement and health test fixture, not the shared arena
 public class PracticeArena : MonoBehaviour
@@ -44,6 +46,8 @@ public class PracticeArena : MonoBehaviour
     PracticeComfort comfort;
     PracticeConsole console;
     PracticeTeleport teleport;
+    PracticeRange range;
+    PracticeRecords records;
     readonly PracticeTrialStats trial = new PracticeTrialStats();
     float nextTrialShot;
     bool wasDashing;
@@ -80,7 +84,7 @@ public class PracticeArena : MonoBehaviour
     {
         Application.runInBackground = true;
         Transform trackingSpace = view.transform.parent;
-        headset = Application.platform == RuntimePlatform.Android;
+        headset = UsingHeadset();
         if (headset)
         {
             SetUpHeadsetControls();
@@ -138,17 +142,22 @@ public class PracticeArena : MonoBehaviour
         outline.endWidth = .025f;
         outline.positionCount = 33;
         dash.AllowDash = CanDash;
+        dash.AdjustDestination = ClampPracticeLane;
         lessonSign = CreateLessonSign();
         feedback = new PracticeFeedback(transform);
         wardVisual = CreateWard();
+        records = gameObject.AddComponent<PracticeRecords>();
+        records.Initialize(transform);
         comfort = gameObject.AddComponent<PracticeComfort>();
         comfort.Initialize(view, headset, observer);
         if (headset)
         {
             console = gameObject.AddComponent<PracticeConsole>();
-            console.Initialize(trackingSpace, UseShot, StartTrial, UseReset);
+            console.Initialize(trackingSpace, UseShot, StartTrial, UseReset, SaveRecord, LoadRecord);
             teleport = gameObject.AddComponent<PracticeTeleport>();
             teleport.Initialize(view, rig, floor.GetComponent<Collider>());
+            range = gameObject.AddComponent<PracticeRange>();
+            range.Initialize(trackingSpace, view.transform, message => Explain(message), feedback.Confirm);
         }
         SetLesson(guidedTraining ? Lesson.Welcome : Lesson.Free);
     }
@@ -159,6 +168,7 @@ public class PracticeArena : MonoBehaviour
             trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
 
         UpdateTrial();
+        feedback.Tick();
         comfort.PollControls(Time.unscaledDeltaTime);
         comfort.Tick(dash.IsDashing, Time.unscaledDeltaTime);
         if (console != null)
@@ -166,6 +176,9 @@ public class PracticeArena : MonoBehaviour
         if (teleport != null)
             teleport.Tick(lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready &&
                 !dash.IsDashing && health.IsAlive);
+        if (range != null)
+            range.Tick(lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready &&
+                !dash.IsDashing && health.IsAlive, Time.deltaTime);
         wardVisual.enabled = trial.IsRunning && GuardHeld() && trial.Ward >= PracticeTrialStats.BlockCost;
         if (dash.IsDashing && !wasDashing)
             feedback.Confirm(rig.position + Vector3.up * .4f);
@@ -205,13 +218,32 @@ public class PracticeArena : MonoBehaviour
         if (keyboard.tKey.wasPressedThisFrame) StartTrial();
         if (keyboard.mKey.wasPressedThisFrame) UseKit();
         if (keyboard.qKey.wasPressedThisFrame) TradeFocus();
+        if (keyboard.kKey.wasPressedThisFrame) SaveRecord();
+        if (keyboard.lKey.wasPressedThisFrame) LoadRecord();
         if (keyboard.bKey.wasPressedThisFrame) showHurtbox = !showHurtbox;
         if (dash.IsDashing || lesson != Lesson.Free || !health.IsAlive || TrialEnded()) return;
         float movement = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
         Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up).normalized;
-        rig.position += forward * movement * moveSpeed * Time.deltaTime;
+        rig.position = ClampPracticeLane(rig.position + forward * movement * moveSpeed * Time.deltaTime);
         float turn = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
         view.transform.Rotate(Vector3.up, turn * turnSpeed * Time.deltaTime, Space.World);
+    }
+
+    static bool UsingHeadset()
+    {
+        if (Application.platform == RuntimePlatform.Android) return true;
+        var displays = new List<XRDisplaySubsystem>();
+        SubsystemManager.GetSubsystems(displays);
+        foreach (var display in displays)
+            if (display.running) return true;
+        return false;
+    }
+
+    static Vector3 ClampPracticeLane(Vector3 position)
+    {
+        position.x = Mathf.Clamp(position.x, -2.65f, 2.65f);
+        position.z = Mathf.Clamp(position.z, -5f, 5f);
+        return position;
     }
 
     void LateUpdate()
@@ -383,6 +415,7 @@ public class PracticeArena : MonoBehaviour
         if (!trial.TryTradeFocus()) { Explain("Dodge a live shot to earn Focus first."); return; }
         feedback.Confirm(rig.position + Vector3.up * .6f);
         Explain("Traded one Focus for a repair kit.");
+        records.Observe(false, true, false, trial.Dodges);
     }
 
     Renderer CreateWard()
@@ -397,6 +430,20 @@ public class PracticeArena : MonoBehaviour
         renderer.material = MakeMaterial(new Color(.15f, .66f, .96f));
         renderer.enabled = false;
         return renderer;
+    }
+
+    void SaveRecord()
+    {
+        if (lesson != Lesson.Free || trial.IsRunning) { Explain("Finish the run before saving."); return; }
+        records.Save();
+        Explain(records.StorageStatus);
+    }
+
+    void LoadRecord()
+    {
+        if (lesson != Lesson.Free || trial.IsRunning) { Explain("Leave the run before loading."); return; }
+        records.Reload();
+        Explain(records.StorageStatus);
     }
 
     bool Explain(string message)
@@ -486,6 +533,7 @@ public class PracticeArena : MonoBehaviour
                     blocked = true;
                     feedback.Confirm(hit.point);
                     Explain("Ward blocked the shot. No HP lost and no dodge scored.");
+                    records.Observe(true, false, false, trial.Dodges);
                     break;
                 }
                 float before = health.CurrentHealth;
@@ -512,6 +560,7 @@ public class PracticeArena : MonoBehaviour
             if (clearedShot)
             {
                 trial.RecordDodge();
+                records.Observe(false, false, trial.Result == PracticeTrialResult.Cleared, trial.Dodges);
                 feedback.Confirm(dummy.transform.position);
             }
             else if (!landed && !blocked) Explain("A miss only counts after you dash away from the live shot.");
@@ -578,6 +627,11 @@ public class PracticeArena : MonoBehaviour
                 comfort.VignetteEnabled ? $"Comfort | {comfort.HeightLabel}  (Up/Down)" : TrialLine(), 18, Teal);
             if (trial.IsRunning)
                 Label(width * .5f - 223, height - 116, "G Ward   M Kit   Q Trade Focus", 14, Muted);
+            else
+            {
+                if (GUI.Button(new Rect(width - 272, height - 153, 102, 32), "Save record")) SaveRecord();
+                if (GUI.Button(new Rect(width - 160, height - 153, 112, 32), "Load record")) LoadRecord();
+            }
         }
         if (!health.IsAlive)
         {
@@ -635,7 +689,7 @@ public class PracticeArena : MonoBehaviour
         trialHud.raycastTarget = false;
         trialHud.color = Teal;
         trialHud.rectTransform.anchoredPosition = new Vector2(0, -52);
-        trialHud.rectTransform.sizeDelta = new Vector2(580, 60);
+        trialHud.rectTransform.sizeDelta = new Vector2(580, 80);
     }
 
     void UpdateHeadsetHud()
@@ -656,7 +710,8 @@ public class PracticeArena : MonoBehaviour
         headsetStatus.color = Time.time < hitUntil || !health.IsAlive ? Impact : Color.white;
         trialHud.text = comfort.VignetteEnabled && !trial.IsRunning
             ? $"Comfort on | {comfort.HeightLabel}\nRight stick: adjust height"
-            : lesson == Lesson.Free ? TrialLine() : string.Empty;
+            : lesson == Lesson.Free ? TrialLine() +
+                (trial.IsRunning ? "" : "\n" + records.Status) : string.Empty;
     }
 
     void DrawHealthCard()
@@ -753,7 +808,11 @@ public class PracticeArena : MonoBehaviour
 
     void OnDestroy()
     {
-        if (dash != null) dash.AllowDash = null;
+        if (dash != null)
+        {
+            dash.AllowDash = null;
+            dash.AdjustDestination = null;
+        }
         shotAction?.Dispose();
         resetAction?.Dispose();
         trialAction?.Dispose();
