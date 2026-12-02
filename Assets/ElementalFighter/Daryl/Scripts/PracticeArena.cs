@@ -12,6 +12,9 @@ public class PracticeArena : MonoBehaviour
     public Transform rig;
     public Camera view;
 
+    [Header("Training")]
+    [SerializeField] bool guidedTraining = true;
+
     [Header("PC movement")]
     [SerializeField] float moveSpeed = 2f;
     [SerializeField] float headHeight = 1.65f;
@@ -29,6 +32,18 @@ public class PracticeArena : MonoBehaviour
     InputAction shotAction;
     InputAction resetAction;
     Text headsetStatus;
+    GameObject healthHud;
+    Text lessonSign;
+    Vector3 dashStart;
+    bool watchingDash;
+    string guidance;
+    float guidanceUntil;
+    bool sandboxShot;
+    bool shotInFlight;
+    bool dodgedAfterLaunch;
+
+    enum Lesson { Welcome, Dash, TakeHit, Reset, Dodge, Free }
+    Lesson lesson;
     Renderer dummy;
     Transform shot;
     LineRenderer outline;
@@ -105,6 +120,9 @@ public class PracticeArena : MonoBehaviour
         outline.startWidth = .025f;
         outline.endWidth = .025f;
         outline.positionCount = 33;
+        dash.AllowDash = CanDash;
+        lessonSign = CreateLessonSign();
+        SetLesson(guidedTraining ? Lesson.Welcome : Lesson.Free);
     }
 
     void Update()
@@ -112,10 +130,20 @@ public class PracticeArena : MonoBehaviour
         if (Time.time >= hitUntil - .5f)
             trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
 
+        if (watchingDash && !dash.IsDashing)
+        {
+            watchingDash = false;
+            if (lesson == Lesson.Dash && Vector3.Distance(dashStart, rig.position) > .25f)
+                SetLesson(Lesson.TakeHit);
+        }
+
+        if (lessonSign != null && lessonSign.gameObject.activeInHierarchy)
+            lessonSign.text = Time.time < guidanceUntil ? guidance : LessonHelp();
+
         if (headset)
         {
-            if (shotAction.WasPressedThisFrame()) TryFireShot();
-            if (resetAction.WasPressedThisFrame()) Restart();
+            if (shotAction.WasPressedThisFrame()) UseShot();
+            if (resetAction.WasPressedThisFrame()) UseReset();
             UpdateHeadsetHud();
             return;
         }
@@ -124,10 +152,10 @@ public class PracticeArena : MonoBehaviour
         view.transform.position = rig.position + Vector3.up * headHeight;
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
-        if (keyboard.rKey.wasPressedThisFrame) Restart();
-        if (keyboard.hKey.wasPressedThisFrame) TryFireShot();
+        if (keyboard.rKey.wasPressedThisFrame) UseReset();
+        if (keyboard.hKey.wasPressedThisFrame) UseShot();
         if (keyboard.bKey.wasPressedThisFrame) showHurtbox = !showHurtbox;
-        if (dash.IsDashing) return;
+        if (dash.IsDashing || lesson != Lesson.Free) return;
         float movement = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
         Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up).normalized;
         rig.position += forward * movement * moveSpeed * Time.deltaTime;
@@ -137,7 +165,14 @@ public class PracticeArena : MonoBehaviour
 
     void LateUpdate()
     {
-        outline.enabled = showHurtbox && !headset;
+        if (lessonSign != null && lessonSign.gameObject.activeInHierarchy)
+        {
+            Vector3 away = Vector3.ProjectOnPlane(lessonSign.transform.position - view.transform.position, Vector3.up);
+            if (away.sqrMagnitude > .01f)
+                lessonSign.transform.parent.rotation = Quaternion.LookRotation(away);
+        }
+
+        outline.enabled = showHurtbox && !headset && (int)lesson >= (int)Lesson.TakeHit;
         if (!outline.enabled) return;
         // draw the capsule's actual radius and height in the observer-facing plane
         Vector3 center = bodyCollider.transform.TransformPoint(bodyCollider.center);
@@ -158,6 +193,10 @@ public class PracticeArena : MonoBehaviour
     {
         StopAllCoroutines();
         attacking = false;
+        watchingDash = false;
+        sandboxShot = false;
+        shotInFlight = false;
+        dodgedAfterLaunch = false;
         shot.gameObject.SetActive(false);
         dummyStatus = "Ready";
         dummy.material.color = new Color(.95f, .48f, .14f);
@@ -169,9 +208,109 @@ public class PracticeArena : MonoBehaviour
         hitUntil = 0;
     }
 
-    void TryFireShot()
+    bool CanDash()
     {
-        if (!attacking && health.IsAlive) StartCoroutine(FireShot());
+        if (lesson == Lesson.Welcome) return Explain("Start training before you dash.");
+        if (lesson == Lesson.TakeHit) return Explain("Stay in the lane for the hit. Press the shot button.");
+        if (lesson == Lesson.Reset) return Explain("Reset to full health before trying the dodge.");
+        if (!health.IsAlive) return Explain("Reset to get back on your feet.");
+        if (dash.IsDashing || dash.CooldownRemaining > 0f)
+            return Explain("Wait for Dash ready before pressing again.");
+        dashStart = rig.position;
+        watchingDash = lesson == Lesson.Dash;
+        if (sandboxShot && shotInFlight) dodgedAfterLaunch = true;
+        return true;
+    }
+
+    void UseShot()
+    {
+        if (lesson == Lesson.Welcome)
+        {
+            SetLesson(Lesson.Dash);
+            return;
+        }
+        if (lesson == Lesson.Dash) { Explain("Finish your first dash to unlock the dummy."); return; }
+        if (lesson == Lesson.Reset) { Explain("Reset first so you can take the next trial at full health."); return; }
+        if (attacking) { Explain("Let this shot finish before firing another."); return; }
+        if (!health.IsAlive) { Explain("Reset to get back on your feet."); return; }
+        sandboxShot = lesson == Lesson.Dodge;
+        StartCoroutine(FireShot());
+    }
+
+    void UseReset()
+    {
+        if (lesson == Lesson.Welcome)
+        {
+            SetLesson(Lesson.Free);
+            return;
+        }
+        if (lesson == Lesson.Dash || lesson == Lesson.TakeHit)
+        {
+            Explain("Finish the first dash and take a hit to unlock reset.");
+            return;
+        }
+        bool unlockDodge = lesson == Lesson.Reset;
+        Restart();
+        if (unlockDodge) SetLesson(Lesson.Dodge);
+    }
+
+    bool Explain(string message)
+    {
+        guidance = message;
+        guidanceUntil = Time.time + 2.5f;
+        return false;
+    }
+
+    string LessonHelp()
+    {
+        string start = headset ? "A" : "H";
+        string reset = headset ? "B" : "R";
+        string move = headset ? "X" : "Space";
+        switch (lesson)
+        {
+            case Lesson.Welcome: return $"Training room\n{start}: Begin   {reset}: Free practice";
+            case Lesson.Dash: return $"1 / Dash\nFace down the lane and press {move}.";
+            case Lesson.TakeHit: return $"2 / Read a hit\nPress {start} and stay still. Watch your health.";
+            case Lesson.Reset: return $"3 / Reset\nPress {reset} to return to spawn at full health.";
+            case Lesson.Dodge: return $"Dodge drill\n{start} fires. When the shot leaves, turn sideways and press {move}.";
+            default: return string.Empty;
+        }
+    }
+
+    void SetLesson(Lesson value)
+    {
+        lesson = value;
+        guidanceUntil = 0;
+        bool hasDummy = (int)lesson >= (int)Lesson.TakeHit;
+        dummy.gameObject.SetActive(hasDummy);
+        if (healthHud != null) healthHud.SetActive(hasDummy);
+        lessonSign.transform.parent.gameObject.SetActive(lesson != Lesson.Free);
+        lessonSign.text = LessonHelp();
+        // keep each prompt next to the part of the lane it teaches
+        float z = lesson == Lesson.TakeHit || lesson == Lesson.Dodge ? 3.6f : -.5f;
+        lessonSign.transform.parent.position = new Vector3(0, 1.7f, z);
+    }
+
+    Text CreateLessonSign()
+    {
+        var sign = new GameObject("Training prompt", typeof(RectTransform));
+        sign.transform.SetParent(transform, false);
+        sign.transform.localScale = Vector3.one * .004f;
+        sign.GetComponent<RectTransform>().sizeDelta = new Vector2(500, 90);
+        sign.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        sign.GetComponent<Canvas>().sortingOrder = 8;
+        var label = new GameObject("Prompt text", typeof(RectTransform)).AddComponent<Text>();
+        label.transform.SetParent(sign.transform, false);
+        label.rectTransform.anchorMin = Vector2.zero;
+        label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontSize = 26;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.raycastTarget = false;
+        label.color = Teal;
+        label.gameObject.AddComponent<Outline>().effectColor = Color.black;
+        return label;
     }
 
     IEnumerator FireShot()
@@ -183,6 +322,8 @@ public class PracticeArena : MonoBehaviour
         shot.position = dummy.transform.position;
         Vector3 direction = (bodyCollider.bounds.center - shot.position).normalized;
         shot.gameObject.SetActive(true);
+        shotInFlight = true;
+        dodgedAfterLaunch = false;
         dummyStatus = "Shot incoming";
         bool landed = false;
         float distance = 0;
@@ -205,6 +346,19 @@ public class PracticeArena : MonoBehaviour
         dummy.material.color = new Color(.95f, .48f, .14f);
         dummyStatus = landed ? "Hit connected" : "Shot missed";
         attacking = false;
+        shotInFlight = false;
+        if (landed && lesson == Lesson.TakeHit) SetLesson(Lesson.Reset);
+        if (sandboxShot && lesson == Lesson.Dodge)
+        {
+            if (!landed && dodgedAfterLaunch)
+            {
+                SetLesson(Lesson.Free);
+                Explain("Dodge cleared. Free practice unlocked.");
+            }
+            else Explain(landed ? "That hit. Reset, then dash sideways after launch."
+                : "Wait until the shot launches, then dodge to clear the drill.");
+        }
+        sandboxShot = false;
     }
 
     void OnHealthChanged()
@@ -237,9 +391,17 @@ public class PracticeArena : MonoBehaviour
         float height = Screen.height / scale;
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
 
-        DrawHealthCard();
-        DrawDummyCard(width - 318);
+        if ((int)lesson >= (int)Lesson.TakeHit) DrawHealthCard();
+        if ((int)lesson >= (int)Lesson.TakeHit) DrawDummyCard(width - 318);
         DrawControls(width, height);
+        if (lesson != Lesson.Free || Time.time < guidanceUntil)
+        {
+            Panel(width * .5f - 245, 24, 470, 80);
+            string[] lines = LessonHelp().Split('\n');
+            Label(width * .5f - 226, 32, lines[0], 19, Teal);
+            Label(width * .5f - 226, 65,
+                Time.time < guidanceUntil ? guidance : lines.Length > 1 ? lines[1] : "", 15, Color.white);
+        }
         if (!health.IsAlive)
         {
             float x = width * .5f - 144;
@@ -268,6 +430,7 @@ public class PracticeArena : MonoBehaviour
 
         var hud = view.transform.Find("Health HUD");
         if (hud == null) return;
+        healthHud = hud.gameObject;
         var status = new GameObject("Practice status", typeof(RectTransform));
         status.transform.SetParent(hud, false);
         headsetStatus = status.AddComponent<Text>();
@@ -282,12 +445,17 @@ public class PracticeArena : MonoBehaviour
     void UpdateHeadsetHud()
     {
         if (headsetStatus == null) return;
+        if ((int)lesson < (int)Lesson.TakeHit) return;
         string next = health.IsAlive ? dummyStatus : "Knocked out";
         if (Time.time < hitUntil) next = hitText;
         string dashStatus = dash.IsDashing ? "Dashing" : dash.CooldownRemaining > 0f
             ? $"Dash {dash.CooldownRemaining:0.0}s"
             : "Dash ready";
-        headsetStatus.text = $"{health.CurrentHealth:0}/{health.MaxHealth:0} HP   |   {next}\n{dashStatus}   X: dash   A: shot   B: reset";
+        string controls = lesson == Lesson.Free || lesson == Lesson.Dodge
+            ? $"{dashStatus}   X: dash   A: shot   B: reset"
+            : lesson == Lesson.TakeHit ? "A: test shot" : "B: reset";
+        if (Time.time < guidanceUntil) controls = guidance;
+        headsetStatus.text = $"{health.CurrentHealth:0}/{health.MaxHealth:0} HP   |   {next}\n{controls}";
         headsetStatus.color = Time.time < hitUntil || !health.IsAlive ? Impact : Color.white;
     }
 
@@ -322,15 +490,19 @@ public class PracticeArena : MonoBehaviour
         string status = dash.IsDashing ? "Dashing" : dash.CooldownRemaining > 0
             ? "Dash in " + dash.CooldownRemaining.ToString("0.0") + "s"
             : "Dash ready";
-        Label(40, height - 93, status, 20, dash.CooldownRemaining > 0 ? Amber : Teal);
-        Label(40, height - 56, "Space  Dash    H  Test shot    W/S  Move    A/D  Turn    B  Hurtbox    R  Reset", 15, Muted);
+        if (lesson == Lesson.Dash || (int)lesson >= (int)Lesson.Dodge)
+            Label(40, height - 93, status, 20, dash.CooldownRemaining > 0 ? Amber : Teal);
+        if (lesson == Lesson.Free)
+            Label(40, height - 56, "Space Dash   H Shot   W/S Move   A/D Turn   B Hurtbox   R Reset", 15, Muted);
 
-        if (GUI.Button(new Rect(width - 404, height - 84, 108, 42), "Dash")) dash.TryDash();
-        bool wasEnabled = GUI.enabled;
-        GUI.enabled = wasEnabled && !attacking && health.IsAlive;
-        if (GUI.Button(new Rect(width - 286, height - 84, 120, 42), "Test shot")) TryFireShot();
-        GUI.enabled = wasEnabled;
-        if (GUI.Button(new Rect(width - 156, height - 84, 116, 42), "Reset")) Restart();
+        if (lesson == Lesson.Dash || (int)lesson >= (int)Lesson.Dodge)
+            if (GUI.Button(new Rect(width - 404, height - 84, 108, 42), "Dash")) dash.TryDash();
+        if (lesson == Lesson.Welcome || lesson == Lesson.TakeHit || (int)lesson >= (int)Lesson.Dodge)
+            if (GUI.Button(new Rect(width - 286, height - 84, 120, 42),
+                lesson == Lesson.Welcome ? "Begin" : "Test shot")) UseShot();
+        if (lesson == Lesson.Welcome || (int)lesson >= (int)Lesson.Reset)
+            if (GUI.Button(new Rect(width - 156, height - 84, 116, 42),
+                lesson == Lesson.Welcome ? "Skip" : "Reset")) UseReset();
     }
 
     void Panel(float x, float y, float width, float height)
@@ -380,6 +552,7 @@ public class PracticeArena : MonoBehaviour
 
     void OnDestroy()
     {
+        if (dash != null) dash.AllowDash = null;
         shotAction?.Dispose();
         resetAction?.Dispose();
         if (health != null) health.OnHealthChanged.RemoveListener(OnHealthChanged);

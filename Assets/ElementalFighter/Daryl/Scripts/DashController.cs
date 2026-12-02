@@ -16,6 +16,7 @@ public class DashController : MonoBehaviour
     private InputAction activeDashAction;
     public float CooldownRemaining => cooldownLeft;
     public bool IsDashing => dashing;
+    public System.Func<bool> AllowDash { private get; set; }
     private void OnEnable()
     {
         if (dashAction == null || dashAction.action == null) return;
@@ -51,7 +52,9 @@ public class DashController : MonoBehaviour
     private void OnDashPressed(InputAction.CallbackContext context) { TryDash(); }
     public void TryDash()
     {
-        if (!isActiveAndEnabled || dashing || cooldownLeft > 0f || playerRoot == null) return;
+        if (!isActiveAndEnabled || playerRoot == null) return;
+        if (AllowDash != null && !AllowDash()) return;
+        if (dashing || cooldownLeft > 0f) return;
         var view = viewTransform != null ? viewTransform : Camera.main != null ? Camera.main.transform : playerRoot;
         var direction = Vector3.ProjectOnPlane(view.forward, Vector3.up);
         if (direction.sqrMagnitude < 0.01f) direction = Vector3.ProjectOnPlane(playerRoot.forward, Vector3.up);
