@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
+using UnityEngine.UI;
 
 // local movement and health test fixture, not the shared arena
 public class PracticeArena : MonoBehaviour
@@ -24,6 +25,10 @@ public class PracticeArena : MonoBehaviour
     CapsuleCollider bodyCollider;
     Hurtbox bodyHurtbox;
     Camera observer;
+    bool headset;
+    InputAction shotAction;
+    InputAction resetAction;
+    Text headsetStatus;
     Renderer dummy;
     Transform shot;
     LineRenderer outline;
@@ -44,25 +49,36 @@ public class PracticeArena : MonoBehaviour
     void Start()
     {
         Application.runInBackground = true;
-        var tracking = view.GetComponent<TrackedPoseDriver>();
-        if (tracking != null) tracking.enabled = false;
-        view.transform.localPosition = new Vector3(0, 1.65f, 0);
-        view.transform.localRotation = Quaternion.identity;
-        view.enabled = false;
-        var oldHud = view.transform.Find("Health HUD");
-        if (oldHud != null) oldHud.gameObject.SetActive(false);
+        headset = Application.platform == RuntimePlatform.Android;
+        if (headset)
+        {
+            SetUpHeadsetControls();
+        }
+        else
+        {
+            var tracking = view.GetComponent<TrackedPoseDriver>();
+            if (tracking != null) tracking.enabled = false;
+            view.transform.localPosition = new Vector3(0, headHeight, 0);
+            view.transform.localRotation = Quaternion.identity;
+            view.enabled = false;
+            var oldHud = view.transform.Find("Health HUD");
+            if (oldHud != null) oldHud.gameObject.SetActive(false);
+        }
 
         bodyCollider = rig.GetComponentInChildren<CapsuleCollider>();
         bodyHurtbox = bodyCollider.GetComponent<Hurtbox>();
         previousHealth = trailingHealth = health.CurrentHealth;
         health.OnHealthChanged.AddListener(OnHealthChanged);
 
-        observer = new GameObject("Practice observer").AddComponent<Camera>();
-        observer.transform.position = new Vector3(6, 5, -7);
-        observer.transform.LookAt(new Vector3(0, 1, 0));
-        observer.clearFlags = CameraClearFlags.SolidColor;
-        observer.backgroundColor = new Color(.025f, .04f, .07f);
-        observer.fieldOfView = 48;
+        if (!headset)
+        {
+            observer = new GameObject("Practice observer").AddComponent<Camera>();
+            observer.transform.position = new Vector3(6, 5, -7);
+            observer.transform.LookAt(new Vector3(0, 1, 0));
+            observer.clearFlags = CameraClearFlags.SolidColor;
+            observer.backgroundColor = new Color(.025f, .04f, .07f);
+            observer.fieldOfView = 48;
+        }
         RenderSettings.ambientLight = new Color(.55f, .6f, .7f);
         CreateBlock("Test floor", new Vector3(0, -.12f, 0), new Vector3(6, .2f, 11), new Color(.09f, .14f, .19f));
         for (int z = -4; z <= 4; z++)
@@ -96,6 +112,14 @@ public class PracticeArena : MonoBehaviour
         if (Time.time >= hitUntil - .5f)
             trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
 
+        if (headset)
+        {
+            if (shotAction.WasPressedThisFrame()) TryFireShot();
+            if (resetAction.WasPressedThisFrame()) Restart();
+            UpdateHeadsetHud();
+            return;
+        }
+
         // stand in for headset tracking during the desktop test
         view.transform.position = rig.position + Vector3.up * headHeight;
         var keyboard = Keyboard.current;
@@ -113,7 +137,8 @@ public class PracticeArena : MonoBehaviour
 
     void LateUpdate()
     {
-        outline.enabled = showHurtbox;
+        outline.enabled = showHurtbox && !headset;
+        if (!outline.enabled) return;
         // draw the capsule's actual radius and height in the observer-facing plane
         Vector3 center = bodyCollider.transform.TransformPoint(bodyCollider.center);
         float radius = bodyCollider.radius;
@@ -138,7 +163,7 @@ public class PracticeArena : MonoBehaviour
         dummy.material.color = new Color(.95f, .48f, .14f);
         dash.ResetDash();
         rig.position = new Vector3(0, 0, -3);
-        view.transform.localRotation = Quaternion.identity;
+        if (!headset) view.transform.localRotation = Quaternion.identity;
         health.ResetHealth();
         trailingHealth = health.CurrentHealth;
         hitUntil = 0;
@@ -234,6 +259,38 @@ public class PracticeArena : MonoBehaviour
         GUI.color = oldColor;
     }
 
+    void SetUpHeadsetControls()
+    {
+        shotAction = new InputAction(binding: "<XRController>{RightHand}/primaryButton");
+        resetAction = new InputAction(binding: "<XRController>{RightHand}/secondaryButton");
+        shotAction.Enable();
+        resetAction.Enable();
+
+        var hud = view.transform.Find("Health HUD");
+        if (hud == null) return;
+        var status = new GameObject("Practice status", typeof(RectTransform));
+        status.transform.SetParent(hud, false);
+        headsetStatus = status.AddComponent<Text>();
+        headsetStatus.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        headsetStatus.fontSize = 22;
+        headsetStatus.alignment = TextAnchor.MiddleCenter;
+        headsetStatus.raycastTarget = false;
+        headsetStatus.rectTransform.anchoredPosition = new Vector2(0, 46);
+        headsetStatus.rectTransform.sizeDelta = new Vector2(480, 60);
+    }
+
+    void UpdateHeadsetHud()
+    {
+        if (headsetStatus == null) return;
+        string next = health.IsAlive ? dummyStatus : "Knocked out";
+        if (Time.time < hitUntil) next = hitText;
+        string dashStatus = dash.IsDashing ? "Dashing" : dash.CooldownRemaining > 0f
+            ? $"Dash {dash.CooldownRemaining:0.0}s"
+            : "Dash ready";
+        headsetStatus.text = $"{health.CurrentHealth:0}/{health.MaxHealth:0} HP   |   {next}\n{dashStatus}   X: dash   A: shot   B: reset";
+        headsetStatus.color = Time.time < hitUntil || !health.IsAlive ? Impact : Color.white;
+    }
+
     void DrawHealthCard()
     {
         Panel(24, 24, 354, 112);
@@ -323,6 +380,8 @@ public class PracticeArena : MonoBehaviour
 
     void OnDestroy()
     {
+        shotAction?.Dispose();
+        resetAction?.Dispose();
         if (health != null) health.OnHealthChanged.RemoveListener(OnHealthChanged);
     }
 }
