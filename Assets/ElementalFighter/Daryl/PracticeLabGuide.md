@@ -21,3 +21,7 @@ For a standalone Quest build: switch this clone to Android with Android Build Su
 4. In Unity's Play Mode Test Runner without an active XR display, `PracticeArenaSmokeTests` checks the authored station prefabs and the desktop guided hit/reset lifecycle. The smoke tests compile; they have not yet run in the full Editor. The five trial-model and 12 record-model assertions ran outside Play Mode. No APK or headset success recorded yet.
 
 Do not approve a merge, publish the unlisted video or submit Canvas until the exact package is reviewed. For the final write-up, use actual video times, disclose assistance as required by the course, and name anyone sharing a story. See the separate point ledger for planned claims, not awarded points.
+
+## Poke and save check
+
+After the basic smoke test, poke Shot, Reset and Load with the left controller tip. A fresh install should say no record on Load. For a quick persistence test, start a trial with left Y, hold left grip through one real Ward block, then leave with right B. Save, quit and relaunch the whole app, skip the lesson and load the trophy record. If poke fails, click the right stick outside a trial to open **Practice records**: A saves and B loads, right stick closes. This route can demonstrate persistence but not physical poke. Film the Core outline and integrity before your third strike; B does not replace a shattered Core. Reopen the scene for a retake.

@@ -44,6 +44,7 @@ public class PracticeArena : MonoBehaviour
     InputAction blockAction;
     InputAction healAction;
     InputAction tradeAction;
+    bool recordsMenuOpen;
     Renderer wardVisual;
     PracticeFeedback feedback;
     PracticeComfort comfort;
@@ -204,17 +205,18 @@ public class PracticeArena : MonoBehaviour
             trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
 
         UpdateTrial();
+        bool recordsHandled = headset && PollRecordsMenu();
         feedback.Tick();
         comfort.PollControls(Time.unscaledDeltaTime);
         comfort.Tick(dash.IsDashing, Time.unscaledDeltaTime);
         if (console != null)
-            console.Tick(lesson == Lesson.Free && !trial.IsRunning, !dash.IsDashing);
+            console.Tick(lesson == Lesson.Free && !trial.IsRunning, !dash.IsDashing && !recordsMenuOpen);
         if (teleport != null)
             teleport.Tick(lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready &&
-                !dash.IsDashing && health.IsAlive);
+                !dash.IsDashing && !recordsMenuOpen && health.IsAlive);
         if (range != null)
             range.Tick(lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready &&
-                !dash.IsDashing && health.IsAlive, Time.deltaTime);
+                !dash.IsDashing && !recordsMenuOpen && health.IsAlive, Time.deltaTime);
         if (tips != null) tips.Tick(lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready);
         wardVisual.enabled = trial.IsRunning && GuardHeld() && trial.Ward >= PracticeTrialStats.BlockCost;
         if (dash.IsDashing && !wasDashing)
@@ -237,6 +239,12 @@ public class PracticeArena : MonoBehaviour
 
         if (headset)
         {
+            if (recordsHandled)
+            {
+                UpdateHeadsetHud();
+                return;
+            }
+
             if (shotAction.WasPressedThisFrame()) UseShot();
             if (resetAction.WasPressedThisFrame()) UseReset();
             PollSkipHold();
@@ -359,6 +367,7 @@ public class PracticeArena : MonoBehaviour
 
     bool CanDash()
     {
+        if (recordsMenuOpen) return false;
         if (pendingLesson.HasValue) return Explain("Read the new lesson, then continue.");
         if (lesson == Lesson.Welcome) return Explain("Start training before you dash.");
         if (lesson == Lesson.TakeHit) return Explain("Stay in the lane for the hit. Press the shot button.");
@@ -500,6 +509,26 @@ public class PracticeArena : MonoBehaviour
         renderer.material = MakeMaterial(new Color(.15f, .66f, .96f));
         renderer.enabled = false;
         return renderer;
+    }
+
+    bool PollRecordsMenu()
+    {
+        if (lesson != Lesson.Free || trial.IsRunning)
+        {
+            recordsMenuOpen = false;
+            return false;
+        }
+
+        if (tradeAction.WasPressedThisFrame())
+        {
+            recordsMenuOpen = !recordsMenuOpen;
+            return true;
+        }
+
+        if (!recordsMenuOpen) return false;
+        if (shotAction.WasPressedThisFrame()) SaveRecord();
+        else if (resetAction.WasPressedThisFrame()) LoadRecord();
+        return true;
     }
 
     void SaveRecord()
@@ -798,6 +827,14 @@ public class PracticeArena : MonoBehaviour
     {
         if (headsetStatus == null) return;
         if ((int)lesson < (int)Lesson.TakeHit) return;
+        if (recordsMenuOpen)
+        {
+            headsetStatus.text = "Practice records\nA: save  |  B: load  |  R stick: close";
+            headsetStatus.color = Color.white;
+            trialHud.text = records.Status + "\n" + records.StorageStatus;
+            return;
+        }
+
         string next = health.IsAlive ? dummyStatus : "Knocked out";
         if (Time.time < hitUntil) next = hitText;
         string dashStatus = dash.IsDashing ? "Dashing" : dash.CooldownRemaining > 0f
@@ -814,7 +851,7 @@ public class PracticeArena : MonoBehaviour
         trialHud.text = comfort.VignetteEnabled && !trial.IsRunning
             ? $"Comfort on | {comfort.HeightLabel}\nRight stick: adjust height"
             : lesson == Lesson.Free ? TrialLine() +
-                (trial.IsRunning ? "" : "\n" + records.Status) : string.Empty;
+                (trial.IsRunning ? "" : "\nR stick: records") : string.Empty;
     }
 
     void DrawHealthCard()
