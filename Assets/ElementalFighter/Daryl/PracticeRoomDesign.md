@@ -25,3 +25,22 @@ The practice room teaches the same movement and health logic as the arena withou
 
 ## Headset smoke
 Open PracticeArena in the separate Android profile. Confirm tracking and readable signs first. Take one hit and hold on 75 HP, reset, then dodge only after launch. Test the free-practice skip separately after restarting the scene. Do not replace the team scene or publish a practice build as the team game.
+
+## Survival drill
+
+After the warm-up or skip, press **left Y** on Quest or **T** on desktop. The dummy telegraphs each shot and fires on its own. Start with 100 HP, 100 stamina and 30 seconds. A dash spends 40 stamina. Recovery starts one second after the last dash, so early presses can leave you without enough to dodge. To score, dash after launch and move out of the actual shot path. Four dodges clear the trial. Knockout or timeout ends the run and blocks further dash/shot until reset or a new trial. Right B returns to free practice; left Y starts a fresh trial.
+
+- **Resource Content candidate:** HP, stamina, and time are visible and have gameplay consequences. Whether the timer counts as a player resource needs confirmation; do not claim the first point only from counting HUD fields.
+- **Passive Dynamics candidate:** show dash cooldown, stamina recovery, and the timer separately. The statted-prefab prerequisite and whether the timer counts must be verified before scoring.
+- **Resource Loss candidate:** take hits until 0 HP during the trial, show that it ends and that dash/shot no longer work. This is not the separate Death story, which requires a destroyed statted instance.
+- **Feedback candidates:** begin/dash/reset and starting a run produce visible bursts and spatialized cues. A hit and dash-ready transition give feedback on changes during play. Record the actual audiovisual events before claiming tiers. The first Multimodal Feedback tier needs two verified modalities; the intended pair is spatial sound and a particle burst, not two UI changes.
+
+### Regression list
+
+1. Skip training; free practice dash requires no stamina. Enter the trial and confirm spending, exhaustion, recovery and dash cooldown.
+2. Start a trial and stand still: the first resolved hit decreases health by 25 exactly once. Continue to zero and verify terminal behavior.
+3. Start a new trial and dodge only after launch; verify scores advance once per resolved shot, never for a hit or a miss without moving. Confirm exactly four dodges clear it.
+4. Check timeout or late input, then right B returns to full health with the trial counters reset.
+5. Verify the shot warnings, damage cues, readiness cues, and instructional signs are legible and audible in recorded Quest footage. If feedback is missing, do not claim it.
+
+The trial rules are in PracticeTrialStats.cs; PracticeArena.cs owns the scene and inputs, and PracticeFeedback.cs owns sound and particles. No team scenes or team mechanics are changed.

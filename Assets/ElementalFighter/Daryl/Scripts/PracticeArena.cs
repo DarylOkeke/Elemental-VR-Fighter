@@ -34,6 +34,14 @@ public class PracticeArena : MonoBehaviour
     Text headsetStatus;
     GameObject healthHud;
     Text lessonSign;
+    Text trialHud;
+    InputAction trialAction;
+    PracticeFeedback feedback;
+    readonly PracticeTrialStats trial = new PracticeTrialStats();
+    float nextTrialShot;
+    bool wasDashing;
+    bool dashWasCooling;
+    Vector3 dodgeStart;
     Vector3 dashStart;
     bool watchingDash;
     string guidance;
@@ -122,6 +130,7 @@ public class PracticeArena : MonoBehaviour
         outline.positionCount = 33;
         dash.AllowDash = CanDash;
         lessonSign = CreateLessonSign();
+        feedback = new PracticeFeedback(transform);
         SetLesson(guidedTraining ? Lesson.Welcome : Lesson.Free);
     }
 
@@ -129,6 +138,15 @@ public class PracticeArena : MonoBehaviour
     {
         if (Time.time >= hitUntil - .5f)
             trailingHealth = Mathf.MoveTowards(trailingHealth, health.CurrentHealth, health.MaxHealth * 1.4f * Time.deltaTime);
+
+        UpdateTrial();
+        if (dash.IsDashing && !wasDashing)
+            feedback.Confirm(rig.position + Vector3.up * .4f);
+        bool cooling = dash.CooldownRemaining > 0f;
+        if (dashWasCooling && !cooling && health.IsAlive)
+            feedback.Confirm(rig.position + Vector3.up * .7f);
+        wasDashing = dash.IsDashing;
+        dashWasCooling = cooling;
 
         if (watchingDash && !dash.IsDashing)
         {
@@ -144,6 +162,7 @@ public class PracticeArena : MonoBehaviour
         {
             if (shotAction.WasPressedThisFrame()) UseShot();
             if (resetAction.WasPressedThisFrame()) UseReset();
+            if (trialAction.WasPressedThisFrame()) StartTrial();
             UpdateHeadsetHud();
             return;
         }
@@ -154,8 +173,9 @@ public class PracticeArena : MonoBehaviour
         if (keyboard == null) return;
         if (keyboard.rKey.wasPressedThisFrame) UseReset();
         if (keyboard.hKey.wasPressedThisFrame) UseShot();
+        if (keyboard.tKey.wasPressedThisFrame) StartTrial();
         if (keyboard.bKey.wasPressedThisFrame) showHurtbox = !showHurtbox;
-        if (dash.IsDashing || lesson != Lesson.Free) return;
+        if (dash.IsDashing || lesson != Lesson.Free || !health.IsAlive || TrialEnded()) return;
         float movement = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
         Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up).normalized;
         rig.position += forward * movement * moveSpeed * Time.deltaTime;
@@ -192,6 +212,7 @@ public class PracticeArena : MonoBehaviour
     public void Restart()
     {
         StopAllCoroutines();
+        trial.Reset();
         attacking = false;
         watchingDash = false;
         sandboxShot = false;
@@ -206,6 +227,8 @@ public class PracticeArena : MonoBehaviour
         health.ResetHealth();
         trailingHealth = health.CurrentHealth;
         hitUntil = 0;
+        dashWasCooling = false;
+        wasDashing = false;
     }
 
     bool CanDash()
@@ -216,9 +239,15 @@ public class PracticeArena : MonoBehaviour
         if (!health.IsAlive) return Explain("Reset to get back on your feet.");
         if (dash.IsDashing || dash.CooldownRemaining > 0f)
             return Explain("Wait for Dash ready before pressing again.");
+        if (TrialEnded()) return Explain("Trial over. Start another run or reset for free practice.");
+        if (!trial.TrySpendDash()) return Explain("Low stamina. Let it recover before you dash.");
         dashStart = rig.position;
         watchingDash = lesson == Lesson.Dash;
-        if (sandboxShot && shotInFlight) dodgedAfterLaunch = true;
+        if ((sandboxShot || trial.IsRunning) && shotInFlight && !dodgedAfterLaunch)
+        {
+            dodgeStart = rig.position;
+            dodgedAfterLaunch = true;
+        }
         return true;
     }
 
@@ -227,10 +256,13 @@ public class PracticeArena : MonoBehaviour
         if (lesson == Lesson.Welcome)
         {
             SetLesson(Lesson.Dash);
+            feedback.Confirm(lessonSign.transform.position);
             return;
         }
         if (lesson == Lesson.Dash) { Explain("Finish your first dash to unlock the dummy."); return; }
         if (lesson == Lesson.Reset) { Explain("Reset first so you can take the next trial at full health."); return; }
+        if (trial.IsRunning) { Explain("The trial fires on its own. Watch the dummy."); return; }
+        if (TrialEnded()) { Explain("Reset for free practice, or start a fresh trial."); return; }
         if (attacking) { Explain("Let this shot finish before firing another."); return; }
         if (!health.IsAlive) { Explain("Reset to get back on your feet."); return; }
         sandboxShot = lesson == Lesson.Dodge;
@@ -251,7 +283,51 @@ public class PracticeArena : MonoBehaviour
         }
         bool unlockDodge = lesson == Lesson.Reset;
         Restart();
+        feedback.Confirm(rig.position + Vector3.up * .5f);
         if (unlockDodge) SetLesson(Lesson.Dodge);
+    }
+
+    void StartTrial()
+    {
+        if (lesson != Lesson.Free) { Explain("Finish training or skip it before the trial."); return; }
+        if (trial.IsRunning) { Explain("Finish this trial or reset to leave it."); return; }
+        Restart();
+        trial.StartRun();
+        nextTrialShot = Time.time + 1f;
+        feedback.Confirm(rig.position + Vector3.up * .5f);
+        Explain("Survival trial. Dodge four shots before time runs out.");
+    }
+
+    void UpdateTrial()
+    {
+        if (!trial.IsRunning) return;
+        trial.Tick(Time.deltaTime);
+        if (TrialEnded())
+        {
+            StopAllCoroutines();
+            shot.gameObject.SetActive(false);
+            shotInFlight = attacking = false;
+            dummyStatus = "Time expired";
+            feedback.Warn(dummy.transform.position);
+        }
+        else if (!attacking && Time.time >= nextTrialShot)
+        {
+            StartCoroutine(FireShot());
+        }
+    }
+
+    bool TrialEnded()
+    {
+        return trial.Result != PracticeTrialResult.Ready && !trial.IsRunning;
+    }
+
+    string TrialLine()
+    {
+        if (trial.Result == PracticeTrialResult.Ready) return "Survival trial  |  " + (headset ? "Y: start" : "T: start");
+        string counters = $"Stamina {trial.Stamina:0}   Time {trial.TimeLeft:0}s   Dodges {trial.Dodges}/{PracticeTrialStats.DodgeGoal}";
+        string outcome = trial.IsRunning ? "Survive" : trial.Result == PracticeTrialResult.Cleared
+            ? "Cleared" : trial.Result == PracticeTrialResult.KnockedOut ? "Knocked out" : "Time expired";
+        return outcome + "\n" + counters;
     }
 
     bool Explain(string message)
@@ -317,6 +393,7 @@ public class PracticeArena : MonoBehaviour
     {
         attacking = true;
         dummyStatus = "Winding up";
+        feedback.Warn(dummy.transform.position);
         dummy.material.color = new Color(1, .75f, .3f);
         yield return new WaitForSeconds(warningTime);
         shot.position = dummy.transform.position;
@@ -334,7 +411,11 @@ public class PracticeArena : MonoBehaviour
             Physics.SyncTransforms();
             if (bodyCollider.Raycast(new Ray(shot.position, direction), out RaycastHit hit, step))
             {
+                float before = health.CurrentHealth;
                 bodyHurtbox.ApplyHit(hitDamage, hit.point);
+                trial.RecordHit(before - health.CurrentHealth);
+                if (!health.IsAlive) trial.RecordKO();
+                feedback.Hit(hit.point);
                 landed = true;
                 break;
             }
@@ -348,9 +429,20 @@ public class PracticeArena : MonoBehaviour
         attacking = false;
         shotInFlight = false;
         if (landed && lesson == Lesson.TakeHit) SetLesson(Lesson.Reset);
+        bool clearedShot = !landed && dodgedAfterLaunch && Vector3.Distance(dodgeStart, rig.position) > .25f;
+        if (trial.IsRunning)
+        {
+            if (clearedShot)
+            {
+                trial.RecordDodge();
+                feedback.Confirm(dummy.transform.position);
+            }
+            else if (!landed) Explain("A miss only counts after you dash away from the live shot.");
+            nextTrialShot = Time.time + 1.1f;
+        }
         if (sandboxShot && lesson == Lesson.Dodge)
         {
-            if (!landed && dodgedAfterLaunch)
+            if (clearedShot)
             {
                 SetLesson(Lesson.Free);
                 Explain("Dodge cleared. Free practice unlocked.");
@@ -402,6 +494,11 @@ public class PracticeArena : MonoBehaviour
             Label(width * .5f - 226, 65,
                 Time.time < guidanceUntil ? guidance : lines.Length > 1 ? lines[1] : "", 15, Color.white);
         }
+        if (lesson == Lesson.Free)
+        {
+            Panel(width * .5f - 240, height - 162, 470, 57);
+            Label(width * .5f - 223, height - 154, TrialLine(), 18, Teal);
+        }
         if (!health.IsAlive)
         {
             float x = width * .5f - 144;
@@ -425,8 +522,10 @@ public class PracticeArena : MonoBehaviour
     {
         shotAction = new InputAction(binding: "<XRController>{RightHand}/primaryButton");
         resetAction = new InputAction(binding: "<XRController>{RightHand}/secondaryButton");
+        trialAction = new InputAction(binding: "<XRController>{LeftHand}/secondaryButton");
         shotAction.Enable();
         resetAction.Enable();
+        trialAction.Enable();
 
         var hud = view.transform.Find("Health HUD");
         if (hud == null) return;
@@ -440,6 +539,17 @@ public class PracticeArena : MonoBehaviour
         headsetStatus.raycastTarget = false;
         headsetStatus.rectTransform.anchoredPosition = new Vector2(0, 46);
         headsetStatus.rectTransform.sizeDelta = new Vector2(480, 60);
+
+        var trialLabel = new GameObject("Trial status", typeof(RectTransform));
+        trialLabel.transform.SetParent(hud, false);
+        trialHud = trialLabel.AddComponent<Text>();
+        trialHud.font = headsetStatus.font;
+        trialHud.fontSize = 22;
+        trialHud.alignment = TextAnchor.UpperCenter;
+        trialHud.raycastTarget = false;
+        trialHud.color = Teal;
+        trialHud.rectTransform.anchoredPosition = new Vector2(0, -52);
+        trialHud.rectTransform.sizeDelta = new Vector2(580, 60);
     }
 
     void UpdateHeadsetHud()
@@ -457,6 +567,7 @@ public class PracticeArena : MonoBehaviour
         if (Time.time < guidanceUntil) controls = guidance;
         headsetStatus.text = $"{health.CurrentHealth:0}/{health.MaxHealth:0} HP   |   {next}\n{controls}";
         headsetStatus.color = Time.time < hitUntil || !health.IsAlive ? Impact : Color.white;
+        trialHud.text = lesson == Lesson.Free ? TrialLine() : string.Empty;
     }
 
     void DrawHealthCard()
@@ -555,6 +666,8 @@ public class PracticeArena : MonoBehaviour
         if (dash != null) dash.AllowDash = null;
         shotAction?.Dispose();
         resetAction?.Dispose();
+        trialAction?.Dispose();
+        feedback?.Dispose();
         if (health != null) health.OnHealthChanged.RemoveListener(OnHealthChanged);
     }
 }
