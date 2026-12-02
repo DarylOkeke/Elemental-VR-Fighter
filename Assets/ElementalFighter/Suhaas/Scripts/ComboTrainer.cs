@@ -55,6 +55,7 @@ public class ComboTrainer : MonoBehaviour
         "C next chart | Left/Right select\n" +
         "Tab / Shift+Tab sequence | R-stick click\n" +
         "F1 toggle this panel\n" +
+        "Esc / Left Y: pause menu (mouse / right laser)\n" +
         "Enter/Space close reveal | Enter skip sandbox\n" +
         "K debug: clear next threshold | Home reset\n" +
         "L debug lure | M mute music\n" +
@@ -141,13 +142,13 @@ public class ComboTrainer : MonoBehaviour
         return a;
     }
 
-    private void OnFire(InputAction.CallbackContext c) { Hit(ElementType.Fire); }
-    private void OnWater(InputAction.CallbackContext c) { Hit(ElementType.Water); }
-    private void OnEarth(InputAction.CallbackContext c) { Hit(ElementType.Earth); }
-    private void OnAir(InputAction.CallbackContext c) { Hit(ElementType.Air); }
-    private void OnXrHit(InputAction.CallbackContext c) { Hit(currentElement); }
+    private void OnFire(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; Hit(ElementType.Fire); }
+    private void OnWater(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; Hit(ElementType.Water); }
+    private void OnEarth(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; Hit(ElementType.Earth); }
+    private void OnAir(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; Hit(ElementType.Air); }
+    private void OnXrHit(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; Hit(currentElement); }
     private void OnXrCycle(InputAction.CallbackContext c)
-    {
+    { if (ComboPause.IsPaused) return;
         // skip locked elements
         for (int i = 0; i < 4; i++)
         {
@@ -155,34 +156,40 @@ public class ComboTrainer : MonoBehaviour
             if (progression == null || progression.IsElementUnlocked(currentElement)) break;
         }
     }
-    private void OnWhiff(InputAction.CallbackContext c) { if (tracker != null) tracker.RegisterWhiff(); }
-    private void OnUltimate(InputAction.CallbackContext c) { TryUltimate(); }
-    private void OnReset(InputAction.CallbackContext c) { DoReset(); }
+    private void OnWhiff(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; if (tracker != null) tracker.RegisterWhiff(); }
+    private void OnUltimate(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; TryUltimate(); }
+    private void OnReset(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; DoReset(); }
     private void OnEnemyHit(InputAction.CallbackContext c)
-    {
+    { if (ComboPause.IsPaused) return;
         CombatEvents.RaiseHit(new HitEvent(enemy, owner, ElementType.Fire, damage)); // must NOT count
     }
 
     private void OnCycleSequenceKey(InputAction.CallbackContext c)
-    {
+    { if (ComboPause.IsPaused) return;
         if (runner == null || IsLocked(ThresholdUnlock.Sequences, SequencesOn)) return;
         Keyboard kb = Keyboard.current;
         bool shift = kb != null && kb.shiftKey.isPressed;
         runner.CycleFocus(shift ? -1 : 1);
     }
     private void OnCycleSequenceStick(InputAction.CallbackContext c)
-    {
+    { if (ComboPause.IsPaused) return;
         if (runner != null && !IsLocked(ThresholdUnlock.Sequences, SequencesOn)) runner.CycleFocus(1);
     }
     private void OnNextChart(InputAction.CallbackContext c)
-    {
+    { if (ComboPause.IsPaused) return;
         if (runner != null && !IsLocked(ThresholdUnlock.Sequences, SequencesOn)) runner.NextChart();
     }
-    private void OnPrevTarget(InputAction.CallbackContext c) { StepSelection(-1); }
-    private void OnNextTarget(InputAction.CallbackContext c) { StepSelection(1); }
+    private void OnPrevTarget(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; StepSelection(-1); }
+    private void OnNextTarget(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; StepSelection(1); }
     private void OnToggleDebug(InputAction.CallbackContext c)
+    { if (ComboPause.IsPaused) return;
+        SetShowDebug(!showDebug);
+    }
+
+    /// <summary>Shows / hides the F1 debug panel (also driven by the pause menu Show Resources toggle).</summary>
+    public void SetShowDebug(bool on)
     {
-        showDebug = !showDebug;
+        showDebug = on;
         if (worldPanel != null) worldPanel.SetActive(showDebug);
     }
     private void OnChartLoaded(ChartData data) { selected = null; SelectDefault(); }
@@ -265,7 +272,7 @@ public class ComboTrainer : MonoBehaviour
 
     private void PollStick()
     {
-        if (stick == null) return;
+        if (stick == null || ComboPause.IsPaused) return;
         float x = stick.ReadValue<Vector2>().x;
         if (Mathf.Abs(x) < stickThreshold * 0.5f) { stickLatched = false; return; }
         if (stickLatched || Mathf.Abs(x) < stickThreshold) return;
@@ -399,8 +406,14 @@ public class ComboTrainer : MonoBehaviour
     private void OnGUI()
     {
         if (!showDebug || tracker == null || meter == null) return;
-        GUI.matrix = Matrix4x4.Scale(Vector3.one * 1.5f);
         string text = BuildText();
-        GUI.Box(new Rect(10, 10, 380, 24 + 16 * (text.Split('\n').Length)), text);
+        const float width = 380f, pad = 6f, lineHeight = 15f;
+        float height = lineHeight * (text.Split('\n').Length + 1) + pad * 2f;
+        var box = new Rect(10f, 10f, width, height);
+        Color old = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.6f);               // semi-transparent background
+        GUI.DrawTexture(box, Texture2D.whiteTexture);
+        GUI.color = old;
+        GUI.Label(new Rect(box.x + pad, box.y + pad, width - pad * 2f, height - pad * 2f), text);
     }
 }

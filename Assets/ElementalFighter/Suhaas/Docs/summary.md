@@ -161,6 +161,32 @@ File: `ComboMusic.cs` on the `Progression` object. No audio assets: a streaming 
 - A rising pentatonic arpeggio stinger on every threshold clear; a soft low pulse when a lure is taken (`OnLureTaken`). Music keeps playing through reveals and sandboxes. All envelopes ramp from the current level and the master gain is smoothed (about 80 ms), so there are no clicks.
 - `MusicVolume` (0..1, default 0.5; public property for a later slider), `IsMuted`, `ToggleMute()`. **Key M** toggles mute.
 
+## Pause menu and pointer (ComboTest only, Part 5A)
+
+Files: `ComboPause.cs`, `ComboPauseMenu.cs`, `ComboPointer.cs`, `ComboMenuWidget.cs` (base), `ComboMenuButton.cs`, `ComboMenuToggle.cs`, `ComboMenuSlider.cs`, `Prefabs/Suhaas_PauseMenu.prefab`. The prefab is instanced once in `ComboTest` as the **Menu** object (it holds `ComboPauseMenu` and `ComboPointer`); the core prefab is untouched. Both components auto-find the tracker, tuning, progression, runner, music, lure spawner and trainer.
+
+### Controls
+| Action | Laptop | Headset |
+|--------|--------|---------|
+| Pause / resume | `Esc` | left Y (`<XRController>{LeftHand}/secondaryButton`) |
+| Pointer | mouse (Game view, through the main camera) | right controller laser |
+| Click / drag slider | left mouse | right trigger |
+| Move highlight | Up / Down | - |
+| Slider +/- 5% | Left / Right (hold to repeat) | - |
+| Activate highlighted | Enter | - |
+
+### Behaviour
+- Opening sets `ComboPause.IsPaused` and `Time.timeScale = 0`, places the menu 1.5 m in front of the head (level, facing the player, re-placed on every open) and ducks the music to 30% (`ComboMusic.DuckFactor`, faded in the synth). Closing restores `timeScale = 1` and the volume.
+- While paused: `ComboTrainer` ignores every gameplay input (hit keys, W, U, R, E, C, Tab, arrows, F1, thumbstick, VR buttons); `ComboProgression`, `ComboLureSpawner` and `ComboSequenceRunner` do not update; K, Home, Enter / Space / grip, L and M are ignored. The reveal card timer, sandbox stage time and the locked-hint timer use `ComboPause.UnscaledNow`, which does not advance while paused, so the reveal card does not auto-close. Gameplay timers using `Time.time` freeze with the time scale.
+- Items (top to bottom, also the Up / Down order): Resume; Restart (tracker, meter, resources, judge stats, runner state, lure spawner, progression back to the start so the music falls to the base layer, score zeroed; closes the menu and shows a "Restarted" message for 1.5 s); Next Chart (like C; while sequences are locked the footer shows "LOCKED - <goal>"); Tolerance slider and its Reset to default button; Show Resources toggle (the F1 debug panel, `ComboTrainer.SetShowDebug`); Quit (first press: "Press again to quit" for 2 s, second press `Application.Quit()` and, in the editor, `EditorApplication.isPlaying = false`).
+- Tolerance slider: 0.5 to 2.0 in steps of 0.1, default 1.0, calls `ComboTuning.SetToleranceScale` live. Label "Timing tolerance: 1.0x (Strict <-> Forgiving)"; "Reset to default" sets 1.0. The existing scale already behaves as labelled (the combo / perfect / good windows and the sequence step time limits are multiplied by it, so a higher value is more forgiving); nothing had to change.
+- Pointer: no EventSystem. The ray is intersected with the menu canvas plane; the hit is tested against each widget's `RectTransform.rect`. Hover highlights the widget (blue), pressing turns it gold; the laser changes from cyan to gold on hover. In a headset (`XRHMD` present) two controller visuals (capsule + laser) are built under the rig's "Camera Offset" from `devicePosition` / `deviceRotation`; only the right laser points at the menu, and lasers show only while the menu is open.
+- There is no Reset Progress button any more: Restart resets everything, and the Home key (handled by `ComboProgression`, listed in the F1 key help) stays as a debug shortcut.
+- Menu size: 0.9 m wide, 0.73 m tall (900 x 728 px at scale 0.001), text 36-64 px, high contrast.
+- The laptop F1 overlay (`OnGUI`) is drawn at scale 1.0 on a 60% black background, so it covers less of the Game view; the world-space panel used in the headset is unchanged.
+- Debug panel (F1) key list now mentions "Esc / Left Y: pause menu".
+- Small edits to existing scripts: `ComboTrainer` (pause guards, `SetShowDebug`), `ComboProgression` (pause-aware timers and guards), `ComboLureSpawner` (guards, `ResetState`), `ComboSequenceRunner` (guard), `ComboMusic` (`DuckFactor`, guard on M).
+
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
 

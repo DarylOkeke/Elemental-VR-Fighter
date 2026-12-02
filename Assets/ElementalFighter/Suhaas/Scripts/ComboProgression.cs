@@ -72,9 +72,9 @@ public class ComboProgression : MonoBehaviour
     public int RevealIndex { get; private set; } = -1;
     public int SandboxIndex { get; private set; } = -1;
     /// <summary>Seconds (unscaled) since the current stage began.</summary>
-    public float StageTime { get { return Time.unscaledTime - stageStart; } }
+    public float StageTime { get { return ComboPause.UnscaledNow - stageStart; } }
     public string LockedHint { get; private set; } = "";
-    public float LockedHintRemaining01 { get { return Mathf.Clamp01(1f - (Time.unscaledTime - hintStart) / lockedHintSeconds); } }
+    public float LockedHintRemaining01 { get { return Mathf.Clamp01(1f - (ComboPause.UnscaledNow - hintStart) / lockedHintSeconds); } }
     public string SandboxMessage { get; private set; } = "";
 
     public bool IsUltimateUnlocked { get { return unlocked.Contains(ThresholdUnlock.Ultimate); } }
@@ -178,10 +178,10 @@ public class ComboProgression : MonoBehaviour
         advance.performed += OnAdvance;
         advance.Enable();
         debugClear = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/k");
-        debugClear.performed += c => DebugClearNext();
+        debugClear.performed += c => { if (!ComboPause.IsPaused) DebugClearNext(); };
         debugClear.Enable();
         resetKey = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/home");
-        resetKey.performed += c => ResetProgression();
+        resetKey.performed += c => { if (!ComboPause.IsPaused) ResetProgression(); };
         resetKey.Enable();
     }
 
@@ -307,14 +307,15 @@ public class ComboProgression : MonoBehaviour
     {
         ApplyStartState();
         if (resources != null) resources.ResetAll();
-        stageStart = Time.unscaledTime;
+        stageStart = ComboPause.UnscaledNow;
         OnPhaseChanged?.Invoke(Phase);
     }
 
-    private void SetStage(ProgressionStage s) { Stage = s; stageStart = Time.unscaledTime; }
+    private void SetStage(ProgressionStage s) { Stage = s; stageStart = ComboPause.UnscaledNow; }
 
     private void Update()
     {
+        if (ComboPause.IsPaused) return;   // reveal auto-close, conditions and sandbox all freeze
         if (Stage == ProgressionStage.Idle)
         {
             if (thresholds != null && ClearedCount < thresholds.Length && ConditionMet(thresholds[ClearedCount]))
@@ -585,6 +586,7 @@ public class ComboProgression : MonoBehaviour
 
     private void OnAdvance(InputAction.CallbackContext c)
     {
+        if (ComboPause.IsPaused) return;
         string control = c.control != null ? c.control.name : "";
         bool isEnter = control == "enter" || control == "numpadEnter";
         if (Stage == ProgressionStage.Reveal) CloseReveal();               // Enter / Space / grip
@@ -609,7 +611,7 @@ public class ComboProgression : MonoBehaviour
     public void NotifyLockedMessage(string text)
     {
         LockedHint = "LOCKED - " + text;
-        hintStart = Time.unscaledTime;
+        hintStart = ComboPause.UnscaledNow;
         OnLockedMessage?.Invoke();
     }
 
@@ -619,7 +621,7 @@ public class ComboProgression : MonoBehaviour
         string goal = "";
         foreach (ThresholdDef d in thresholds) if (d.unlock == what) { goal = d.goalText; break; }
         LockedHint = "LOCKED - " + goal;
-        hintStart = Time.unscaledTime;
+        hintStart = ComboPause.UnscaledNow;
         OnLockedAttempt?.Invoke(what);
     }
 }

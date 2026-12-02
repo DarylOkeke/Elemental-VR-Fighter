@@ -24,6 +24,8 @@ public class ComboMusic : MonoBehaviour
         set { musicVolume = Mathf.Clamp01(value); }
     }
     public bool IsMuted { get; private set; }
+    /// <summary>Extra volume multiplier (the pause menu sets 0.3 while paused). Faded in the synth, so no pops.</summary>
+    public float DuckFactor { get; set; } = 1f;
     public float Intensity { get { return intensity; } }
 
     private ComboProgression progression;
@@ -86,11 +88,11 @@ public class ComboMusic : MonoBehaviour
         synth = null;
     }
 
-    private void OnMuteKey(InputAction.CallbackContext c) { ToggleMute(); }
+    private void OnMuteKey(InputAction.CallbackContext c) { if (!ComboPause.IsPaused) ToggleMute(); }
 
     public void ToggleMute() { IsMuted = !IsMuted; }
 
-    private float TargetGain() { return IsMuted ? 0f : musicVolume; }
+    private float TargetGain() { return IsMuted ? 0f : musicVolume * DuckFactor; }
 
     private void HandleThresholdCleared(int index)
     {

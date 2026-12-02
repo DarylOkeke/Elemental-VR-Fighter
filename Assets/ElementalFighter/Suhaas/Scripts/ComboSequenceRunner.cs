@@ -251,6 +251,7 @@ public class ComboSequenceRunner : MonoBehaviour
 
     private void Update()
     {
+        if (ComboPause.IsPaused) return;
         for (int i = 0; i < states.Count; i++)
         {
             SequenceState st = states[i];

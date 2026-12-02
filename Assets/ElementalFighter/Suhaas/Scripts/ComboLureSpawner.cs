@@ -96,24 +96,28 @@ public class ComboLureSpawner : MonoBehaviour
         DespawnNow();
     }
 
-    private void OnDebugKey(InputAction.CallbackContext c) { DebugSpawnNext(); }
+    private void OnDebugKey(InputAction.CallbackContext c) { if (!ComboPause.IsPaused) DebugSpawnNext(); }
     private void HandleThresholdCleared(int index) { DespawnNow(); }
 
     private void HandlePhaseChanged(int phase)
     {
-        if (progression != null && progression.ClearedCount == 0)
-        {
-            DespawnNow();
-            AvoidedCount = TakenCount = 0;
-            cursor = 0;
-        }
+        if (progression != null && progression.ClearedCount == 0) ResetState();
+    }
+
+    /// <summary>Removes the lure and zeroes the counters and the type cycle (used by Restart / Home).</summary>
+    public void ResetState()
+    {
+        DespawnNow();
+        AvoidedCount = TakenCount = 0;
+        cursor = 0;
+        nextAllowed = 0f;
     }
 
     // ---------------------------------------------------------------- loop
 
     private void Update()
     {
-        if (progression == null || tracker == null) return;
+        if (progression == null || tracker == null || ComboPause.IsPaused) return;
         ProgressionStage stage = progression.Stage;
         if (stage != prevStage)
         {
