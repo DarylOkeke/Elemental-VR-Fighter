@@ -111,9 +111,9 @@ Cleared strictly in order. Conditions use totals/peaks since the game started an
 | T4 | Rising Wind | Score 500 points | `Score >= 500` | Air | S4 "Gust Flurry": 2 Air hits within 1 s |
 | T5 | Elemental Harmony | Use all four elements in one combo | all four `ElementType`s counted within one combo (set cleared on `OnComboReset`, latched once reached) | Challenge Sequences (charts, sequence panel, C / Tab) | S5 "First Kata": complete any sequence once |
 
-Flow per threshold: condition met -> `OnThresholdCleared`, `ClearedCount` +1 -> **reveal card** (new content still locked) -> card closes (6 s, or Enter / Space / right grip) -> `OnRevealClosed`, the unlock is applied, `Phase` +1, `OnPhaseChanged` -> **sandbox** starts (`OnSandboxStarted`) -> target state reached -> text + colour flash + procedural chime (`AudioClip.Create`, E5 then A5) + "SANDBOX COMPLETE" banner for 2.5 s with the next goal (`OnSandboxCompleted`, `SandboxesCompleted` +1) -> back to idle, the next threshold is evaluated. No sandbox has a time limit or a penalty (a wrong hit never resets the combo or anything else). Enter skips a sandbox (`OnSandboxSkipped`, not counted as completed).
+Flow per threshold: condition met -> `OnThresholdCleared`, `ClearedCount` +1 -> **reveal card** (new content still locked) -> card closes (6 s, or Enter / Space / right B) -> `OnRevealClosed`, the unlock is applied, `Phase` +1, `OnPhaseChanged` -> **sandbox** starts (`OnSandboxStarted`) -> target state reached -> text + colour flash + procedural chime (`AudioClip.Create`, E5 then A5) + "SANDBOX COMPLETE" banner for 2.5 s with the next goal (`OnSandboxCompleted`, `SandboxesCompleted` +1) -> back to idle, the next threshold is evaluated. No sandbox has a time limit or a penalty (a wrong hit never resets the combo or anything else). Enter skips a sandbox (`OnSandboxSkipped`, not counted as completed).
 
-Reveal card: world-space uGUI canvas built at runtime, 1.1 x 0.42 m, child of the player rig at local (0, 1.6, 2.0) (eye level, 2 m ahead, not head-locked); title + the metaphor line + "Press Enter / Space (right grip) to continue" + a shrinking 6 s timer bar. Texts: ULTIMATE METER ("Every clean hit stokes your inner fire. Fill it, then unleash a finisher."), WATER, EARTH, AIR, CHALLENGE SEQUENCES, as specified.
+Reveal card: world-space uGUI canvas built at runtime, 1.1 x 0.42 m, child of the player rig at local (0, 1.6, 2.0) (eye level, 2 m ahead, not head-locked); title + the metaphor line + "Enter to continue" / "Right B to continue" (from `ComboHints`) + a shrinking 6 s timer bar. Texts: ULTIMATE METER ("Every clean hit stokes your inner fire. Fill it, then unleash a finisher."), WATER, EARTH, AIR, CHALLENGE SEQUENCES, as specified.
 
 ### Public API
 - Read-only: `ClearedCount` (conditions met), `Phase` (unlocks applied, 0..5), `SandboxesCompleted`, `Stage` (`Idle`, `Reveal`, `Sandbox`, `SandboxDone`), `CurrentGoalText`, `IsElementUnlocked(ElementType)` (Fire always true), `IsUltimateUnlocked`, `AreSequencesUnlocked`, `Thresholds`, `ThresholdCount`, `RevealIndex`, `SandboxIndex`, `StageTime`, sandbox display values (`SandboxTitle`, `SandboxInstruction`, `SandboxProgress01`, `SandboxProgressText`, `SandboxMessage`), `LockedHint`, `LockedHintRemaining01`.
@@ -122,7 +122,7 @@ Reveal card: world-space uGUI canvas built at runtime, 1.1 x 0.42 m, child of th
 - Types (global namespace): `ThresholdDef`, `SandboxDef`, enums `ThresholdCondition`, `ThresholdUnlock`, `SandboxKind`, `ProgressionStage`.
 
 ### Keys
-Enter / Space (right grip) close the reveal card; Enter skips the sandbox; **K** (debug, listed in the F1 readout only) finishes whatever is showing (close reveal, skip sandbox) and otherwise clears the next threshold at once; **Home** resets the progression. Start state: only Fire, no meter / ultimate, no Water / Earth / Air, only the Fire charge bar, no sequence panel, no chart targets (the dummy is the target).
+Enter / Space / right B close the reveal card; Enter / right B skip the sandbox; **K** (debug, listed in the F1 readout only) finishes whatever is showing (close reveal, skip sandbox) and otherwise clears the next threshold at once; **Home** resets the progression. Start state: only Fire, no meter / ultimate, no Water / Earth / Air, only the Fire charge bar, no sequence panel, no chart targets (the dummy is the target).
 
 ### HUD additions (prefab canvas now 700 x 900 px, about 0.84 x 1.08 m)
 - Top band (y 0-64): "MASTERY n/5", five pips (gold when cleared), "Next goal: ..." (replaced by "ALL MASTERY CLEARED" at 5/5). Everything that used to start at y=0 moved down 64 px.
@@ -177,7 +177,7 @@ Files: `ComboPause.cs`, `ComboPauseMenu.cs`, `ComboPointer.cs`, `ComboMenuWidget
 
 ### Behaviour
 - Opening sets `ComboPause.IsPaused` and `Time.timeScale = 0`, places the menu 1.5 m in front of the head (level, facing the player, re-placed on every open) and ducks the music to 30% (`ComboMusic.DuckFactor`, faded in the synth). Closing restores `timeScale = 1` and the volume.
-- While paused: `ComboTrainer` ignores every gameplay input (hit keys, W, U, R, E, C, Tab, arrows, F1, thumbstick, VR buttons); `ComboProgression`, `ComboLureSpawner` and `ComboSequenceRunner` do not update; K, Home, Enter / Space / grip, L and M are ignored. The reveal card timer, sandbox stage time and the locked-hint timer use `ComboPause.UnscaledNow`, which does not advance while paused, so the reveal card does not auto-close. Gameplay timers using `Time.time` freeze with the time scale.
+- While paused: `ComboTrainer` ignores every gameplay input (hit keys, W, U, R, E, C, Tab, arrows, F1, thumbstick, VR buttons); `ComboProgression`, `ComboLureSpawner` and `ComboSequenceRunner` do not update; K, Home, Enter / Space / right B, L and M are ignored. The reveal card timer, sandbox stage time and the locked-hint timer use `ComboPause.UnscaledNow`, which does not advance while paused, so the reveal card does not auto-close. Gameplay timers using `Time.time` freeze with the time scale.
 - Items (top to bottom, also the Up / Down order): Resume; Restart (tracker, meter, resources, judge stats, runner state, lure spawner, progression back to the start so the music falls to the base layer, score zeroed; closes the menu and shows a "Restarted" message for 1.5 s); Next Chart (like C; while sequences are locked the footer shows "LOCKED - <goal>"); Tolerance slider and its Reset to default button; Show Resources toggle (the F1 debug panel, `ComboTrainer.SetShowDebug`); Quit (first press: "Press again to quit" for 2 s, second press `Application.Quit()` and, in the editor, `EditorApplication.isPlaying = false`).
 - Tolerance slider: 0.5 to 2.0 in steps of 0.1, default 1.0, calls `ComboTuning.SetToleranceScale` live. Label "Timing tolerance: 1.0x (Strict <-> Forgiving)"; "Reset to default" sets 1.0. The existing scale already behaves as labelled (the combo / perfect / good windows and the sequence step time limits are multiplied by it, so a higher value is more forgiving); nothing had to change.
 - Pointer: no EventSystem. The ray is intersected with the menu canvas plane; the hit is tested against each widget's `RectTransform.rect`. Hover highlights the widget (blue), pressing turns it gold; the laser changes from cyan to gold on hover. In a headset (`XRHMD` present) two controller visuals (capsule + laser) are built under the rig's "Camera Offset" from `devicePosition` / `deviceRotation`; only the right laser points at the menu, and lasers show only while the menu is open.
@@ -186,6 +186,108 @@ Files: `ComboPause.cs`, `ComboPauseMenu.cs`, `ComboPointer.cs`, `ComboMenuWidget
 - The laptop F1 overlay (`OnGUI`) is drawn at scale 1.0 on a 60% black background, so it covers less of the Game view; the world-space panel used in the headset is unchanged.
 - Debug panel (F1) key list now mentions "Esc / Left Y: pause menu".
 - Small edits to existing scripts: `ComboTrainer` (pause guards, `SetShowDebug`), `ComboProgression` (pause-aware timers and guards), `ComboLureSpawner` (guards, `ResetState`), `ComboSequenceRunner` (guard), `ComboMusic` (`DuckFactor`, guard on M).
+
+## Audio, height, settings, controllers and the XR simulator (Part 5B)
+
+Files: `ComboAudio.cs`, `ComboHeightAdjust.cs`, `ComboSettings.cs`, `ComboHints.cs`, `Editor/ComboSimulatorMenu.cs`; the pause menu (`ComboPauseMenu`, `Suhaas_PauseMenu.prefab`) now has two columns (1.5 x 0.72 m, text 32-60 px).
+
+### Audio sliders
+- `ComboAudio` (static): `MasterVolume` (default 1.0, = `AudioListener.volume`), `MusicVolume` (0.5, = `ComboMusic.MusicVolume`), `SfxVolume` (0.8), `Changed`, `Apply()`, `ResetAudio()`.
+- SFX = everything that is not music: the sandbox chime (`PlayOneShot(chime, SfxVolume)`), the music stingers and the lure-taken pulse (mixed in the synth with their own gain, so they follow Effects, not Music) and the slider test beep. `ComboLureSpawner` and `ComboTarget` play no sounds.
+- Menu (right column): "Master volume", "Music volume", "Effects volume", 0-100% in 5% steps with the value in the label; dragging the Effects slider plays a short 880 Hz beep (also on "Reset audio"). One "Reset audio" button restores 100 / 50 / 80.
+
+### Height adjustment
+- `ComboHeightAdjust` (on the Menu object, execution order 200): offset -0.5..+0.5 m in 0.05 steps, default 0, added to the local Y of the rig's "Camera Offset" after `EditorHeadHeightFallback` / `XROrigin` have written theirs (it re-adds its offset on top each frame, so the editor fallback stays and the offset adds to it).
+- HUD, reveal card, sandbox card, "Restarted" toast and the world readout call `ComboHeightAdjust.Follow(transform)` and move by the same delta, so they stay at the same place relative to the head. The pause menu is re-placed on every open. Lures and chart targets are not moved.
+- Menu: slider "Height offset: +0.00 m", buttons "Seated (-0.30)" and "Standing (0)".
+
+### Settings persistence
+- `ComboSettings` saves / loads tolerance, master / music / effects volume and height in PlayerPrefs with the prefix `EVF.combo.`. Loaded in `ComboPauseMenu.Start`; saved when a slider is released, when a reset / seated / standing button is used and when the menu closes. Restart never touches them; the only resets are the per-slider reset buttons and "Reset audio".
+
+### Controller map (no keyboard needed in a headset)
+| Action | Keyboard | Headset |
+|--------|----------|---------|
+| Hit | 1-4 | right trigger (element: right A) |
+| Ultimate | U | left trigger |
+| Choose target | Left / Right | right thumbstick left / right |
+| Next sequence | Tab | right thumbstick click |
+| Continue (close reveal card, skip sandbox) | Enter / Space (Enter skips) | right B |
+| Pause menu | Esc | left Y |
+| Menu pointer / click | mouse | right laser / right trigger |
+| Next chart, Restart, Show Resources, sliders, Quit | pause menu (C also works) | pause menu |
+Debug keys that stay keyboard-only: K, L, M, W (whiff), Home, E. Left X (Daryl's dash) and the grips are not used. The whiff is no longer on right B.
+- `ComboHints` defines every input label once (`Headset` = an `XRHMD` device exists): reveal hint "Right B to continue" / "Enter to continue", sandbox hint "Right B = skip" / "Enter = skip", "READY - press left trigger" / "press U", chart line, pause-menu footer ("Right trigger: click    Left Y: close menu" / "Mouse or Up/Down + Enter    Esc: close menu"). `ComboHints.Adapt` rewrites the key names in the authored sandbox texts for a headset.
+
+### XR Device Simulator (local testing aid)
+- The sample was imported with `Sample.Import` into `Assets/Samples/XR Interaction Toolkit/3.5.1/XR Device Simulator`. **This folder is local only; do not commit it.** `ComboTest.unity` contains no reference to it.
+- Menu item **Tools > Suhaas > Add XR Simulator to open scene** instantiates the simulator prefab with `DontSave` hide flags (works in edit or play mode, never written to the scene). Without the sample it shows a dialog with the import steps.
+- Verified in Play mode: the simulator creates `XRSimulatedHMD` and two `XRSimulatedController` devices (usages LeftHand / RightHand), so `ComboHints.Headset` and `ComboPointer.HeadsetMode` turn true, the controller visuals are built, and `devicePosition`, `triggerPressed`, `secondaryButton`, `{Primary2DAxis}` and `{Primary2DAxisClick}` all resolve.
+- Simulator controls (XR Device Simulator Controls / XR Device Controller Controls assets): hold Left Shift = move the left controller, hold Space = move the right controller (mouse delta rotates / moves it, WASD / Q E translate), hold the right mouse button = move the head; T / Y / U toggle left / right / body manipulation, Tab cycles devices, Esc stops manipulation, R toggles the mouse transform mode, V resets, H switches hand / controller mode, Backslash toggles cursor lock, X / C / Z constrain an axis. For the controller being manipulated: left mouse button = trigger, G = grip, B = primary button (A / X), N = secondary button (B / Y), WASD = thumbstick (1 / 2 choose which stick), 4 = stick click, M = menu.
+
+## Fixes after the simulator test (placement, head height, stale card)
+- **Head height with the XR Device Simulator**: `EditorHeadHeightFallback` now distinguishes a real XRHMD (left alone), no XRHMD (follows the camera, as before) and a simulated XRHMD (layout / type name contains "Simulated"). For a simulated head it latches the offset once, after 10 frames, as 1.6 m minus the head's local Y, so later simulated head movement is not cancelled. `ComboHints`, `ComboPointer` and `ComboTrainer` still treat a simulated HMD as a headset; `ComboHeightAdjust` still adds on top.
+- **HUD placement** (prefab default and scene instance): rig-local position (-0.9, 1.5, 1.8), yaw -15 degrees, scale 0.00095 (0.665 x 0.855 m). From the standing 1.6 m eye its corners are at azimuth -35.5..-17.1 and elevation -15.0..+9.4 degrees, so it is fully inside a 16:9 view with a 60 degree vertical FOV (viewport x 0.15-0.35, y 0.23-0.67). It clears the dummy, the reveal card, the sandbox card, every target of both charts and the lure slots. To make room, `Chart_Advanced.json` "Left Pillar" moved from (-2.0, 1.5, 3.5) to (-3.0, 1.5, 3.6) (position only; indices and sequences unchanged), lure slots 0 and 2 became (-0.4, 2.4, 3.4) and (-2.4, 2.8, 3.6), and the F1 world readout now sits at (1.0, 2.3, 2.2) with scale 0.6 (`readoutLocalPosition`, `readoutScale`).
+- **Stale reveal card**: a runtime-built `RevealCard` had been saved into `ComboTest.unity` (a scene save ran while the editor was still leaving Play mode), so an always-active card existed next to the real one. It was removed from the scene. As a guard, `ComboProgression.Awake` destroys any `RevealCard` found in the scene, the card is active only while `Stage == Reveal`, and `ComboHUD` does the same for stale `SandboxCard` / `MenuToast` objects.
+- **Green bar**: Daryl's "Health HUD" (`Daryl_MovementRig/Camera Offset/Main Camera/Health HUD`, a `HealthBar` slider, fill colour 0.2 / 0.9 / 0.5) is a world-space canvas 1 m in front of the camera and 0.25 m below the view centre. It is not a Suhaas object and was left alone.
+
+## Controller visuals and hints (headset / simulator)
+- `ComboPointer` builds two controller visuals under the rig's Camera Offset whenever an XRHMD device exists: a 5 x 3.5 x 14 cm body (left blue, right orange, URP Unlit), a thumbstick sphere, a trigger block and two button spheres. They are visible whenever the controller reports a position (not only with the menu open). The trigger, A / B (left: Y), thumbstick (click or push) part turns yellow while its input is pressed (right: trigger, A, B, stick; left: trigger, Y, stick).
+- The right hand always shows a faint 0.4 m laser; with the pause menu open it becomes the full menu laser (cyan, gold on hover) and the left hand gets a short dim stub.
+- Floating labels next to each hand, facing the head, with a drop shadow: right "Trigger: hit / A: change element / B: continue / Stick: choose target", left "Trigger: ultimate / Y: menu" (text in `ComboHints.RightHandLabels` / `LeftHandLabels`). They show for the first 40 s after the controllers first appear and whenever the pause menu is open, then fade over 1.2 s. Pause menu toggle "Show controller hints" (`ComboHints.ShowControllerHints`, default on, saved as `EVF.combo.hints`); when off the labels never appear.
+- XR Device Simulator default hand poses (from `XRSimulatorUtility`): left (-0.1, -0.05, 0.3), right (0.1, -0.05, 0.3) relative to the simulated head, i.e. 30 cm in front of the face, 10 cm to each side and 5 cm below eye level (the simulator also moves the XROrigin camera Y offset, 1.1176 m here, into the device poses). They are inside the view but very close; push them out with the mouse wheel (see the simulator controls) to see them at arm's length.
+
+## XR simulator: duplicate simulators and the camera under the floor
+- **Cause found**: the object added by the menu item carried DontSave hide flags, and such objects (and the simulator's `XRSimulatedHMD` / `XRSimulatedController` devices) survive Play mode transitions in the editor. The next session therefore started with a leftover simulator and leftover simulated devices, and a second "Add" created a second simulator and a second simulated HMD; the camera followed a stale HMD at the origin. Separately, the old fallback latched its offset after 10 frames, which could be computed before the simulated head had a pose. (XRI can also auto-create a simulator at scene load: Project Settings > XR Plug-in Management > XR Interaction Toolkit > "Automatically instantiate simulator prefab"; the diagnostics below show whether that happened.)
+- `ComboSimDiagnostics` (`Scripts/`): `Describe()` lists every simulator component (hidden and DontSave ones included) and every device whose layout contains "Simulated", with counts. It is logged once when a simulated HMD first appears (from `EditorHeadHeightFallback`) and on demand with **Tools > Suhaas > Log XR simulator diagnostics**.
+- `ComboSimulatorMenu`: only works in Play mode; refuses (and explains why, with the diagnostics) when a simulator component, a simulated HMD or the added object already exists; removes simulated devices that have no simulator; destroys the added object and removes all simulated devices when Play mode starts or ends.
+- `EditorHeadHeightFallback`, simulated HMD: no latching. Camera Offset Y = standing height - the simulated HMD's `devicePosition.y`, every LateUpdate. Safety clamp: if the main camera's world Y is below 0.5 m or above 3 m, standing height is restored using the camera's own local height and one warning is logged (with the diagnostics). `ComboHeightAdjust` still adds its offset on top.
+- F1 debug panel: new lines "Head: world (x, y, z)  pitch N deg" and "Camera Offset Y: ...  height adj ...".
+
+## Layout audit (headset comfort)
+- Tool: `Editor/ComboLayoutAudit.cs`. **Tools > Suhaas > Audit headset layout** prints one table to the Console (also callable as `ComboLayoutAudit.Collect()` / `Run()`); **Tools > Suhaas > Layout audit gizmo** (toggle) draws the 100 degree headset view cone, the 30 degree comfort cone and every audited element (green = PASS, red = WARN, yellow = targets) in the Scene view. It works in edit mode with the standing head at (0, 1.6, 0) in the Daryl rig's local space, looking along +Z, and reads the real scene / prefab values (HUD, cards, menu distance, readout, chart JSON, lure slots, dummy, Daryl's Health HUD).
+- Rules (per element: distance, centre and corner azimuth / elevation, angular size): readable things 1.0-3.0 m (D); HUD and readouts inside 35 degrees horizontally and -25..+15 vertically (V); reveal card, sandbox banner, pause menu and locked hint centred within 15 degrees of straight ahead (C); angular overlap with any other panel or gameplay target, as a percentage of the smaller one (O); nothing closer than 0.6 m or fully hidden behind a nearer panel (N); the hands rest zone (0.3 m ahead, 0.3 m below the eyes) not covered (H).
+- By design (not compared with other elements, marked PASS*): the controller hint labels (they follow the hands, 0.37 m away) and the pause menu (modal, the game is paused while it is open). The reveal card and sandbox banner share one place because they are never visible together; the lures (one at a time) and the two charts (one loaded at a time) are likewise exclusive.
+- Before (23 WARN):
+```
+Element | dist m | centre az/el | az range | el range | size | verdict | checks
+Combo HUD panel | 2.01 | -27/-3 | -35..-17 | -15..9 | 18x24 | WARN | V (az -35.5), O 100% locked strip (inside the HUD)
+Sandbox banner | 2.05 | 0/-13 | -14..14 | -17..-8 | 28x9 | WARN | O 100% Health HUD
+Locked hint strip | 2.01 | -27/2 | -35..-17 | 1..3 | 18x2 | WARN | C (27 deg off axis)
+Reveal card | 2.00 | 0/0 | -15..15 | -6..6 | 31x12 | WARN | O: covers the dummy (-6..-1 deg)
+Pause menu (as placed) | 1.50 | 0/0 | -27..27 | -12..12 | 53x24 | WARN | O: dummy, targets, cards
+World readout (F1) | 2.52 | 24/16 | 15..33 | 7..25 | 18x18 | WARN | V (el 25)
+Health HUD (Daryl) | 1.02 | 0/-11 | -13..13 | -13..-9 | 25x4 | WARN | O: sandbox banner
+Dummy target | 4.04 | 0/-9 | -7..7 | -15..-1 | 15x14 | WARN | O: pause menu, Health HUD
+Basic: Center / Right / Far / Low | | 7/-3, 27/-5, 10/2, 0/-14 | | | | WARN x4 | O: menu, Far inside the card band, Low under the banner
+Advanced: Left / Center / Right / High / Low Back | | -40/-1, 6/-6, 27/-1, 11/5, 2/-9 | | | | WARN x5 | O: menu, High in the card band
+Lure slots 0..3 | | -7/13, 37/-8, -34/16, 29/5 | | | | WARN x4 | O: slot 0 in the card band, slot 3 under the readout
+(23 WARNs in total; the controller hint labels also reported overlaps with everything, but they follow the hands by design.)
+```
+- After (0 WARN):
+```
+Element | dist m | centre az/el | az range | el range | size | verdict
+Combo HUD panel | 1.99 | -25/-3 | -34..-16 | -14..9 | 18x23 | PASS
+Sandbox banner | 2.02 | 0/9 | -14..14 | 4..13 | 28x9 | PASS (never shown with the reveal card)
+Locked hint strip | 2.00 | 0/1 | -10..10 | 0..2 | 20x2 | PASS
+Reveal card | 2.02 | 0/9 | -15..15 | 2..14 | 31x11 | PASS (never shown with the sandbox banner)
+Pause menu (as placed) | 1.50 | 0/0 | -27..27 | -12..12 | 53x24 | PASS* (modal)
+World readout (F1) | 2.49 | 25/8 | 18..31 | 2..14 | 13x12 | PASS
+Controller hints L / R | 0.37 | -35/0, 35/0 | | | 36x26 | PASS* (follow the hands)
+Health HUD (Daryl) | 1.02 | 0/-11 | -13..13 | -13..-9 | 25x4 | PASS (not changed)
+Dummy target | 7.52 | 0/-5 | -4..4 | -8..-1 | 8x8 | PASS
+Basic: Center | 3.57 | 11/-3 | 8..15 | -6..0 | 6x6 | PASS
+Basic: Right | 3.37 | 27/-5 | 23..30 | -8..-2 | 7x7 | PASS
+Basic: Far | 5.04 | 17/-3 | 15..20 | -5..-1 | 5x5 | PASS
+Basic: Low | 3.05 | 20/-13 | 16..24 | -17..-9 | 8x7 | PASS
+Advanced: Left Pillar | 4.69 | -40/-1 | -42..-37 | -4..1 | 5x5 | PASS
+Advanced: Center | 3.07 | 11/-4 | 8..15 | -7..0 | 8x7 | PASS
+Advanced: Right Pillar | 3.94 | 27/-1 | 24..30 | -4..1 | 6x6 | PASS
+Advanced: High | 5.36 | -23/14 | -25..-20 | 12..16 | 4x4 | PASS
+Advanced: Low Back | 5.41 | 21/-9 | 19..23 | -11..-6 | 4x4 | PASS
+Lure slots 0 / 1 / 2 / 3 | 4.0 / 4.2 / 4.5 / 5.6 | -25/20, 37/-8, -34/16, 35/-10 | | | 4-7 | PASS x4
+```
+- What moved: HUD to local (-0.85, 1.5, 1.8), yaw -15, scale 0.0009; the locked hint strip (still a child of the HUD prefab, counter-transformed) to the centre of the view, world (0, 1.63, 2.0), scale 0.001; reveal card and sandbox banner to (0, 1.9, 2.0); F1 readout to (1.04, 1.95, 2.24) at scale 0.43; the dummy from rig-local z 4 to 7.5 (clear of Daryl's head-locked health bar and the central UI band); chart targets (Basic: Center (0.7, 1.4, 3.5), Far (1.5, 1.35, 4.8), Low (1.0, 0.9, 2.8); Advanced: Left Pillar (-3.0, 1.5, 3.6), Center (0.6, 1.4, 3.0), High (-2.0, 2.9, 4.8), Low Back (1.9, 0.8, 5.0)); lure slots (-1.6, 3.0, 3.4), (2.5, 1.0, 3.3), (-2.4, 2.8, 3.6), (3.2, 0.6, 4.5). Code defaults for the reveal card, sandbox banner, readout and lure slots were updated to match.
+- Not fixable by placement: Daryl's Health HUD is head-locked 1 m ahead and 0.25 m below the view centre (elevation -13..-9); it was left alone and the dummy and targets were moved clear of it. The reveal card and banner sizes are set in code, so their angular size (31 x 11 and 28 x 9 degrees) is fixed.
 
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
@@ -212,7 +314,7 @@ Files: `ComboPause.cs`, `ComboPauseMenu.cs`, `ComboPointer.cs`, `ComboMenuWidget
 - The world-space panel is created at runtime. If TextMeshPro Essential Resources are not imported, it builds a font asset from Unity's built-in font.
 - Earlier scene/prefab edits and `.meta` files were written by hand; the runner, HUD prefab and scene wiring were done through the Unity editor.
 - Guesses: thumbstick binding is `<XRController>{RightHand}/{Primary2DAxis}` (untested on a headset); the runner is added to the `Suhaas_CombosUltimates` prefab so every ComboSystem has it; the dummy is hidden while a chart has its own targets; `AddComboBonus` extends the combo window but is not judged or counted as a hit; the resource list printed in the debug panel now shows 14 entries.
-- Progression guesses: (1) conditions use peaks (`MaxCombo`, total Perfect hits, total score) rather than the live combo, so a threshold can clear the moment the previous reveal and sandbox finish; (2) `ClearedCount` goes up when the condition is met, `Phase` only when the card closes (that is when the content unlocks), so the pips fill before the content appears; (3) hits, whiffs and the other keys keep working while a reveal card is up (only the new content waits); (4) skipping a sandbox with Enter raises `OnSandboxSkipped` and does not count towards `SandboxesCompleted`; (5) "Perfect hits", "Score" and the peak combo are the ones in `ComboResources` / `ComboTracker`, so R (`ResetAll`) also zeroes them; Home resets them too; (6) sandbox 2 needs the Water hit to directly follow the Fire hit (no other hit between); (7) the reveal timer, sandbox flash and hint use unscaled time; (8) the grip binding is `<XRController>{RightHand}/gripPressed` (untested on a headset); (9) the card, hint and banner were not inspected visually, only through state checks in Play mode. The "missing script (Unknown)" warning that sometimes shows after a recompile did not come from this project's scenes (a scan found none).
+- Progression guesses: (1) conditions use peaks (`MaxCombo`, total Perfect hits, total score) rather than the live combo, so a threshold can clear the moment the previous reveal and sandbox finish; (2) `ClearedCount` goes up when the condition is met, `Phase` only when the card closes (that is when the content unlocks), so the pips fill before the content appears; (3) hits, whiffs and the other keys keep working while a reveal card is up (only the new content waits); (4) skipping a sandbox with Enter raises `OnSandboxSkipped` and does not count towards `SandboxesCompleted`; (5) "Perfect hits", "Score" and the peak combo are the ones in `ComboResources` / `ComboTracker`, so R (`ResetAll`) also zeroes them; Home resets them too; (6) sandbox 2 needs the Water hit to directly follow the Fire hit (no other hit between); (7) the reveal timer, sandbox flash and hint use unscaled time; (8) the grip binding was replaced by right B (`<XRController>{RightHand}/secondaryButton`), see Part 5B; (9) the card, hint and banner were not inspected visually, only through state checks in Play mode. The "missing script (Unknown)" warning that sometimes shows after a recompile did not come from this project's scenes (a scan found none).
 - HUD size change: the taller canvas (0.83 m) moved the scene instance to local (-1.3, 0.85, 2.0), yaw -30 (prefab default stays (-1.3, 1.4, 2.0)). Span from the default eye (rig-local (0, 1.6, 0)): y 0.44-1.26, about 20 degrees horizontally, pitch -25 to -7 degrees; every target in both charts is at least 0.9 m clear and none is behind it. The right-stick click binding is `<XRController>{RightHand}/{Primary2DAxisClick}` (untested on a headset). Verified in Play with simulated keys: the list contents, Tab / Shift+Tab / wrap, a completion tick and the focus override on progress/fail/complete. Not looked at on screen.
 - The trainer's headset check also uses `InputSystem.GetDevice<XRHMD>()` (presence, not tracking state), same as the fallback below. Verified in Play mode with simulated keys: Right Arrow then 1 sends the hit to target index 1, although target 0 is nearest the camera forward.
 - `XRHMD.current` does not exist in this Input System version, so the fallback uses `InputSystem.GetDevice<XRHMD>()`. It checks device presence only (not tracking state), so a briefly untracked real headset doesn't move the rig.

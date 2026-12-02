@@ -46,10 +46,12 @@ public class ComboMusic : MonoBehaviour
 
     private void OnEnable()
     {
+        ComboAudio.RegisterMusic(this);
         int rate = AudioSettings.outputSampleRate;
         synth = new Synth(rate);
         RefreshLayers(true);
         synth.MasterTarget = TargetGain();
+        synth.SfxGain = ComboAudio.SfxVolume;
 
         // streaming clip: Unity pulls samples from Synth.Read on the audio thread, forever (loop)
         clip = AudioClip.Create("ComboMusic", rate * 60, 1, rate, true, synth.Read);
@@ -81,6 +83,7 @@ public class ComboMusic : MonoBehaviour
             progression.OnThresholdCleared -= HandleThresholdCleared;
             progression.OnPhaseChanged -= HandlePhaseChanged;
         }
+        ComboAudio.UnregisterMusic(this);
         if (lures != null) lures.OnLureTaken -= HandleLureTaken;
         if (muteKey != null) { muteKey.Disable(); muteKey.Dispose(); muteKey = null; }
         if (source != null) { source.Stop(); Destroy(source); source = null; }
@@ -126,6 +129,7 @@ public class ComboMusic : MonoBehaviour
         intensity = Mathf.MoveTowards(intensity, target, speed * dt);
         synth.Intensity = intensity;
         synth.MasterTarget = TargetGain();
+        synth.SfxGain = ComboAudio.SfxVolume;
     }
 
     // ================================================================= synth (audio thread)
@@ -136,6 +140,7 @@ public class ComboMusic : MonoBehaviour
         // ---- written by the main thread, read by the audio thread
         public volatile float MasterTarget;
         public volatile float Intensity;
+        public volatile float SfxGain = 0.8f;     // stinger / pulse level (ComboAudio.SfxVolume)
         private readonly float[] layerTarget = new float[5];
         private volatile int stingerRequest, pulseRequest;
 
@@ -144,6 +149,7 @@ public class ComboMusic : MonoBehaviour
         private readonly int beat, sixteenth, loopSamples;
         private long sample;
         private float master;                       // smoothed master gain (fade in / mute / volume changes)
+        private float sfxCur;
         private readonly float[] layerGain = new float[5];
         private float lpState;
         private int lpCounter;
@@ -322,7 +328,8 @@ public class ComboMusic : MonoBehaviour
                 oneShots += pulse.Next(1f) * 0.30f;
 
                 master += (MasterTarget - master) * masterCoef;
-                float o = (lifted + oneShots) * master * 0.9f;
+                sfxCur += (SfxGain - sfxCur) * masterCoef;
+                float o = (lifted * master + oneShots * sfxCur) * 0.9f;   // stingers and pulses are SFX, not music
                 data[n] = (float)Math.Tanh(o);
                 sample++;
             }

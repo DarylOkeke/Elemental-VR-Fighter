@@ -15,8 +15,8 @@ public class ComboLureSpawner : MonoBehaviour
     [Tooltip("Fixed spawn slots, local to the player rig (z = forward). Chosen to stay clear of the chart targets and the HUD.")]
     [SerializeField] private Vector3[] slots =
     {
-        new Vector3(-0.9f, 2.2f, 3.2f), new Vector3(2.5f, 1.0f, 3.3f),
-        new Vector3(-2.8f, 1.9f, 4.6f), new Vector3(2.9f, 2.1f, 5.2f)
+        new Vector3(-1.6f, 3.0f, 3.4f), new Vector3(2.5f, 1.0f, 3.3f),
+        new Vector3(-2.4f, 2.8f, 3.6f), new Vector3(3.2f, 0.6f, 4.5f)
     };
     [SerializeField, Min(1f)] private float lifetime = 6f;
     [SerializeField, Min(0f)] private float minGapSeconds = 8f;

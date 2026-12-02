@@ -48,7 +48,7 @@ public class ComboProgression : MonoBehaviour
     [SerializeField, Min(0.5f)] private float sandboxDoneSeconds = 2.5f;
     [SerializeField, Min(0.5f)] private float lockedHintSeconds = 3.5f;
     [Tooltip("Reveal card position relative to the player rig root (eye level, 2 m ahead).")]
-    [SerializeField] private Vector3 revealLocalPosition = new Vector3(0f, 1.6f, 2f);
+    [SerializeField] private Vector3 revealLocalPosition = new Vector3(0f, 1.9f, 2f);
 
     public event Action<int> OnThresholdCleared;
     public event Action<int> OnPhaseChanged;
@@ -140,6 +140,7 @@ public class ComboProgression : MonoBehaviour
     private GameObject card;
     private Text cardTitle, cardBody;
     private RectTransform cardTimerFill;
+    private Text cardHint;
 
     private void Reset() { thresholds = DefaultThresholds(); }
 
@@ -153,6 +154,7 @@ public class ComboProgression : MonoBehaviour
             meter = tracker.GetComponent<UltimateMeter>();
             runner = tracker.GetComponent<ComboSequenceRunner>();
         }
+        DestroyStaleCards();
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
@@ -174,7 +176,7 @@ public class ComboProgression : MonoBehaviour
         advance.AddBinding("<Keyboard>/enter");
         advance.AddBinding("<Keyboard>/numpadEnter");
         advance.AddBinding("<Keyboard>/space");
-        advance.AddBinding("<XRController>{RightHand}/gripPressed");
+        advance.AddBinding("<XRController>{RightHand}/secondaryButton");   // right B = Continue (grips are reserved for grabbing)
         advance.performed += OnAdvance;
         advance.Enable();
         debugClear = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/k");
@@ -313,8 +315,17 @@ public class ComboProgression : MonoBehaviour
 
     private void SetStage(ProgressionStage s) { Stage = s; stageStart = ComboPause.UnscaledNow; }
 
+    // A "RevealCard" saved into a scene (it is built at runtime) would be an always-visible stale card.
+    private void DestroyStaleCards()
+    {
+        foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsInactive.Include))
+            if (c != null && c.gameObject != card && c.name == "RevealCard") Destroy(c.gameObject);
+    }
+
     private void Update()
     {
+        // the card exists only while the reveal is showing
+        if (card != null && card.activeSelf != (Stage == ProgressionStage.Reveal)) card.SetActive(Stage == ProgressionStage.Reveal);
         if (ComboPause.IsPaused) return;   // reveal auto-close, conditions and sandbox all freeze
         if (Stage == ProgressionStage.Idle)
         {
@@ -323,6 +334,7 @@ public class ComboProgression : MonoBehaviour
         }
         else if (Stage == ProgressionStage.Reveal)
         {
+            if (cardHint != null) cardHint.text = ComboHints.ContinueHint;   // controller or key label
             if (cardTimerFill != null) cardTimerFill.anchorMax = new Vector2(Mathf.Clamp01(1f - StageTime / revealSeconds), 1f);
             if (StageTime >= revealSeconds) CloseReveal();
         }
@@ -408,12 +420,13 @@ public class ComboProgression : MonoBehaviour
         cardTitle = MakeText("Title", rt, 30, 24, 1040, 80, 64, TextAnchor.MiddleCenter, "", new Color(1f, 0.82f, 0.2f), font, true);
         cardBody = MakeText("Body", rt, 60, 120, 980, 190, 40, TextAnchor.MiddleCenter, "", Color.white, font, false);
         cardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
-        MakeText("Hint", rt, 30, 322, 1040, 40, 28, TextAnchor.MiddleCenter, "Press Enter / Space (right grip) to continue",
+        cardHint = MakeText("Hint", rt, 30, 322, 1040, 40, 28, TextAnchor.MiddleCenter, ComboHints.ContinueHint,
                  new Color(0.7f, 0.8f, 1f), font, false);
         RectTransform back = MakeImage("TimerBack", rt, 60, 384, 980, 10, new Color(1f, 1f, 1f, 0.15f));
         cardTimerFill = MakeImage("TimerFill", back, 0, 0, 980, 10, new Color(1f, 0.82f, 0.2f, 0.9f));
         cardTimerFill.anchorMin = Vector2.zero; cardTimerFill.anchorMax = Vector2.one;
         cardTimerFill.offsetMin = cardTimerFill.offsetMax = Vector2.zero;
+        ComboHeightAdjust.Follow(rt);
         card.SetActive(false);
     }
 
@@ -579,7 +592,7 @@ public class ComboProgression : MonoBehaviour
             chime = AudioClip.Create("SandboxChime", n, 1, rate, false);
             chime.SetData(data, 0);
         }
-        audioSource.PlayOneShot(chime);
+        audioSource.PlayOneShot(chime, ComboAudio.SfxVolume);   // SFX volume from the pause menu
     }
 
     // ---------------------------------------------------------------- input / debug / hints
@@ -588,8 +601,8 @@ public class ComboProgression : MonoBehaviour
     {
         if (ComboPause.IsPaused) return;
         string control = c.control != null ? c.control.name : "";
-        bool isEnter = control == "enter" || control == "numpadEnter";
-        if (Stage == ProgressionStage.Reveal) CloseReveal();               // Enter / Space / grip
+        bool isEnter = control == "enter" || control == "numpadEnter" || control == "secondaryButton";   // Enter or right B
+        if (Stage == ProgressionStage.Reveal) CloseReveal();               // Enter / Space / right B
         else if (Stage == ProgressionStage.Sandbox && isEnter) SkipSandbox(); // Enter only
     }
 

@@ -7,7 +7,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// World-space pause menu for ComboTest (Esc / left Y). Opening sets ComboPause + Time.timeScale = 0 and ducks the music.
-/// The widgets are built in the Suhaas_PauseMenu prefab; ComboPointer drives them (no EventSystem).
+/// The widgets are built in the Suhaas_PauseMenu prefab; ComboPointer drives them (no EventSystem). Also hosts the
+/// settings sliders (timing tolerance, audio, height) which are saved through ComboSettings.
 /// </summary>
 [DisallowMultipleComponent]
 public class ComboPauseMenu : MonoBehaviour
@@ -17,8 +18,15 @@ public class ComboPauseMenu : MonoBehaviour
     [SerializeField] private ComboMenuButton resumeButton, restartButton, nextChartButton, resetToleranceButton, quitButton;
     [SerializeField] private ComboMenuSlider toleranceSlider;
     [SerializeField] private ComboMenuToggle showResourcesToggle;
+    [SerializeField] private ComboMenuToggle hintsToggle;
     [SerializeField] private Text toleranceLabel;
     [SerializeField] private Text footerText;
+    [SerializeField] private ComboMenuSlider masterSlider, musicSlider, sfxSlider;
+    [SerializeField] private Text masterLabel, musicLabel, sfxLabel;
+    [SerializeField] private ComboMenuButton resetAudioButton;
+    [SerializeField] private ComboMenuSlider heightSlider;
+    [SerializeField] private Text heightLabel;
+    [SerializeField] private ComboMenuButton seatedButton, standingButton;
 
     [Header("Behaviour")]
     [SerializeField, Min(0.5f)] private float distanceFromHead = 1.5f;
@@ -26,6 +34,7 @@ public class ComboPauseMenu : MonoBehaviour
     [SerializeField, Min(0.5f)] private float quitConfirmSeconds = 2f;
     [SerializeField, Min(0.5f)] private float toastSeconds = 1.5f;
     [SerializeField] private Vector3 toastLocalPosition = new Vector3(0f, 1.75f, 2f);
+    [SerializeField] private float seatedOffset = -0.3f;
 
     public bool IsOpen { get; private set; }
     public event Action<bool> OnPauseChanged;
@@ -44,15 +53,28 @@ public class ComboPauseMenu : MonoBehaviour
 
     private bool quitArmed;
     private float quitDeadline;
-    private float footerDeadline;
+    private string message = "";
+    private Color messageColor;
+    private float messageDeadline;
     private GameObject toast;
     private Text toastText;
     private float toastEnd;
+    private AudioSource beepSource;
+    private AudioClip beepClip;
+    private float nextBeep;
+    private bool loaded;
 
     private static readonly Color FooterWarn = new Color(1f, 0.45f, 0.2f);
     private static readonly Color FooterInfo = new Color(0.7f, 0.9f, 1f);
+    private static readonly Color FooterHint = new Color(0.7f, 0.75f, 0.85f);
 
     private void Awake() { EnsureReady(); }
+
+    private void Start()
+    {
+        EnsureReady();
+        if (!loaded) { loaded = true; ComboSettings.Load(tuning); }   // saved tolerance, volumes and height
+    }
 
     // Idempotent: also re-run from OnEnable / Open, because a script reload or an inactive instantiate can leave the
     // non-serialized references and the widget list empty.
@@ -61,9 +83,9 @@ public class ComboPauseMenu : MonoBehaviour
         if (tracker == null) tracker = FindAnyObjectByType<ComboTracker>();
         if (tracker != null)
         {
-            tuning = tracker.GetComponent<ComboTuning>();
-            resources = tracker.GetComponent<ComboResources>();
-            runner = tracker.GetComponent<ComboSequenceRunner>();
+            if (tuning == null) tuning = tracker.GetComponent<ComboTuning>();
+            if (resources == null) resources = tracker.GetComponent<ComboResources>();
+            if (runner == null) runner = tracker.GetComponent<ComboSequenceRunner>();
         }
         if (progression == null) progression = FindAnyObjectByType<ComboProgression>();
         if (music == null) music = FindAnyObjectByType<ComboMusic>();
@@ -71,14 +93,24 @@ public class ComboPauseMenu : MonoBehaviour
         if (trainer == null) trainer = FindAnyObjectByType<ComboTrainer>();
         if (pointer == null) pointer = GetComponent<ComboPointer>();
         if (pointer == null) pointer = gameObject.AddComponent<ComboPointer>();
+        if (GetComponent<ComboHeightAdjust>() == null) gameObject.AddComponent<ComboHeightAdjust>();
+        if (beepSource == null)
+        {
+            beepSource = gameObject.AddComponent<AudioSource>();
+            beepSource.playOnAwake = false; beepSource.spatialBlend = 0f; beepSource.ignoreListenerPause = true;
+        }
 
         if (widgets.Count == 0)
         {
+            // Up / Down order: left column, then right column
             widgets.AddRange(new ComboMenuWidget[]
             {
-                resumeButton, restartButton, nextChartButton,
-                toleranceSlider, resetToleranceButton, showResourcesToggle, quitButton
+                resumeButton, restartButton, nextChartButton, showResourcesToggle, quitButton,
+                toleranceSlider, resetToleranceButton, hintsToggle,
+                masterSlider, musicSlider, sfxSlider, resetAudioButton,
+                heightSlider, seatedButton, standingButton
             });
+            widgets.RemoveAll(w => w == null);
         }
         if (canvasRoot != null && !IsOpen) canvasRoot.SetActive(false);
     }
@@ -91,28 +123,53 @@ public class ComboPauseMenu : MonoBehaviour
         pauseKey.AddBinding("<XRController>{LeftHand}/secondaryButton");    // left Y
         pauseKey.performed += OnPauseKey;
         pauseKey.Enable();
-
-        if (resumeButton != null) resumeButton.Clicked += Close;
-        if (restartButton != null) restartButton.Clicked += DoRestart;
-        if (nextChartButton != null) nextChartButton.Clicked += DoNextChart;
-        if (quitButton != null) quitButton.Clicked += DoQuit;
-        if (resetToleranceButton != null) resetToleranceButton.Clicked += DoResetTolerance;
-        if (toleranceSlider != null) toleranceSlider.Changed += OnToleranceChanged;
-        if (showResourcesToggle != null) showResourcesToggle.Changed += OnShowResources;
+        Subscribe(true);
     }
 
     private void OnDisable()
     {
         if (IsOpen) Close();
         if (pauseKey != null) { pauseKey.Disable(); pauseKey.Dispose(); pauseKey = null; }
-        if (resumeButton != null) resumeButton.Clicked -= Close;
-        if (restartButton != null) restartButton.Clicked -= DoRestart;
-        if (nextChartButton != null) nextChartButton.Clicked -= DoNextChart;
-        if (quitButton != null) quitButton.Clicked -= DoQuit;
-        if (resetToleranceButton != null) resetToleranceButton.Clicked -= DoResetTolerance;
-        if (toleranceSlider != null) toleranceSlider.Changed -= OnToleranceChanged;
-        if (showResourcesToggle != null) showResourcesToggle.Changed -= OnShowResources;
+        Subscribe(false);
         if (toast != null) Destroy(toast);
+    }
+
+    private void Subscribe(bool on)
+    {
+        Sub(resumeButton, Close, on);
+        Sub(restartButton, DoRestart, on);
+        Sub(nextChartButton, DoNextChart, on);
+        Sub(quitButton, DoQuit, on);
+        Sub(resetToleranceButton, DoResetTolerance, on);
+        Sub(resetAudioButton, DoResetAudio, on);
+        Sub(seatedButton, DoSeated, on);
+        Sub(standingButton, DoStanding, on);
+        Sub(toleranceSlider, OnToleranceChanged, on);
+        Sub(masterSlider, OnMasterChanged, on);
+        Sub(musicSlider, OnMusicChanged, on);
+        Sub(sfxSlider, OnSfxChanged, on);
+        Sub(heightSlider, OnHeightChanged, on);
+        if (showResourcesToggle != null)
+        {
+            if (on) showResourcesToggle.Changed += OnShowResources; else showResourcesToggle.Changed -= OnShowResources;
+        }
+        if (hintsToggle != null)
+        {
+            if (on) hintsToggle.Changed += OnHintsToggled; else hintsToggle.Changed -= OnHintsToggled;
+        }
+    }
+
+    private void Sub(ComboMenuButton b, Action a, bool on)
+    {
+        if (b == null) return;
+        if (on) b.Clicked += a; else b.Clicked -= a;
+    }
+
+    private void Sub(ComboMenuSlider s, Action<float> a, bool on)
+    {
+        if (s == null) return;
+        if (on) { s.Changed += a; s.Released += OnSliderReleased; }
+        else { s.Changed -= a; s.Released -= OnSliderReleased; }
     }
 
     private void OnPauseKey(InputAction.CallbackContext c) { Toggle(); }
@@ -127,9 +184,9 @@ public class ComboPauseMenu : MonoBehaviour
         if (IsOpen || canvasRoot == null) return;
         Place();
         canvasRoot.SetActive(true);
-        if (tuning != null && toleranceSlider != null) toleranceSlider.SetValueWithoutNotify(tuning.ToleranceScale);
-        UpdateToleranceLabel();
+        SyncSliders();
         if (showResourcesToggle != null && trainer != null) showResourcesToggle.SetValueWithoutNotify(trainer.showDebug);
+        if (hintsToggle != null) hintsToggle.SetValueWithoutNotify(ComboHints.ShowControllerHints);
         ResetQuit();
         SetFooter("", FooterInfo, 0f);
 
@@ -149,6 +206,7 @@ public class ComboPauseMenu : MonoBehaviour
         ComboPause.Set(false);
         if (music != null) music.DuckFactor = 1f;
         ResetQuit();
+        ComboSettings.Save(tuning);                 // also covers keyboard changes
         OnPauseChanged?.Invoke(false);
     }
 
@@ -168,10 +226,37 @@ public class ComboPauseMenu : MonoBehaviour
         t.rotation = Quaternion.LookRotation(flat, Vector3.up);   // canvas forward = the player's viewing direction
     }
 
+    private void SyncSliders()
+    {
+        if (tuning != null && toleranceSlider != null) toleranceSlider.SetValueWithoutNotify(tuning.ToleranceScale);
+        if (masterSlider != null) masterSlider.SetValueWithoutNotify(ComboAudio.MasterVolume);
+        if (musicSlider != null) musicSlider.SetValueWithoutNotify(ComboAudio.MusicVolume);
+        if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(ComboAudio.SfxVolume);
+        if (heightSlider != null) heightSlider.SetValueWithoutNotify(ComboHeightAdjust.Offset);
+        UpdateLabels();
+    }
+
+    private void UpdateLabels()
+    {
+        if (toleranceLabel != null && toleranceSlider != null)
+            toleranceLabel.text = "Timing tolerance: " + toleranceSlider.Value.ToString("0.0", CultureInfo.InvariantCulture) + "x (Strict <-> Forgiving)";
+        SetPercent(masterLabel, "Master volume", ComboAudio.MasterVolume);
+        SetPercent(musicLabel, "Music volume", ComboAudio.MusicVolume);
+        SetPercent(sfxLabel, "Effects volume", ComboAudio.SfxVolume);
+        if (heightLabel != null)
+            heightLabel.text = "Height offset: " + ComboHeightAdjust.Offset.ToString("+0.00;-0.00;+0.00", CultureInfo.InvariantCulture) + " m";
+    }
+
+    private static void SetPercent(Text t, string name, float v)
+    {
+        if (t != null) t.text = name + ": " + Mathf.RoundToInt(v * 100f) + "%";
+    }
+
     // ---------------------------------------------------------------- actions
 
     private void DoRestart()
     {
+        // settings (tolerance, volumes, height) are deliberately left alone
         if (resources != null) resources.ResetAll();    // tracker, meter, judge stats, runner state, score, charges
         else if (tracker != null)
         {
@@ -204,21 +289,57 @@ public class ComboPauseMenu : MonoBehaviour
     private void DoResetTolerance()
     {
         if (toleranceSlider != null) toleranceSlider.SetValue(1f);
+        ComboSettings.Save(tuning);
     }
+
+    private void DoResetAudio()
+    {
+        ComboAudio.ResetAudio();
+        SyncSliders();
+        ComboSettings.Save(tuning);
+        PlayBeep();
+    }
+
+    private void DoSeated() { if (heightSlider != null) heightSlider.SetValue(seatedOffset); ComboSettings.Save(tuning); }
+    private void DoStanding() { if (heightSlider != null) heightSlider.SetValue(0f); ComboSettings.Save(tuning); }
 
     private void OnToleranceChanged(float v)
     {
         if (tuning != null) tuning.SetToleranceScale(v);   // live
-        UpdateToleranceLabel();
+        UpdateLabels();
     }
 
-    private void UpdateToleranceLabel()
-    {
-        if (toleranceLabel == null || toleranceSlider == null) return;
-        toleranceLabel.text = "Timing tolerance: " + toleranceSlider.Value.ToString("0.0", CultureInfo.InvariantCulture) + "x (Strict <-> Forgiving)";
-    }
+    private void OnMasterChanged(float v) { ComboAudio.MasterVolume = v; UpdateLabels(); }
+    private void OnMusicChanged(float v) { ComboAudio.MusicVolume = v; UpdateLabels(); }
+    private void OnSfxChanged(float v) { ComboAudio.SfxVolume = v; UpdateLabels(); PlayBeep(); }
+    private void OnHeightChanged(float v) { ComboHeightAdjust.SetOffset(v); UpdateLabels(); }
+    private void OnSliderReleased(ComboMenuWidget w) { ComboSettings.Save(tuning); }
+
+    private void OnHintsToggled(bool on) { ComboHints.ShowControllerHints = on; }
 
     private void OnShowResources(bool on) { if (trainer != null) trainer.SetShowDebug(on); }
+
+    // Short test beep so the Effects slider can be judged by ear (the menu is paused, so this uses unscaled time).
+    private void PlayBeep()
+    {
+        if (beepSource == null || Time.unscaledTime < nextBeep) return;
+        nextBeep = Time.unscaledTime + 0.12f;
+        if (beepClip == null)
+        {
+            const int rate = 44100;
+            int n = rate / 6;
+            var data = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                float env = Mathf.Min(1f, i / 200f) * Mathf.Min(1f, (n - i) / 400f);   // short fades: no click
+                data[i] = Mathf.Sin(2f * Mathf.PI * 880f * t) * env * 0.5f;
+            }
+            beepClip = AudioClip.Create("MenuBeep", n, 1, rate, false);
+            beepClip.SetData(data, 0);
+        }
+        beepSource.PlayOneShot(beepClip, ComboAudio.SfxVolume);
+    }
 
     private void DoQuit()
     {
@@ -229,6 +350,7 @@ public class ComboPauseMenu : MonoBehaviour
             if (quitButton != null) quitButton.Text = "Press again to quit";
             return;
         }
+        ComboSettings.Save(tuning);
         Application.Quit();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
@@ -243,18 +365,26 @@ public class ComboPauseMenu : MonoBehaviour
 
     private void SetFooter(string text, Color c, float seconds)
     {
+        message = text; messageColor = c;
+        messageDeadline = seconds > 0f && !string.IsNullOrEmpty(text) ? Time.unscaledTime + seconds : 0f;
+        RefreshFooter();
+    }
+
+    // The footer shows the latest message, otherwise the hint for the current input (controller or keyboard).
+    private void RefreshFooter()
+    {
         if (footerText == null) return;
-        footerText.text = text;
-        footerText.color = c;
-        footerDeadline = seconds > 0f ? Time.unscaledTime + seconds : 0f;
+        bool showMessage = !string.IsNullOrEmpty(message);
+        footerText.text = showMessage ? message : ComboHints.MenuFooter;
+        footerText.color = showMessage ? messageColor : FooterHint;
     }
 
     // ---------------------------------------------------------------- toast ("Restarted")
 
-    private void ShowToast(string message)
+    private void ShowToast(string text)
     {
         if (toast == null) BuildToast();
-        toastText.text = message;
+        toastText.text = text;
         toast.SetActive(true);
         toastEnd = Time.unscaledTime + toastSeconds;
     }
@@ -271,11 +401,12 @@ public class ComboPauseMenu : MonoBehaviour
         rt.localScale = Vector3.one * 0.001f;
         rt.anchoredPosition3D = toastLocalPosition;
         rt.localRotation = Quaternion.identity;
-        var bg = new GameObject("Bg", typeof(RectTransform), typeof(Image));
+        ComboHeightAdjust.Follow(rt);
+        var bg = new GameObject("Bg", typeof(RectTransform), typeof(UnityEngine.UI.Image));
         bg.transform.SetParent(rt, false);
         var br = (RectTransform)bg.transform;
         br.anchorMin = Vector2.zero; br.anchorMax = Vector2.one; br.offsetMin = br.offsetMax = Vector2.zero;
-        bg.GetComponent<Image>().color = new Color(0.03f, 0.04f, 0.09f, 0.95f);
+        bg.GetComponent<UnityEngine.UI.Image>().color = new Color(0.03f, 0.04f, 0.09f, 0.95f);
         var tgo = new GameObject("Text", typeof(RectTransform), typeof(Text));
         tgo.transform.SetParent(rt, false);
         var tr = (RectTransform)tgo.transform;
@@ -292,7 +423,8 @@ public class ComboPauseMenu : MonoBehaviour
     {
         float now = Time.unscaledTime;
         if (quitArmed && now >= quitDeadline) ResetQuit();
-        if (footerDeadline > 0f && now >= footerDeadline) { SetFooter("", FooterInfo, 0f); }
+        if (messageDeadline > 0f && now >= messageDeadline) SetFooter("", FooterInfo, 0f);
+        else if (IsOpen) RefreshFooter();
         if (toast != null && toast.activeSelf && now >= toastEnd) toast.SetActive(false);
     }
 }

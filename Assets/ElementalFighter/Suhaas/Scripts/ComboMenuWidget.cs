@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -25,7 +26,16 @@ public abstract class ComboMenuWidget : MonoBehaviour
     public virtual void Nudge(float fraction) { }
 
     public void SetHighlight(bool on) { if (IsHighlighted != on) { IsHighlighted = on; ApplyVisual(); } }
-    public void SetPressed(bool on) { if (IsPressed != on) { IsPressed = on; ApplyVisual(); } }
+    /// <summary>Raised when a pressed widget is released (sliders use it to save their value).</summary>
+    public event Action<ComboMenuWidget> Released;
+
+    public void SetPressed(bool on)
+    {
+        if (IsPressed == on) return;
+        IsPressed = on;
+        ApplyVisual();
+        if (!on) Released?.Invoke(this);
+    }
 
     protected virtual void OnEnable() { ApplyVisual(); }
 

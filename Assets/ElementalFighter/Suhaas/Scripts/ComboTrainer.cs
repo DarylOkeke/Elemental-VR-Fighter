@@ -33,7 +33,9 @@ public class ComboTrainer : MonoBehaviour
     [Tooltip("Debug panel visibility; toggled with F1.")]
     public bool showDebug = false;
     [Tooltip("Relative to the owner (player rig root).")]
-    public Vector3 readoutLocalPosition = new Vector3(-0.9f, 1.15f, 2f);
+    public Vector3 readoutLocalPosition = new Vector3(1.04f, 1.95f, 2.24f);
+    [Tooltip("Scale of the whole world-space readout (kept small and up-right so it does not cover the HUD or the targets).")]
+    public float readoutScale = 0.43f;
     public float readoutRefreshInterval = 0.1f;
 
     private InputAction fire, water, earth, air, whiff, ultimate, reset, enemyHit, xrHit, xrCycle, nextChart, prevTarget, nextTarget, toggleDebug, stick, cycleSeq, stickClick;
@@ -56,12 +58,14 @@ public class ComboTrainer : MonoBehaviour
         "Tab / Shift+Tab sequence | R-stick click\n" +
         "F1 toggle this panel\n" +
         "Esc / Left Y: pause menu (mouse / right laser)\n" +
+        "Controller labels: pause menu > Show controller hints\n" +
         "Enter/Space close reveal | Enter skip sandbox\n" +
+        "Pause menu: Next Chart, Restart, sliders, Quit\n" +
         "K debug: clear next threshold | Home reset\n" +
         "L debug lure | M mute music\n" +
         "E enemy hits you (ignored)\n" +
         "VR: R-trigger hit | R-A element\n" +
-        "R-B whiff | L-trigger ultimate";
+        "R-B continue / skip | L-trigger ultimate";
 
     private void Awake()
     {
@@ -80,7 +84,7 @@ public class ComboTrainer : MonoBehaviour
     private void OnEnable()
     {
         fire = Make("<Keyboard>/1"); water = Make("<Keyboard>/2"); earth = Make("<Keyboard>/3"); air = Make("<Keyboard>/4");
-        whiff = Make("<Keyboard>/w", "<XRController>{RightHand}/secondaryButton");
+        whiff = Make("<Keyboard>/w");   // test-only; right B is Continue now
         ultimate = Make("<Keyboard>/u", "<XRController>{LeftHand}/triggerPressed");
         reset = Make("<Keyboard>/r");
         enemyHit = Make("<Keyboard>/e");
@@ -334,6 +338,30 @@ public class ComboTrainer : MonoBehaviour
         if (worldText != null) worldText.text = BuildText();
     }
 
+
+    private Transform cameraOffset;
+
+    // F1: where the head really is, to spot a camera under the floor or a wrong Camera Offset at a glance.
+    private void AppendHeadLines()
+    {
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            Vector3 hp = cam.transform.position;
+            float pitch = -Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x);   // degrees, up is positive
+            sb.Append("Head: world (").Append(hp.x.ToString("0.00")).Append(", ").Append(hp.y.ToString("0.00")).Append(", ")
+              .Append(hp.z.ToString("0.00")).Append(")  pitch ").Append(pitch.ToString("0")).Append(" deg").Append('\n');
+        }
+        else sb.Append("Head: no main camera").Append('\n');
+        if (cameraOffset == null)
+        {
+            GameObject go = GameObject.Find("Camera Offset");
+            if (go != null) cameraOffset = go.transform;
+        }
+        sb.Append("Camera Offset Y: ").Append(cameraOffset != null ? cameraOffset.localPosition.y.ToString("0.000") : "-")
+          .Append("  height adj ").Append(ComboHeightAdjust.Offset.ToString("+0.00;-0.00;+0.00")).Append('\n');
+    }
+
     private string BuildText()
     {
         sb.Clear();
@@ -355,6 +383,7 @@ public class ComboTrainer : MonoBehaviour
         if (selected != null) sb.Append('#').Append(selected.index + 1).Append(' ').Append(selected.label).Append(" (index ").Append(selected.index).Append(')');
         else sb.Append('-');
         sb.Append('\n').Append("Aim: ").Append(AimMode()).Append('\n');
+        AppendHeadLines();
         if (progression != null)
         {
             sb.Append("Progression: cleared ").Append(progression.ClearedCount).Append('/').Append(progression.ThresholdCount)
@@ -373,7 +402,9 @@ public class ComboTrainer : MonoBehaviour
         panel.SetActive(false);
         panel.transform.SetParent(parent, false);
         panel.transform.localPosition = readoutLocalPosition;
+        panel.transform.localScale = Vector3.one * readoutScale;
         panel.transform.localRotation = Quaternion.identity; // faces the player looking along +Z
+        ComboHeightAdjust.Follow(panel.transform);
 
         worldText = panel.AddComponent<TextMeshPro>();
         if (TMP_Settings.instance == null || TMP_Settings.defaultFontAsset == null)

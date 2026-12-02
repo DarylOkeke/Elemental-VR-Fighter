@@ -1,0 +1,392 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// Headset-comfort layout audit (edit mode, no simulator). A standing head at (0, 1.6, 0) in the Daryl rig's local space
+/// looks along +Z. Every element is reduced to four corners and measured in distance, azimuth and elevation, then checked
+/// against the comfort rules. Menu: Tools > Suhaas > Audit headset layout. Scene gizmo: Tools > Suhaas > Layout audit gizmo.
+/// </summary>
+public static class ComboLayoutAudit
+{
+    public static readonly Vector3 Head = new Vector3(0f, 1.6f, 0f);
+
+    public enum Kind { Panel, Target }
+
+    public class Element
+    {
+        public string Name;
+        public Kind Kind;
+        public Vector3[] Corners = new Vector3[4];     // rig-local, order: bottom-left, bottom-right, top-right, top-left
+        public Vector3 Center;
+        public bool MustRead;        // distance rule 1-3 m
+        public bool IsHud;           // 35 deg horizontal, -25..+15 vertical
+        public bool Central;         // centre within 15 deg of straight ahead
+        public bool FollowsHand;     // controller labels: tied to the hands by design (not compared with other elements)
+        public bool Modal;           // pause menu: owns the centre while open, the game is paused (not compared with other elements)
+        public string Group = "";    // elements of one group are never visible together (reveal card / sandbox banner, the lures, one chart)
+        public string Note = "";
+        // measured
+        public float Dist, MinCornerDist, Az, El, AzMin, AzMax, ElMin, ElMax;
+        public float Overlap; public string OverlapWith = "";
+        public string Verdict; public string Checks;
+    }
+
+    // ---------------------------------------------------------------- gathering
+
+    private static Element MakePanel(string name, Vector3 center, Quaternion rot, float w, float h)
+    {
+        var e = new Element { Name = name, Kind = Kind.Panel, Center = center };
+        e.Corners[0] = center + rot * new Vector3(-w / 2f, -h / 2f, 0f);
+        e.Corners[1] = center + rot * new Vector3(w / 2f, -h / 2f, 0f);
+        e.Corners[2] = center + rot * new Vector3(w / 2f, h / 2f, 0f);
+        e.Corners[3] = center + rot * new Vector3(-w / 2f, h / 2f, 0f);
+        return e;
+    }
+
+    private static Element MakeDisc(string name, Vector3 center, float radius)
+    {
+        // a square of side 2r facing the head
+        Vector3 dir = (center - Head).normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, dir);
+        if (right.sqrMagnitude < 1e-4f) right = Vector3.right;
+        right.Normalize();
+        Vector3 up = Vector3.Cross(dir, right);
+        var e = new Element { Name = name, Kind = Kind.Target, Center = center };
+        e.Corners[0] = center + (-right - up) * radius;
+        e.Corners[1] = center + (right - up) * radius;
+        e.Corners[2] = center + (right + up) * radius;
+        e.Corners[3] = center + (-right + up) * radius;
+        return e;
+    }
+
+    private static Element FromRect(string name, RectTransform rt, Transform rig)
+    {
+        var w = new Vector3[4];
+        rt.GetWorldCorners(w);
+        var e = new Element { Name = name, Kind = Kind.Panel };
+        Vector3 sum = Vector3.zero;
+        for (int i = 0; i < 4; i++) { e.Corners[i] = rig.InverseTransformPoint(w[i]); sum += e.Corners[i]; }
+        e.Center = sum / 4f;
+        return e;
+    }
+
+    public static List<Element> Collect()
+    {
+        var list = new List<Element>();
+        GameObject rigGo = GameObject.Find("Daryl_MovementRig");
+        if (rigGo == null) { Debug.LogError("Layout audit: Daryl_MovementRig not found (open ComboTest)."); return list; }
+        Transform rig = rigGo.transform;
+
+        ComboHUD hud = Object.FindAnyObjectByType<ComboHUD>();
+        if (hud != null)
+        {
+            Element e = FromRect("Combo HUD panel", (RectTransform)hud.transform, rig);
+            e.MustRead = true; e.IsHud = true;
+            list.Add(e);
+            var so = new SerializedObject(hud);
+            Vector3 sandboxPos = so.FindProperty("sandboxCardLocalPosition").vector3Value;
+            Element sb = MakePanel("Sandbox banner", sandboxPos, Quaternion.identity, 1.0f, 0.34f);
+            sb.MustRead = true; sb.Central = true; sb.Group = "stage"; sb.Note = "1.0 x 0.34 m, scale set in code; never shown with the reveal card";
+            list.Add(sb);
+        }
+
+        foreach (Transform t in Resources.FindObjectsOfTypeAll<Transform>())
+        {
+            if (t.name != "LockedHintStrip" || !t.gameObject.scene.IsValid()) continue;
+            Element e = FromRect("Locked hint strip", (RectTransform)t, rig);
+            e.MustRead = true; e.Central = true;
+            list.Add(e);
+            break;
+        }
+
+        ComboProgression prog = Object.FindAnyObjectByType<ComboProgression>();
+        if (prog != null)
+        {
+            Vector3 p = new SerializedObject(prog).FindProperty("revealLocalPosition").vector3Value;
+            Element e = MakePanel("Reveal card", p, Quaternion.identity, 1.1f, 0.42f);
+            e.MustRead = true; e.Central = true; e.Group = "stage"; e.Note = "1.1 x 0.42 m, scale set in code; never shown with the sandbox banner";
+            list.Add(e);
+        }
+
+        ComboPauseMenu menu = Object.FindAnyObjectByType<ComboPauseMenu>();
+        if (menu != null)
+        {
+            var so = new SerializedObject(menu);
+            float d = so.FindProperty("distanceFromHead").floatValue;
+            float yOff = so.FindProperty("verticalOffset") != null ? so.FindProperty("verticalOffset").floatValue : 0f;
+            Transform canvas = menu.transform.Find("MenuCanvas");
+            Vector2 size = canvas != null ? ((RectTransform)canvas).sizeDelta : new Vector2(1500f, 720f);
+            float s = canvas != null ? canvas.localScale.x : 0.001f;
+            Element e = MakePanel("Pause menu (as placed)", Head + new Vector3(0f, yOff, d), Quaternion.identity, size.x * s, size.y * s);
+            e.MustRead = true; e.Central = true; e.Modal = true; e.Note = "modal: game paused while open";
+            list.Add(e);
+        }
+
+        ComboTrainer trainer = Object.FindAnyObjectByType<ComboTrainer>();
+        if (trainer != null)
+        {
+            Element e = MakePanel("World readout (F1)", trainer.readoutLocalPosition, Quaternion.identity, 1.4f * trainer.readoutScale, 1.2f * trainer.readoutScale);
+            e.MustRead = true; e.IsHud = true;
+            list.Add(e);
+        }
+
+        // controller hint labels at the simulator's rest pose: hand (+-0.1, head-0.05, 0.3), label 0.11 m to the side
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Element e = MakePanel(side < 0 ? "Controller hint (left)" : "Controller hint (right)", Head + new Vector3(0.1f * side + 0.11f * side, 0f, 0.3f), Quaternion.identity, 0.28f, 0.14f);
+            e.FollowsHand = true; e.Note = "follows the hand by design";
+            list.Add(e);
+        }
+
+        GameObject health = null;
+        foreach (Transform t in Resources.FindObjectsOfTypeAll<Transform>()) if (t.name == "Health HUD" && t.gameObject.scene.IsValid()) { health = t.gameObject; break; }
+        if (health != null)
+        {
+            Element e = FromRect("Health HUD (Daryl)", (RectTransform)health.transform, rig);
+            e.MustRead = true; e.IsHud = true; e.Note = "Daryl's file, not changed";
+            list.Add(e);
+        }
+
+        GameObject dummy = GameObject.Find("Enemy_DummyTarget");
+        if (dummy != null) { Element e = MakeDisc("Dummy target", rig.InverseTransformPoint(dummy.transform.position), 0.5f); list.Add(e); }
+
+        ComboSequenceRunner runner = Object.FindAnyObjectByType<ComboSequenceRunner>();
+        if (runner != null)
+        {
+            SerializedProperty charts = new SerializedObject(runner).FindProperty("charts");
+            for (int c = 0; c < charts.arraySize; c++)
+            {
+                var asset = charts.GetArrayElementAtIndex(c).objectReferenceValue as TextAsset;
+                if (asset == null) continue;
+                ChartData data = JsonUtility.FromJson<ChartData>(asset.text);
+                if (data == null || data.targets == null) continue;
+                foreach (ChartTarget ct in data.targets)
+                    if (ct.position != null && ct.position.Length >= 3)
+                    {
+                        Element te = MakeDisc(data.name + ": " + ct.label, new Vector3(ct.position[0], ct.position[1], ct.position[2]), 0.2f);
+                        te.Group = "chart:" + data.name;
+                        list.Add(te);
+                    }
+            }
+        }
+
+        ComboLureSpawner spawner = Object.FindAnyObjectByType<ComboLureSpawner>();
+        if (spawner != null)
+        {
+            SerializedProperty slots = new SerializedObject(spawner).FindProperty("slots");
+            for (int i = 0; i < slots.arraySize; i++)
+            {
+                Element le = MakeDisc("Lure slot " + i, slots.GetArrayElementAtIndex(i).vector3Value, 0.225f);
+                le.Group = "lure";
+                list.Add(le);
+            }
+        }
+        return list;
+    }
+
+    // ---------------------------------------------------------------- measuring
+
+    private static Vector2 AzEl(Vector3 p)
+    {
+        Vector3 d = p - Head;
+        return new Vector2(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+    }
+
+    private static Rect Box(Element e) { return Rect.MinMaxRect(e.AzMin, e.ElMin, e.AzMax, e.ElMax); }
+
+    private static float OverlapArea(Rect a, Rect b)
+    {
+        float w = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
+        float h = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+        return w > 0f && h > 0f ? w * h : 0f;
+    }
+
+    private static void Measure(Element e)
+    {
+        e.AzMin = e.ElMin = 999f; e.AzMax = e.ElMax = -999f; e.MinCornerDist = 999f;
+        foreach (Vector3 c in e.Corners)
+        {
+            Vector2 a = AzEl(c);
+            e.AzMin = Mathf.Min(e.AzMin, a.x); e.AzMax = Mathf.Max(e.AzMax, a.x);
+            e.ElMin = Mathf.Min(e.ElMin, a.y); e.ElMax = Mathf.Max(e.ElMax, a.y);
+            e.MinCornerDist = Mathf.Min(e.MinCornerDist, Vector3.Distance(Head, c));
+        }
+        Vector2 ce = AzEl(e.Center);
+        e.Az = ce.x; e.El = ce.y;
+        e.Dist = Vector3.Distance(Head, e.Center);
+    }
+
+    /// <summary>Measures and checks every element; returns the number of WARNs.</summary>
+    public static int Run(List<Element> list)
+    {
+        foreach (Element e in list) Measure(e);
+
+        // hands rest zone: 0.3 m in front, 0.3 m below eye, about 0.6 x 0.3 m
+        Element zone = MakePanel("Hands rest zone", Head + new Vector3(0f, -0.3f, 0.3f), Quaternion.identity, 0.6f, 0.3f);
+        Measure(zone);
+        Rect zoneBox = Box(zone);
+
+        int warns = 0;
+        foreach (Element e in list)
+        {
+            var checks = new StringBuilder();
+            bool warn = false;
+
+            // D: distance 1-3 m for what must be read; N: not closer than 0.6 m
+            if (e.MustRead && !e.FollowsHand) { bool ok = e.Dist >= 1f && e.Dist <= 3f; checks.Append(ok ? "D:ok " : "D:WARN "); warn |= !ok; }
+            if (!e.FollowsHand && e.Kind == Kind.Panel) { bool ok = e.MinCornerDist >= 0.6f; checks.Append(ok ? "N:ok " : "N:WARN "); warn |= !ok; }
+
+            // V: HUD / readouts inside 35 deg and -25..+15
+            if (e.IsHud)
+            {
+                bool ok = e.AzMin >= -35f && e.AzMax <= 35f && e.ElMin >= -25f && e.ElMax <= 15f;
+                checks.Append(ok ? "V:ok " : "V:WARN ");
+                warn |= !ok;
+            }
+            // C: central elements within 15 deg of straight ahead (centre)
+            if (e.Central)
+            {
+                bool ok = Mathf.Abs(e.Az) <= 15f && Mathf.Abs(e.El) <= 15f;
+                checks.Append(ok ? "C:ok " : "C:WARN ");
+                warn |= !ok;
+            }
+
+            // O: angular overlap with other panels / targets (percent of the smaller box); H: hands rest zone
+            e.Overlap = 0f; e.OverlapWith = "";
+            bool hidden = false; string hiddenBy = "";
+            Rect b = Box(e);
+            float areaE = Mathf.Max(b.width * b.height, 1e-4f);
+            foreach (Element o in list)
+            {
+                if (o == e) continue;
+                if (e.Kind == Kind.Target && o.Kind == Kind.Target) continue;        // targets never compete with each other
+                if (e.FollowsHand || o.FollowsHand || e.Modal || o.Modal) continue;            // by design, see Note
+                if (e.Group.Length > 0 && e.Group == o.Group) continue;                      // never visible together
+                Rect ob = Box(o);
+                float inter = OverlapArea(b, ob);
+                if (inter <= 0f) continue;
+                float pct = 100f * inter / Mathf.Min(areaE, Mathf.Max(ob.width * ob.height, 1e-4f));
+                if (pct > e.Overlap) { e.Overlap = pct; e.OverlapWith = o.Name; }
+                if (e.Kind == Kind.Panel && o.Kind == Kind.Panel && o.Dist < e.Dist && 100f * inter / areaE >= 98f) { hidden = true; hiddenBy = o.Name; }
+            }
+            bool overlapOk = e.Overlap < 1f;
+            checks.Append(overlapOk ? "O:ok " : "O:WARN(" + e.Overlap.ToString("0") + "% " + e.OverlapWith + ") ");
+            warn |= !overlapOk;
+            if (hidden) { checks.Append("N:hidden behind " + hiddenBy + " "); warn = true; }
+
+            if (!e.FollowsHand && OverlapArea(b, zoneBox) > 0f && e.Kind == Kind.Panel) { checks.Append("H:WARN "); warn = true; }
+
+            e.Checks = checks.ToString().Trim();
+            e.Verdict = warn ? "WARN" : "PASS";
+            if (e.FollowsHand || e.Modal) e.Verdict = warn ? "WARN" : "PASS*";
+            if (warn) warns++;
+        }
+        return warns;
+    }
+
+    public static string Table(List<Element> list, string title)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine(title);
+        sb.AppendLine("Head (0,1.6,0) rig-local, looking +Z. az/el in degrees (centre), corner extents, angular size (w x h).");
+        sb.AppendLine("Element | dist m | centre az/el | az range | el range | size | verdict | checks");
+        foreach (Element e in list)
+        {
+            sb.Append(e.Name).Append(" | ").Append(e.Dist.ToString("0.00")).Append(" | ")
+              .Append(e.Az.ToString("0")).Append("/").Append(e.El.ToString("0")).Append(" | ")
+              .Append(e.AzMin.ToString("0")).Append("..").Append(e.AzMax.ToString("0")).Append(" | ")
+              .Append(e.ElMin.ToString("0")).Append("..").Append(e.ElMax.ToString("0")).Append(" | ")
+              .Append((e.AzMax - e.AzMin).ToString("0")).Append("x").Append((e.ElMax - e.ElMin).ToString("0")).Append(" | ")
+              .Append(e.Verdict).Append(" | ").Append(e.Checks);
+            if (e.Note.Length > 0) sb.Append("  [").Append(e.Note).Append("]");
+            sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    [MenuItem("Tools/Suhaas/Audit headset layout")]
+    public static void AuditMenu()
+    {
+        List<Element> list = Collect();
+        if (list.Count == 0) return;
+        int warns = Run(list);
+        Debug.Log(Table(list, "Headset layout audit: " + warns + " WARN(s)"));
+    }
+
+    // ---------------------------------------------------------------- scene gizmo
+
+    private const string GizmoPref = "EVF.layoutAuditGizmo";
+    private static List<Element> gizmoCache;
+    private static double gizmoCacheTime;
+
+    [InitializeOnLoadMethod]
+    private static void RegisterGizmo()
+    {
+        SceneView.duringSceneGui -= DrawGizmo;
+        SceneView.duringSceneGui += DrawGizmo;
+    }
+
+    [MenuItem("Tools/Suhaas/Layout audit gizmo")]
+    private static void ToggleGizmo()
+    {
+        EditorPrefs.SetBool(GizmoPref, !EditorPrefs.GetBool(GizmoPref, false));
+        SceneView.RepaintAll();
+    }
+
+    [MenuItem("Tools/Suhaas/Layout audit gizmo", true)]
+    private static bool ToggleGizmoValidate()
+    {
+        Menu.SetChecked("Tools/Suhaas/Layout audit gizmo", EditorPrefs.GetBool(GizmoPref, false));
+        return true;
+    }
+
+    private static void DrawGizmo(SceneView view)
+    {
+        if (!EditorPrefs.GetBool(GizmoPref, false)) return;
+        GameObject rigGo = GameObject.Find("Daryl_MovementRig");
+        if (rigGo == null) return;
+        Transform rig = rigGo.transform;
+        Vector3 head = rig.TransformPoint(Head);
+        Vector3 fwd = rig.forward, up = rig.up, right = rig.right;
+
+        // 100 degree headset view cone and 30 degree comfort cone
+        DrawCone(head, fwd, up, right, 50f, 3f, new Color(0.3f, 0.7f, 1f, 0.9f));
+        DrawCone(head, fwd, up, right, 15f, 3f, new Color(0.3f, 1f, 0.4f, 0.9f));
+        Handles.color = Color.white;
+        Handles.Label(head + fwd * 3f + up * (3f * Mathf.Tan(50f * Mathf.Deg2Rad)), "100 deg view");
+        Handles.Label(head + fwd * 3f + up * (3f * Mathf.Tan(15f * Mathf.Deg2Rad)), "30 deg comfort");
+
+        // the audited elements (refreshed twice a second)
+        if (gizmoCache == null || EditorApplication.timeSinceStartup - gizmoCacheTime > 0.5)
+        {
+            gizmoCache = Collect();
+            Run(gizmoCache);
+            gizmoCacheTime = EditorApplication.timeSinceStartup;
+        }
+        foreach (Element e in gizmoCache)
+        {
+            Handles.color = e.Verdict == "WARN" ? new Color(1f, 0.3f, 0.2f) : e.Kind == Kind.Target ? new Color(1f, 0.85f, 0.2f) : new Color(0.6f, 1f, 0.6f);
+            var pts = new Vector3[5];
+            for (int i = 0; i < 4; i++) pts[i] = rig.TransformPoint(e.Corners[i]);
+            pts[4] = pts[0];
+            Handles.DrawAAPolyLine(3f, pts);
+            Handles.Label(rig.TransformPoint(e.Center), e.Name);
+        }
+    }
+
+    private static void DrawCone(Vector3 head, Vector3 fwd, Vector3 up, Vector3 right, float halfAngle, float length, Color c)
+    {
+        Handles.color = c;
+        float r = length * Mathf.Tan(halfAngle * Mathf.Deg2Rad);
+        Vector3 centre = head + fwd * length;
+        Handles.DrawWireDisc(centre, fwd, r);
+        Handles.DrawWireDisc(head + fwd * (length * 0.5f), fwd, r * 0.5f);
+        for (int i = 0; i < 4; i++)
+        {
+            float a = i * Mathf.PI * 0.5f;
+            Handles.DrawLine(head, centre + (right * Mathf.Cos(a) + up * Mathf.Sin(a)) * r);
+        }
+    }
+}

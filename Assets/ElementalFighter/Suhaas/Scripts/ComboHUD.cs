@@ -82,14 +82,14 @@ public class ComboHUD : MonoBehaviour
 
     [Header("Sandbox card (world space, built at runtime like the reveal card)")]
     [Tooltip("Card position relative to the player rig: centred, a little below the reveal card.")]
-    [SerializeField] private Vector3 sandboxCardLocalPosition = new Vector3(0f, 1.15f, 2f);
+    [SerializeField] private Vector3 sandboxCardLocalPosition = new Vector3(0f, 1.9f, 2f);
     [SerializeField, Min(0.1f)] private float completeHoldSeconds = 1.2f;
     [SerializeField, Min(0.05f)] private float completeFadeSeconds = 0.4f;
 
     private GameObject sCard;
     private CanvasGroup sGroup;
     private UnityEngine.UI.Image sBorder, sBack;
-    private Text sTitle, sInstruction, sProgressText, sMessage;
+    private Text sTitle, sInstruction, sProgressText, sMessage, sSkip;
     private RectTransform sFill;
     private UnityEngine.UI.Image sFillImage;
 
@@ -119,6 +119,9 @@ public class ComboHUD : MonoBehaviour
         runner = tracker.GetComponent<ComboSequenceRunner>();
         progression = FindAnyObjectByType<ComboProgression>();
         lureSpawner = FindAnyObjectByType<ComboLureSpawner>();
+        ComboHeightAdjust.Follow(transform);
+        foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsInactive.Include))   // runtime cards saved into a scene by accident
+            if (c != null && c.gameObject != sCard && (c.name == "SandboxCard" || c.name == "MenuToast")) Destroy(c.gameObject);
         if (progression != null) { progression.OnLockedAttempt += OnLockedAttempt; progression.OnLockedMessage += OnLockedMessage; }
 
         tracker.OnComboChanged += OnComboChanged;
@@ -279,6 +282,7 @@ public class ComboHUD : MonoBehaviour
         if (ultimateReadyText != null)
         {
             ultimateReadyText.gameObject.SetActive(meter.IsFull);
+            if (meter.IsFull) ultimateReadyText.text = "READY - press " + ComboHints.Ultimate;
             if (meter.IsFull) SetAlpha(ultimateReadyText, 0.7f + 0.3f * Mathf.Sin(Time.time * 8f));
         }
         if (resources != null && chargeFills != null)
@@ -292,7 +296,7 @@ public class ComboHUD : MonoBehaviour
         completeT += Time.deltaTime;
         bool flash = completeT < completeFlashDuration;
 
-        if (chartText != null) chartText.text = runner.Chart.name + "    C: next chart    Tab: next sequence";
+        if (chartText != null) chartText.text = runner.Chart.name + "    " + ComboHints.NextChart + ": next chart    " + ComboHints.NextSequence + ": next sequence";
         if (listDirty) RefreshList();
 
         ChartSequence seq = runner.FocusSequence;
@@ -454,7 +458,9 @@ public class ComboHUD : MonoBehaviour
         sFill = sFillImage.rectTransform;
         sFill.anchorMin = Vector2.zero; sFill.anchorMax = Vector2.one; sFill.offsetMin = sFill.offsetMax = Vector2.zero;
         sProgressText = CardText("ProgressText", rt, 40, 198, 620, 34, 26, TextAnchor.MiddleLeft, false, font);
-        CardText("SkipHint", rt, 660, 198, 300, 34, 22, TextAnchor.MiddleRight, false, font).text = "Enter = skip";
+        sSkip = CardText("SkipHint", rt, 640, 198, 320, 34, 26, TextAnchor.MiddleRight, false, font);
+        sSkip.text = ComboHints.SkipHint;
+        ComboHeightAdjust.Follow(rt);
         sMessage = CardText("Message", rt, 40, 244, 920, 70, 34, TextAnchor.MiddleCenter, true, font);
         sMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
         sCard.SetActive(false);
@@ -503,9 +509,10 @@ public class ComboHUD : MonoBehaviour
         sBack.color = done ? new Color(0.05f, 0.22f, 0.11f, 0.96f) : new Color(0.03f, 0.04f, 0.09f, 0.96f);
         sTitle.text = done ? "COMPLETE" : "SANDBOX: " + p.SandboxTitle;
         sTitle.color = accent;
-        sInstruction.text = done ? p.SandboxTitle : p.SandboxInstruction;
+        sInstruction.text = done ? p.SandboxTitle : ComboHints.Adapt(p.SandboxInstruction);
+        if (sSkip != null) sSkip.text = ComboHints.SkipHint;
         sMessage.text = p.SandboxMessage;
-        sProgressText.text = done ? (allCleared ? "ALL MASTERY CLEARED" : "Next goal: " + p.CurrentGoalText) : p.SandboxProgressText;
+        sProgressText.text = done ? (allCleared ? "ALL MASTERY CLEARED" : "Next goal: " + p.CurrentGoalText) : ComboHints.Adapt(p.SandboxProgressText);
         SetFill(sFill, done ? 1f : p.SandboxProgress01);
     }
 
