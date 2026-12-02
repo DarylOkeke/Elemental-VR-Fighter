@@ -135,6 +135,32 @@ Enter / Space (right grip) close the reveal card; Enter skips the sandbox; **K**
 2. Press 1 five times quickly: the reveal card "ULTIMATE METER" appears and the meter section is still hidden; press Enter: the meter appears and sandbox "Stoke the Fire" starts (x3 gain); fill the meter and press U for the flash, chime and "SANDBOX COMPLETE".
 3. Keep going through T2-T5 (8-combo, 5 Perfect hits, 500 score, then 1-2-3-4 in one combo) or press K repeatedly to jump through everything; Home restores the start state.
 
+## Lures (ComboTest only, Part 4B)
+
+Files: `ComboLureSpawner.cs` + `ComboLure.cs` (on the `Progression` object / spawned at runtime), HUD fields in `ComboHUD` (`lureText`, `lureCounterText`, prefab y 862, below the sandbox banner). Nothing is added to the core prefab and no `ComboResources` id was added.
+
+- A lure is a `ComboTarget` subclass (`IDamageable`) with a label "LURE: <name>", a pulsing outline, a 0.3 s fade in, a 0.5 s fade out and a blink in its last 1.5 s. It lives 6 s at one of four fixed rig-local slots, max 1 at a time, at least 8 s between lures (measured from the previous lure's end), and only in `ProgressionStage.Idle` after a settle time of 4 s (never during Reveal or Sandbox; an active lure is removed silently when one starts).
+- One type per cleared threshold (`LureTypeFor(i)`, the last type is reused beyond 5); auto spawns cycle through the introduced types, skipping types whose condition is not met:
+  1. **Decoy** (T1): gold, glowing. Hit = `RegisterWhiff()` (breaks the combo).
+  2. **Greedy Orb** (T2): "+500" label; auto-spawns only at combo >= 2. Hit = `ResetCombo()`, no reward.
+  3. **Mirror** (T3): shows the opposite colour (Fire/Water, Earth/Air) of the element the sequence step needs; auto-spawns only while a sequence is in progress. Hit with a non-needed element = `FailActiveSequences()` (new method on `ComboSequenceRunner`); hit with the needed element is harmless.
+  4. **Late Bloom** (T4): auto-spawns only when the combo window bar is below 25%. Hit = a real hit with 10% damage.
+  5. **Safe Bait** (T5): looks like a Decoy (label differs). Harmless.
+- Lure hits go through the trainer: arrow keys / thumbstick / gaze reach them (they are appended to the selectable list; with sequences locked the enemy dummy becomes a selectable slot so a lure can be deselected). The trainer does not raise a `HitEvent` for a lure (no score or meter); the lure's own effect applies.
+- Events: `OnLureSpawned(LureType)`, `OnLureTaken(LureType)` (a harmful hit), `OnLureAvoided(LureType)` (expired untouched). Harmless hits (Safe Bait, Mirror with the right element) raise neither. Read-only: `Current`, `AvoidedCount`, `TakenCount`. Home resets the counters.
+- HUD: "LURE: <name> 4.2s" (or "LURE: none") and "Lures avoided n / taken m", shown once a threshold is cleared.
+- **Key L** (debug): spawns the next type at once (ignores the gap and per-type conditions). Before the first clear it shows the locked-style hint "[LOCKED] Clear a mastery threshold first" (`ComboProgression.NotifyLockedMessage`, event `OnLockedMessage`); during a reveal or sandbox "Finish the reveal / sandbox first".
+- Small edits to existing scripts: `ComboTarget` (`labelMesh` protected, `UpdateLabelText` and `TakeDamage` virtual), `ComboSequenceRunner.FailActiveSequences()`, `ComboProgression.NotifyLockedMessage` / `OnLockedMessage`, `ComboTrainer` target list and hit routing, `ComboHUD` lure fields.
+
+## Music (ComboTest only, Part 4B)
+
+File: `ComboMusic.cs` on the `Progression` object. No audio assets: a streaming `AudioClip.Create` with a PCM reader callback generates the sound on the audio thread; an `AudioSource` is added at runtime (2D, loop, ignores listener pause).
+
+- 100 BPM, 4-bar loop, A minor pentatonic (A C D E G). Layers: 0 pad (always), 1 bass pulse (after threshold 1), 2 arpeggio (after 2), 3 percussion (after 3), 4 lead (after 5). Each layer fades in linearly over 1 s when `OnThresholdCleared` fires (and out again on a Home reset).
+- Intensity = `CurrentCombo / 12` (rises over 0.7 s, relaxes over 2.5 s after `OnComboReset`): a low-pass opens from about 1.2 kHz to 9.6 kHz, the level lifts, and both pump with the beat.
+- A rising pentatonic arpeggio stinger on every threshold clear; a soft low pulse when a lure is taken (`OnLureTaken`). Music keeps playing through reveals and sandboxes. All envelopes ramp from the current level and the master gain is smoothed (about 80 ms), so there are no clicks.
+- `MusicVolume` (0..1, default 0.5; public property for a later slider), `IsMuted`, `ToggleMute()`. **Key M** toggles mute.
+
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
 

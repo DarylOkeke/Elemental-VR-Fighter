@@ -56,6 +56,10 @@ public class ComboHUD : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Image lockedHintStrip;
     [SerializeField] private float lockedFlashSeconds = 0.15f;
 
+    [Header("Lures (hidden when the scene has no ComboLureSpawner)")]
+    [SerializeField] private Text lureText;
+    [SerializeField] private Text lureCounterText;
+
     [Header("Score")]
     [SerializeField] private Text scoreText;
 
@@ -74,6 +78,20 @@ public class ComboHUD : MonoBehaviour
     private ComboResources resources;
     private ComboSequenceRunner runner;
     private ComboProgression progression;
+    private ComboLureSpawner lureSpawner;
+
+    [Header("Sandbox card (world space, built at runtime like the reveal card)")]
+    [Tooltip("Card position relative to the player rig: centred, a little below the reveal card.")]
+    [SerializeField] private Vector3 sandboxCardLocalPosition = new Vector3(0f, 1.15f, 2f);
+    [SerializeField, Min(0.1f)] private float completeHoldSeconds = 1.2f;
+    [SerializeField, Min(0.05f)] private float completeFadeSeconds = 0.4f;
+
+    private GameObject sCard;
+    private CanvasGroup sGroup;
+    private UnityEngine.UI.Image sBorder, sBack;
+    private Text sTitle, sInstruction, sProgressText, sMessage;
+    private RectTransform sFill;
+    private UnityEngine.UI.Image sFillImage;
 
     private int lastCombo;
     private float punchT = 99f;
@@ -100,7 +118,8 @@ public class ComboHUD : MonoBehaviour
         resources = tracker.GetComponent<ComboResources>();
         runner = tracker.GetComponent<ComboSequenceRunner>();
         progression = FindAnyObjectByType<ComboProgression>();
-        if (progression != null) progression.OnLockedAttempt += OnLockedAttempt;
+        lureSpawner = FindAnyObjectByType<ComboLureSpawner>();
+        if (progression != null) { progression.OnLockedAttempt += OnLockedAttempt; progression.OnLockedMessage += OnLockedMessage; }
 
         tracker.OnComboChanged += OnComboChanged;
         if (judge != null) { judge.OnJudged += OnJudged; judge.OnMiss += OnMiss; }
@@ -120,11 +139,12 @@ public class ComboHUD : MonoBehaviour
         if (sequenceCompleteText != null) sequenceCompleteText.gameObject.SetActive(false);
     }
 
+    private void OnLockedMessage() { lockedFlashT = 0f; }
     private void OnLockedAttempt(ThresholdUnlock what) { lockedFlashT = 0f; } // every locked press restarts the flash
 
     private void OnDisable()
     {
-        if (progression != null) progression.OnLockedAttempt -= OnLockedAttempt;
+        if (progression != null) { progression.OnLockedAttempt -= OnLockedAttempt; progression.OnLockedMessage -= OnLockedMessage; }
         if (tracker != null) tracker.OnComboChanged -= OnComboChanged;
         if (judge != null) { judge.OnJudged -= OnJudged; judge.OnMiss -= OnMiss; }
         if (runner != null)
@@ -215,6 +235,7 @@ public class ComboHUD : MonoBehaviour
         UpdateUltimate();
         UpdateSequence();
         UpdateProgression();
+        UpdateLure();
         if (scoreText != null && resources != null)
             scoreText.text = "Score " + Mathf.RoundToInt(resources.Get(ResourceId.Score)) +
                              "    Hits " + Mathf.RoundToInt(resources.Get(ResourceId.HitsLanded));
@@ -302,6 +323,26 @@ public class ComboHUD : MonoBehaviour
         }
     }
 
+    private void UpdateLure()
+    {
+        bool on = lureSpawner != null && progression != null && progression.ClearedCount > 0;
+        SetActive(lureText != null ? lureText.gameObject : null, on);
+        SetActive(lureCounterText != null ? lureCounterText.gameObject : null, on);
+        if (!on) return;
+        ComboLure l = lureSpawner.Current;
+        if (lureText != null)
+        {
+            if (l != null && l.IsHittable)
+            {
+                lureText.text = "LURE: " + ComboLureSpawner.DisplayName(l.Type) + "  " + l.TimeLeft.ToString("0.0") + "s";
+                lureText.color = Gold;
+            }
+            else { lureText.text = "LURE: none"; lureText.color = Grey; }
+        }
+        if (lureCounterText != null)
+            lureCounterText.text = "Lures avoided " + lureSpawner.AvoidedCount + " / taken " + lureSpawner.TakenCount;
+    }
+
     // Reads ComboProgression only: section visibility, mastery board, sandbox banner, flash and locked hint.
     private void UpdateProgression()
     {
@@ -318,6 +359,7 @@ public class ComboHUD : MonoBehaviour
         if (!gated)
         {
             SetActive(sandboxBanner, false);
+            if (sCard != null) sCard.SetActive(false);
             SetAlpha(flashOverlay, 0f);
             if (lockedHintText != null) lockedHintText.text = "";
             SetActive(lockedHintStrip != null ? lockedHintStrip.gameObject : null, false);
@@ -337,25 +379,11 @@ public class ComboHUD : MonoBehaviour
             goalText.color = all ? Gold : new Color(0.7f, 0.8f, 1f);
         }
 
-        // sandbox banner
+        // sandbox banner: a centred world-space card (the old banner inside the panel is hidden)
         bool inSandbox = p.Stage == ProgressionStage.Sandbox;
         bool done = p.Stage == ProgressionStage.SandboxDone;
-        SetActive(sandboxBanner, inSandbox || done);
-        if (inSandbox || done)
-        {
-            if (sandboxTitleText != null)
-            {
-                sandboxTitleText.text = done ? "SANDBOX COMPLETE" : "SANDBOX: " + p.SandboxTitle;
-                sandboxTitleText.color = done ? Done : Gold;
-            }
-            if (sandboxInstructionText != null) sandboxInstructionText.text = done ? p.SandboxMessage : p.SandboxInstruction;
-            if (sandboxProgressText != null)
-                sandboxProgressText.text = done ? (all ? "ALL MASTERY CLEARED" : "Next goal: " + p.CurrentGoalText) : p.SandboxProgressText + "    Enter: skip";
-            SetFill(sandboxProgressFill, done ? 1f : p.SandboxProgress01);
-            if (sandboxBannerBg != null)
-                sandboxBannerBg.color = done ? Color.Lerp(new Color(0.15f, 0.5f, 0.25f, 0.95f), new Color(0.08f, 0.1f, 0.18f, 0.92f), Mathf.Clamp01(p.StageTime / 1.2f))
-                                             : new Color(0.08f, 0.1f, 0.18f, 0.92f);
-        }
+        SetActive(sandboxBanner, false);
+        UpdateSandboxCard(p, inSandbox, done, all);
 
         // colour flash over the whole HUD when the sandbox target state is reached
         float flash = done ? Mathf.Clamp01(1f - p.StageTime / 0.6f) : 0f;
@@ -394,6 +422,91 @@ public class ComboHUD : MonoBehaviour
             if (lockedHintGroup == null) lockedHintGroup = lockedHintStrip.GetComponent<CanvasGroup>();
             if (lockedHintGroup != null) lockedHintGroup.alpha = Mathf.Clamp01(rem * 4f); // fade out over the last quarter second
         }
+    }
+
+
+    // ---------------------------------------------------------------- sandbox card
+
+    private void BuildSandboxCard()
+    {
+        Transform parent = tracker != null && tracker.Owner != null ? tracker.Owner.transform : transform;
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        sCard = new GameObject("SandboxCard", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
+        sCard.transform.SetParent(parent, false);
+        sCard.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        sCard.GetComponent<CanvasScaler>().dynamicPixelsPerUnit = 4f;
+        sGroup = sCard.GetComponent<CanvasGroup>();
+        sGroup.interactable = false; sGroup.blocksRaycasts = false;
+        var rt = (RectTransform)sCard.transform;
+        rt.sizeDelta = new Vector2(1000f, 340f);
+        rt.localScale = Vector3.one * 0.001f;               // 1.0 m x 0.34 m
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition3D = sandboxCardLocalPosition;
+        rt.localRotation = Quaternion.identity;
+
+        sBorder = CardImage("Border", rt, 0, 0, 1000, 340, Gold);
+        sBack = CardImage("Background", rt, 6, 6, 988, 328, new Color(0.03f, 0.04f, 0.09f, 0.96f));
+        sTitle = CardText("Title", rt, 20, 10, 960, 70, 54, TextAnchor.MiddleCenter, true, font);
+        sInstruction = CardText("Instruction", rt, 40, 82, 920, 84, 30, TextAnchor.MiddleCenter, false, font);
+        sInstruction.horizontalOverflow = HorizontalWrapMode.Wrap;
+        RectTransform back = CardImage("BarBack", rt, 40, 176, 920, 16, new Color(1f, 1f, 1f, 0.15f)).rectTransform;
+        sFillImage = CardImage("BarFill", back, 0, 0, 920, 16, Gold);
+        sFill = sFillImage.rectTransform;
+        sFill.anchorMin = Vector2.zero; sFill.anchorMax = Vector2.one; sFill.offsetMin = sFill.offsetMax = Vector2.zero;
+        sProgressText = CardText("ProgressText", rt, 40, 198, 620, 34, 26, TextAnchor.MiddleLeft, false, font);
+        CardText("SkipHint", rt, 660, 198, 300, 34, 22, TextAnchor.MiddleRight, false, font).text = "Enter = skip";
+        sMessage = CardText("Message", rt, 40, 244, 920, 70, 34, TextAnchor.MiddleCenter, true, font);
+        sMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
+        sCard.SetActive(false);
+    }
+
+    private static UnityEngine.UI.Image CardImage(string name, Transform parent, float x, float y, float w, float h, Color c)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var r = (RectTransform)go.transform;
+        r.anchorMin = r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 1f);
+        r.anchoredPosition = new Vector2(x, -y); r.sizeDelta = new Vector2(w, h);
+        var img = go.AddComponent<UnityEngine.UI.Image>();
+        img.color = c; img.raycastTarget = false;
+        return img;
+    }
+
+    private static Text CardText(string name, Transform parent, float x, float y, float w, float h, int size, TextAnchor a, bool bold, Font font)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var r = (RectTransform)go.transform;
+        r.anchorMin = r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 1f);
+        r.anchoredPosition = new Vector2(x, -y); r.sizeDelta = new Vector2(w, h);
+        var t = go.AddComponent<Text>();
+        t.font = font; t.fontSize = size; t.alignment = a; t.color = Color.white;
+        t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.raycastTarget = false;
+        return t;
+    }
+
+    private void UpdateSandboxCard(ComboProgression p, bool inSandbox, bool done, bool allCleared)
+    {
+        float alpha = inSandbox ? 1f : 0f;
+        if (done) alpha = 1f - Mathf.Clamp01((p.StageTime - completeHoldSeconds) / completeFadeSeconds); // hold, then fade
+        bool show = alpha > 0.001f;
+        if (!show) { if (sCard != null && sCard.activeSelf) sCard.SetActive(false); return; }
+        if (sCard == null) BuildSandboxCard();
+        if (!sCard.activeSelf) sCard.SetActive(true);
+        sGroup.alpha = alpha;
+
+        Color accent = done ? Done : Gold;
+        sBorder.color = accent;
+        sFillImage.color = accent;
+        sBack.color = done ? new Color(0.05f, 0.22f, 0.11f, 0.96f) : new Color(0.03f, 0.04f, 0.09f, 0.96f);
+        sTitle.text = done ? "COMPLETE" : "SANDBOX: " + p.SandboxTitle;
+        sTitle.color = accent;
+        sInstruction.text = done ? p.SandboxTitle : p.SandboxInstruction;
+        sMessage.text = p.SandboxMessage;
+        sProgressText.text = done ? (allCleared ? "ALL MASTERY CLEARED" : "Next goal: " + p.CurrentGoalText) : p.SandboxProgressText;
+        SetFill(sFill, done ? 1f : p.SandboxProgress01);
     }
 
     private static void SetActive(GameObject go, bool on)

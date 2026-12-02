@@ -12,7 +12,7 @@ public class ComboTarget : MonoBehaviour, IDamageable
 
     public bool IsSelected { get; private set; }
 
-    private TextMesh labelMesh;
+    protected TextMesh labelMesh;
     private Vector3 baseScale = Vector3.one;
     private float flashEnd = -1f;
     private Material mat;
@@ -52,7 +52,7 @@ public class ComboTarget : MonoBehaviour, IDamageable
         UpdateLabelText();
     }
 
-    private void UpdateLabelText()
+    protected virtual void UpdateLabelText()
     {
         if (labelMesh == null) return;
         labelMesh.text = IsSelected ? "> " + (index + 1) + ": " + label + " <\nHITS GO HERE" : (index + 1) + ": " + label;
@@ -87,7 +87,7 @@ public class ComboTarget : MonoBehaviour, IDamageable
         if (ring != null) ring.gameObject.SetActive(on);
     }
 
-    public void TakeDamage(float amount, ElementType element, GameObject attacker) { Flash(); }
+    public virtual void TakeDamage(float amount, ElementType element, GameObject attacker) { Flash(); }
 
     public void Flash() { flashEnd = Time.time + flashDuration; }
 

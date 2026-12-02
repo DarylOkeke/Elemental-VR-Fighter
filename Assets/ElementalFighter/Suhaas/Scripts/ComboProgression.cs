@@ -58,6 +58,8 @@ public class ComboProgression : MonoBehaviour
     public event Action<int> OnSandboxCompleted;
     public event Action<int> OnSandboxSkipped;
     public event Action<ThresholdUnlock> OnLockedAttempt;
+    /// <summary>Raised by NotifyLockedMessage (a locked-style hint that is not tied to an unlock).</summary>
+    public event Action OnLockedMessage;
 
     public int ThresholdCount { get { return thresholds != null ? thresholds.Length : 0; } }
     public IReadOnlyList<ThresholdDef> Thresholds { get { return thresholds; } }
@@ -601,6 +603,14 @@ public class ComboProgression : MonoBehaviour
                 if (thresholds != null && ClearedCount < thresholds.Length) ClearThreshold(ClearedCount);
                 break;
         }
+    }
+
+    /// <summary>Shows the locked-style HUD hint "[LOCKED] text" for a custom message (e.g. the lure debug key).</summary>
+    public void NotifyLockedMessage(string text)
+    {
+        LockedHint = "LOCKED - " + text;
+        hintStart = Time.unscaledTime;
+        OnLockedMessage?.Invoke();
     }
 
     /// <summary>Called by the trainer when the player tries something that is still locked.</summary>

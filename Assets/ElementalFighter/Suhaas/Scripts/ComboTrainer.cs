@@ -40,6 +40,9 @@ public class ComboTrainer : MonoBehaviour
     private bool stickLatched;
     private float lastSelectionChange = -999f;
     private ComboTarget selected;
+    private bool selectedIsLure;
+    private ComboLureSpawner lures;
+    private readonly System.Collections.Generic.List<ComboTarget> candidates = new System.Collections.Generic.List<ComboTarget>();
     private GameObject worldPanel;
     private string lastUltimate = "(none yet)";
     private TextMeshPro worldText;
@@ -54,6 +57,7 @@ public class ComboTrainer : MonoBehaviour
         "F1 toggle this panel\n" +
         "Enter/Space close reveal | Enter skip sandbox\n" +
         "K debug: clear next threshold | Home reset\n" +
+        "L debug lure | M mute music\n" +
         "E enemy hits you (ignored)\n" +
         "VR: R-trigger hit | R-A element\n" +
         "R-B whiff | L-trigger ultimate";
@@ -61,6 +65,7 @@ public class ComboTrainer : MonoBehaviour
     private void Awake()
     {
         if (progression == null) progression = FindAnyObjectByType<ComboProgression>();
+        if (lures == null) lures = FindAnyObjectByType<ComboLureSpawner>();
         if (tracker == null) tracker = FindAnyObjectByType<ComboTracker>();
         if (tracker != null)
         {
@@ -191,16 +196,31 @@ public class ComboTrainer : MonoBehaviour
     {
         if (selected != null && selected != t) selected.Deselect();
         selected = t;
+        selectedIsLure = t is ComboLure;
         if (selected != null) selected.Select();
+    }
+
+    // Selectable targets: the chart targets (while sequences are on) plus the active lure, if any.
+    private void BuildCandidates()
+    {
+        candidates.Clear();
+        if (SequencesOn) foreach (ComboTarget t in runner.Targets) if (t != null) candidates.Add(t);
+        ComboLure lure = lures != null ? lures.Current : null;
+        if (lure != null && lure.IsHittable) candidates.Add(lure);
     }
 
     private void StepSelection(int dir)
     {
-        if (!SequencesOn || runner.Targets.Count == 0) return;
-        int n = runner.Targets.Count;
+        BuildCandidates();
+        // With sequences off the enemy dummy is a selectable slot (null) so a lure can be deselected again.
+        var entries = new System.Collections.Generic.List<ComboTarget>();
+        if (!SequencesOn) entries.Add(null);
+        entries.AddRange(candidates);
+        int n = entries.Count;
+        if (n <= 1) return;
         int i = -1;
-        for (int k = 0; k < n; k++) if (runner.Targets[k] == selected) { i = k; break; }
-        SetSelected(runner.Targets[((i + dir) % n + n) % n]);
+        for (int k = 0; k < n; k++) if (entries[k] == selected) { i = k; break; }
+        SetSelected(entries[((i + dir) % n + n) % n]);
         lastSelectionChange = Time.unscaledTime; // only manual changes pause gaze aiming
     }
 
@@ -225,16 +245,16 @@ public class ComboTrainer : MonoBehaviour
     /// </summary>
     private GameObject ResolveTarget()
     {
-        if (!SequencesOn || runner.Targets.Count == 0) return enemy; // sequences locked: the dummy is the target
+        BuildCandidates();
+        if (candidates.Count == 0) return enemy; // sequences locked and no lure: the dummy is the target
         bool useSelected = !HeadsetPresent() || SelectionIsRecent;
         Camera cam = Camera.main;
         ComboTarget best = null;
         if (!useSelected && cam != null)
         {
             float bestAngle = aimMaxAngle;
-            foreach (ComboTarget t in runner.Targets)
+            foreach (ComboTarget t in candidates)
             {
-                if (t == null) continue;
                 float a = Vector3.Angle(cam.transform.forward, t.transform.position - cam.transform.position);
                 if (a < bestAngle) { bestAngle = a; best = t; }
             }
@@ -263,12 +283,10 @@ public class ComboTrainer : MonoBehaviour
         }
         currentElement = e;
         GameObject target = ResolveTarget();
-        CombatEvents.RaiseHit(new HitEvent(owner, target, e, damage));
-        if (target != null)
-        {
-            ComboTarget ct = target.GetComponent<ComboTarget>();
-            if (ct != null) ct.TakeDamage(damage, e, owner);
-        }
+        ComboTarget ct = target != null ? target.GetComponent<ComboTarget>() : null;
+        // lures are not real hits: the lure decides what its hit does (see ComboLureSpawner)
+        if (!(ct is ComboLure)) CombatEvents.RaiseHit(new HitEvent(owner, target, e, damage));
+        if (ct != null) ct.TakeDamage(damage, e, owner);
     }
 
     private void TryUltimate()
@@ -298,6 +316,11 @@ public class ComboTrainer : MonoBehaviour
     private void Update()
     {
         PollStick();
+        if (selectedIsLure && (selected == null || !((ComboLure)selected).IsHittable))
+        {
+            selectedIsLure = false; selected = null; // the lure expired: back to the default target
+            SelectDefault();
+        }
         if (!showDebug || !showWorldReadout || Time.unscaledTime < nextRefresh) return;
         nextRefresh = Time.unscaledTime + readoutRefreshInterval;
         if (worldText == null) BuildWorldReadout();

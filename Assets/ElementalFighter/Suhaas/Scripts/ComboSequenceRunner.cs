@@ -297,6 +297,12 @@ public class ComboSequenceRunner : MonoBehaviour
         return Mathf.Clamp01(1f - (Time.time - st.LastAdvanceTime) / limit);
     }
 
+    /// <summary>Fails every sequence that is part-way through (raises OnSequenceFailed for each). Used by the Mirror lure.</summary>
+    public void FailActiveSequences()
+    {
+        for (int i = 0; i < states.Count; i++) if (states[i].Progress > 0) Fail(states[i]);
+    }
+
     /// <summary>Resets all sequence progress without raising events. Also clears the completed count.</summary>
     public void ResetState()
     {
