@@ -49,6 +49,7 @@ public class PracticeArena : MonoBehaviour
     GameObject healthHud;
     Text lessonSign;
     PracticeFighterHud fighterHud;
+    const float LowTimeThreshold = 5f;
     float trialIntroUntil;
     float fighterCueUntil;
     string fighterCue;
@@ -580,6 +581,7 @@ public class PracticeArena : MonoBehaviour
     void UpdateTrial()
     {
         if (!trial.IsRunning) return;
+        float previousTime = trial.TimeLeft;
         trial.Tick(Time.deltaTime);
         if (TrialEnded())
         {
@@ -591,6 +593,9 @@ public class PracticeArena : MonoBehaviour
             feedback.Warn(dummy.transform.position);
             return;
         }
+
+        if (previousTime > LowTimeThreshold && IsLowTime())
+            feedback.Countdown(rig.position + Vector3.up);
 
         Vector3 target = bodyCollider.bounds.center;
         survival.Tick(target, Time.deltaTime, shotInFlight);
@@ -608,6 +613,8 @@ public class PracticeArena : MonoBehaviour
     {
         return trial.Result != PracticeTrialResult.Ready && !trial.IsRunning;
     }
+
+    bool IsLowTime() => trial.IsRunning && trial.TimeLeft <= LowTimeThreshold;
 
     string TrialLine()
     {
@@ -1041,7 +1048,8 @@ public class PracticeArena : MonoBehaviour
         {
             Panel(width * .5f - 240, height - 162, 470, 57);
             Label(width * .5f - 223, height - 154,
-                comfort.VignetteEnabled ? $"Comfort | {comfort.HeightLabel}  (Up/Down)" : TrialLine(), 18, Teal);
+                comfort.VignetteEnabled && !trial.IsRunning ? $"Comfort | {comfort.HeightLabel}  (Up/Down)" : TrialLine(),
+                18, IsLowTime() ? Amber : Teal);
             if (trial.IsRunning)
                 Label(width * .5f - 223, height - 116, "G Ward   M Kit   Q Trade Focus", 14, Muted);
             else
@@ -1171,7 +1179,7 @@ public class PracticeArena : MonoBehaviour
             Time.time + 2f > trialIntroUntil && Time.time >= fighterCueUntil)
             tip = "R grip: +25 HP  /  R click: Focus to kit";
 
-        fighterHud.Refresh(health, trial, trailingHealth, dashText, mode, tip, detail, delta, damaged);
+        fighterHud.Refresh(health, trial, trailingHealth, dashText, mode, tip, detail, delta, damaged, IsLowTime());
     }
 
     void UpdateHeadsetHud()

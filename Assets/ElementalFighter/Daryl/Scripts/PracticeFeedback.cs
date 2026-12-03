@@ -6,6 +6,7 @@ public sealed class PracticeFeedback
     readonly ParticleSystem burst;
     readonly AudioClip confirm;
     readonly AudioClip warning;
+    readonly AudioClip countdown;
     readonly AudioClip hit;
     readonly AudioClip heal;
     readonly Material particleMaterial;
@@ -52,11 +53,13 @@ public sealed class PracticeFeedback
         gemRenderer.enabled = false;
         confirm = Tone("Practice confirm", 580, 820, .12f);
         warning = Tone("Practice warning", 310, 430, .23f);
+        countdown = Tone("Survival low time", 690, 490, .22f);
         hit = Tone("Practice hit", 190, 90, .18f);
         heal = Tone("Practice heal", 450, 940, .32f);
     }
 
     public void Confirm(Vector3 point) => Play(confirm, point, new Color(.25f, .92f, .77f));
+    public void Countdown(Vector3 point) => Play(countdown, point, new Color(1f, .72f, .32f));
     public void Warn(Vector3 point) => Play(warning, point, new Color(1f, .63f, .22f));
     public void Hit(Vector3 point) => Play(hit, point, new Color(1f, .34f, .3f));
 
@@ -122,6 +125,7 @@ public sealed class PracticeFeedback
     {
         Object.Destroy(confirm);
         Object.Destroy(warning);
+        Object.Destroy(countdown);
         Object.Destroy(hit);
         Object.Destroy(heal);
         if (particleMaterial != null) Object.Destroy(particleMaterial);

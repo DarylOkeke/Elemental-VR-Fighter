@@ -86,7 +86,7 @@ public sealed class PracticeFighterHud
     }
 
     public void Refresh(Health health, PracticeTrialStats trial, float trail, string dashText,
-        string modeText, string helpText, string detailText, string deltaText, bool takingDamage)
+        string modeText, string helpText, string detailText, string deltaText, bool takingDamage, bool lowTime)
     {
         float max = Mathf.Max(1f, health.MaxHealth);
         hp.Set(health.CurrentHealth / max, trail / max);
@@ -111,6 +111,7 @@ public sealed class PracticeFighterHud
         helpShell.rectTransform.sizeDelta = new Vector2(445f, height);
         helpShell.rectTransform.anchoredPosition = new Vector2(-222f, -29f - height);
         mode.text = modeText;
+        mode.color = lowTime ? Gold : White;
         tip.text = helpText;
         tip.rectTransform.anchoredPosition = new Vector2(-211f, hasMode ? -65f : -47f);
         detail.text = detailText;

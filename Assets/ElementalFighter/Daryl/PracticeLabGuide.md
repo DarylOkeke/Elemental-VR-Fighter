@@ -1,9 +1,9 @@
 # Practice lab handoff
 
-Use the latest commit on `daryl/practice-reset-hud` (draft PR #4). Main and the other team's work are not the practice demo. On a Windows lab workstation, clone to its local drive rather than an EWS network folder:
+The original draft stays on `daryl/practice-reset-hud` (draft PR #4). Use this separate follow-up branch for the checks below. Main is not the practice demo. On a Windows lab workstation, clone to its local drive rather than an EWS network folder:
 
 ```powershell
-git clone --single-branch --branch daryl/practice-reset-hud https://github.com/DarylOkeke/Elemental-VR-Fighter.git Elemental-Practice-Lab
+git clone --single-branch --branch daryl/practice-lab-followup https://github.com/DarylOkeke/Elemental-VR-Fighter.git Elemental-Practice-Lab
 cd Elemental-Practice-Lab
 git rev-parse --short HEAD
 New-Item -ItemType File .elemental-lab
@@ -38,4 +38,4 @@ Use **right A** to dash in the current left-stick direction. In free practice, p
 
 ### Survival take
 
-Start with **Standard**. The rival sidesteps and pauses to charge a bright fire ring. Let one fireball hit, hit right grip to repair, then hold left grip through another to show the open ice Ward and **BLOCKED** with no health lost. For a scored dodge, wait for the fireball to leave the rival, hold the left stick sideways, and press right A. **Hard** keeps the same goal and resources but throws faster fireballs with shorter tells and gaps. The basic tutorial still uses the original dummy shot.
+Start with **Standard**. The rival sidesteps and pauses to charge a bright fire ring. Let one fireball hit, hit right grip to repair, then hold left grip through another to show the open ice Ward and **BLOCKED** with no health lost. For a scored dodge, wait for the fireball to leave the rival, hold the left stick sideways, and press right A. **Hard** keeps the same goal and resources but throws faster fireballs with shorter tells and gaps. At five seconds left, the timer turns amber and a short countdown tone plays once. The basic tutorial still uses the original dummy shot.
