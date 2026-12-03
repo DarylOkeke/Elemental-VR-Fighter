@@ -56,6 +56,13 @@ public sealed class PracticeXriRig : MonoBehaviour
 
         foreach (var provider in stock.GetComponentsInChildren<LocomotionProvider>(true))
             if (provider != teleportProvider) provider.enabled = false;
+        // these buttons use box colliders rather than the starter sample's poke filters
+        foreach (var poke in stock.GetComponentsInChildren<XRPokeInteractor>(true))
+        {
+            poke.requirePokeFilter = false;
+            poke.keepSelectedTargetValid = false;
+        }
+
         transformer.xrOrigin = origin;
         rightTeleport.raycastMask |= 1 << floor.gameObject.layer;
 
