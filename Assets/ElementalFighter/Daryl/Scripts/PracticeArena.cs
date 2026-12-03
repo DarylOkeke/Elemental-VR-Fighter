@@ -16,6 +16,7 @@ public class PracticeArena : MonoBehaviour
 
     [Header("Training")]
     [SerializeField] bool guidedTraining = true;
+    [SerializeField] bool forceHeadset;
 
     [Header("PC movement")]
     [SerializeField] float moveSpeed = 2f;
@@ -86,13 +87,13 @@ public class PracticeArena : MonoBehaviour
     string hitText;
     string dummyStatus = "Ready";
 
-    void Start()
+    IEnumerator Start()
     {
         if (health == null || dash == null || rig == null || view == null)
         {
             Debug.LogError("PracticeArena needs its player rig, camera, dash and health references.", this);
             enabled = false;
-            return;
+            yield break;
         }
         foreach (var candidate in rig.GetComponentsInChildren<CapsuleCollider>())
         {
@@ -105,12 +106,24 @@ public class PracticeArena : MonoBehaviour
         {
             Debug.LogError("PracticeArena could not find the rig's capsule hurtbox.", this);
             enabled = false;
-            return;
+            yield break;
         }
 
+        dash.AllowDash = CanDash;
         Application.runInBackground = true;
         Transform trackingSpace = view.transform.parent;
-        headset = UsingHeadset();
+        headset = forceHeadset || UsingHeadset();
+        if (!headset && Application.platform == RuntimePlatform.WindowsEditor && !Application.isBatchMode)
+        {
+            // give quest link time to start its display before choosing the desktop camera
+            var displays = new List<XRDisplaySubsystem>();
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!headset && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                headset = HasRunningDisplay(displays);
+            }
+        }
         if (headset)
         {
             SetUpHeadsetControls();
@@ -138,6 +151,7 @@ public class PracticeArena : MonoBehaviour
             observer.clearFlags = CameraClearFlags.SolidColor;
             observer.backgroundColor = new Color(.025f, .04f, .07f);
             observer.fieldOfView = 48;
+            observer.stereoTargetEye = StereoTargetEyeMask.None;
         }
         RenderSettings.ambientLight = new Color(.55f, .6f, .7f);
         var floor = CreateBlock("Test floor", new Vector3(0, -.12f, 0), new Vector3(6, .2f, 11), new Color(.09f, .14f, .19f));
@@ -169,7 +183,6 @@ public class PracticeArena : MonoBehaviour
         outline.startWidth = .025f;
         outline.endWidth = .025f;
         outline.positionCount = 33;
-        dash.AllowDash = CanDash;
         dash.AdjustDestination = ClampPracticeLane;
         lessonSign = CreateLessonSign();
         feedback = new PracticeFeedback(transform);
@@ -279,7 +292,12 @@ public class PracticeArena : MonoBehaviour
     static bool UsingHeadset()
     {
         if (Application.platform == RuntimePlatform.Android) return true;
-        var displays = new List<XRDisplaySubsystem>();
+        return HasRunningDisplay(new List<XRDisplaySubsystem>());
+    }
+
+    static bool HasRunningDisplay(List<XRDisplaySubsystem> displays)
+    {
+        displays.Clear();
         SubsystemManager.GetSubsystems(displays);
         foreach (var display in displays)
             if (display.running) return true;
@@ -367,6 +385,7 @@ public class PracticeArena : MonoBehaviour
 
     bool CanDash()
     {
+        if (!initialized) return false;
         if (recordsMenuOpen) return false;
         if (pendingLesson.HasValue) return Explain("Read the new lesson, then continue.");
         if (lesson == Lesson.Welcome) return Explain("Start training before you dash.");
