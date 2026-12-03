@@ -14,8 +14,12 @@ public class DashController : MonoBehaviour
     private float cooldownLeft;
     private bool dashing;
     private InputAction activeDashAction;
+    public bool UseBoundInput { get; set; } = true;
     public float CooldownRemaining => cooldownLeft;
     public bool IsDashing => dashing;
+    public System.Func<Vector3> DirectionOverride { private get; set; }
+    public System.Func<bool> AllowDash { private get; set; }
+    public System.Func<Vector3, Vector3> AdjustDestination { private get; set; }
     private void OnEnable()
     {
         if (dashAction == null || dashAction.action == null) return;
@@ -32,16 +36,34 @@ public class DashController : MonoBehaviour
             activeDashAction.Dispose();
             activeDashAction = null;
         }
+        StopDash();
+    }
+
+    public void ResetDash()
+    {
+        StopDash();
+        cooldownLeft = 0f;
+    }
+
+    private void StopDash()
+    {
         StopAllCoroutines();
         dashing = false;
     }
+
     private void Update() { cooldownLeft = Mathf.Max(0f, cooldownLeft - Time.deltaTime); }
-    private void OnDashPressed(InputAction.CallbackContext context) { TryDash(); }
+    private void OnDashPressed(InputAction.CallbackContext context)
+    {
+        if (UseBoundInput) TryDash();
+    }
     public void TryDash()
     {
-        if (!isActiveAndEnabled || dashing || cooldownLeft > 0f || playerRoot == null) return;
+        if (!isActiveAndEnabled || playerRoot == null) return;
+        if (AllowDash != null && !AllowDash()) return;
+        if (dashing || cooldownLeft > 0f) return;
         var view = viewTransform != null ? viewTransform : Camera.main != null ? Camera.main.transform : playerRoot;
-        var direction = Vector3.ProjectOnPlane(view.forward, Vector3.up);
+        var direction = DirectionOverride != null ? DirectionOverride() : Vector3.zero;
+        if (direction.sqrMagnitude < 0.01f) direction = Vector3.ProjectOnPlane(view.forward, Vector3.up);
         if (direction.sqrMagnitude < 0.01f) direction = Vector3.ProjectOnPlane(playerRoot.forward, Vector3.up);
         if (direction.sqrMagnitude < 0.01f) return;
         StartCoroutine(Dash(direction.normalized));
@@ -53,6 +75,7 @@ public class DashController : MonoBehaviour
         var start = playerRoot.position;
         var target = start + direction * Mathf.Max(0f, dashDistance);
         if (arenaBounds != null) target = arenaBounds.ClampPosition(target);
+        if (AdjustDestination != null) target = AdjustDestination(target);
         float elapsed = 0f;
         float duration = Mathf.Max(0.01f, dashDuration);
         while (elapsed < duration)

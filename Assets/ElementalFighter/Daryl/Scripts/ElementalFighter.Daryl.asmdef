@@ -1,1 +1,1 @@
-{"name":"ElementalFighter.Daryl","references":["Unity.InputSystem","Unity.ugui"]}
+{"name":"ElementalFighter.Daryl","references":["Unity.InputSystem","Unity.ugui","Unity.XR.Interaction.Toolkit","Unity.XR.CoreUtils"]}

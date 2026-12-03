@@ -1,0 +1,24 @@
+newmtl Color-0
+Ka 0 0 0
+Kd 1.0000 0.5806 0.1935
+Ks 0 0 0
+illum 1
+
+newmtl Color-1
+Ka 0 0 0
+Kd 1.0000 0.6774 0.2581
+Ks 0 0 0
+illum 1
+
+newmtl Color-2
+Ka 0 0 0
+Kd 1.0000 0.7419 0.3226
+Ks 0 0 0
+illum 1
+
+newmtl Color-3
+Ka 0 0 0
+Kd 1.0000 0.8065 0.3871
+Ks 0 0 0
+illum 1
+
