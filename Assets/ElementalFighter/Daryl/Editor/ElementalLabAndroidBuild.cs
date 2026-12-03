@@ -31,6 +31,9 @@ public static class ElementalLabAndroidBuild
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Scene) == null)
             throw new BuildFailedException("The XR-enabled practice scene is missing.");
 
+        if (!PracticeStockControllerImport.EnsureModel())
+            Debug.LogWarning("Stock XRI controller model unavailable; the practice build will use the fallback visual.");
+
         var xr = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Android);
         var settings = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
         if (xr == null || xr.Manager == null || settings == null ||

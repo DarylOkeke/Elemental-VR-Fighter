@@ -106,3 +106,9 @@ The cyborg, blaster and foam dart are adapted from Kenney's [Animated Characters
 Left stick walks and steers the dash; right A triggers the dash, and left X starts the tutorial or calls a shot. Dodge credit measures the dash's own lateral travel, so walking sideways after a forward dash cannot earn it. Right stick up aims a teleport with the right controller and returning to neutral confirms the last valid ring. Holding left trigger in comfort mode uses the right stick for height instead. Health sits above the action and a green rising HP amount with its own tone distinguishes healing from damage.
 
 After completion, X returns to the practice entrance. The center lane stays open, the left bench anchors the physical targets, and the right console groups poke controls and records. The stations become visible when approached rather than appearing over the tutorial. Tracked ghost controllers provide a reference for reaching, poking and aiming.
+
+### Stock controller visual
+
+Uses Unity XR Interaction Toolkit 3.5.1's UniversalController mesh from Starter Assets. The editor copies only the mesh from the installed package into the local project; there is no second input rig or hand-tracking setup. The left/right models share the same aim-pose convention used by the toolkit's prefab and the right-hand teleport preview. Stand-ins appear only if the stock model isn't available locally.
+
+XR Interaction Toolkit copyright © 2026 Unity Technologies. The stock model is used under the [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license).

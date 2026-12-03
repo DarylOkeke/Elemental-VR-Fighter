@@ -32,6 +32,6 @@ Left X starts. Dash with right A, use left X to call a shot, then hold still for
 
 ### Practice room layout and controls
 
-After **Training complete**, press **left X** to return to the entrance. The center lane is for shots and Survival. Walk left with the left stick to reveal the target bench and baton; walk right for the poke console and record shelf. The two side areas stay out of the tutorial. Ghost controllers appear only while tracked.
+After **Training complete**, press **left X** to return to the entrance. The center lane is for shots and Survival. Walk left with the left stick to reveal the target bench and baton; walk right for the poke console and record shelf. The two side areas stay out of the tutorial. The stock XRI controller models appear only while tracked. Unity imports just the model from the installed toolkit on first open. If the stand-ins persist after Unity finishes compiling, stop Play and use **Elemental > Lab > Install stock controller visuals**, then restart Play.
 
 Use **right A** to dash in the current left-stick direction. In free practice, push the **right stick up**, aim at clear floor with the right controller, then release when the landing ring is green. Pull the stick down to cancel. The left-stick click still toggles comfort. While comfort is on, **hold left trigger and move right stick up/down** to adjust height instead of teleporting. **Left X** saves and **right B** loads in the records menu. A floating green HP gain and sound should play when a kit actually heals.

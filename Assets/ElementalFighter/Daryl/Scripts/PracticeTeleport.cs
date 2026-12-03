@@ -21,6 +21,9 @@ public sealed class PracticeTeleport : MonoBehaviour
     private InputAction aimState;
     private InputAction aimPosition;
     private InputAction aimRotation;
+    private InputAction controllerTracked;
+    private InputAction flatAimPosition;
+    private InputAction flatAimRotation;
     private InputAction headTracked;
     private GameObject marker;
     private LineRenderer aimLine;
@@ -48,6 +51,9 @@ public sealed class PracticeTeleport : MonoBehaviour
         aimState = new InputAction(binding: aim + "trackingState");
         aimPosition = new InputAction(binding: aim + "position");
         aimRotation = new InputAction(binding: aim + "rotation");
+        controllerTracked = new InputAction(binding: "<XRController>{RightHand}/isTracked");
+        flatAimPosition = new InputAction(binding: "<XRController>{RightHand}/pointerPosition");
+        flatAimRotation = new InputAction(binding: "<XRController>{RightHand}/pointerRotation");
         headTracked = new InputAction(binding: "<XRHMD>/isTracked");
         if (isActiveAndEnabled) EnableInputs();
     }
@@ -134,8 +140,19 @@ public sealed class PracticeTeleport : MonoBehaviour
 
         point = default;
         rotation = default;
-        if (!controller.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) || !tracked)
-            return false;
+        bool rightTracked = controllerTracked.IsPressed() ||
+            (controller.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) && tracked);
+        if (!rightTracked) return false;
+
+        if (flatAimPosition.controls.Count > 0 && flatAimRotation.controls.Count > 0)
+        {
+            rotation = flatAimRotation.ReadValue<Quaternion>();
+            if (Quaternion.Dot(rotation, rotation) > .5f)
+            {
+                point = flatAimPosition.ReadValue<Vector3>();
+                return true;
+            }
+        }
         if (controller.TryGetFeatureValue(UnityEngine.XR.CommonUsages.trackingState, out InputTrackingState state) &&
             (state & required) != required)
             return false;
@@ -283,6 +300,9 @@ public sealed class PracticeTeleport : MonoBehaviour
         aimState.Enable();
         aimPosition.Enable();
         aimRotation.Enable();
+        controllerTracked.Enable();
+        flatAimPosition.Enable();
+        flatAimRotation.Enable();
         headTracked.Enable();
     }
 
@@ -294,6 +314,9 @@ public sealed class PracticeTeleport : MonoBehaviour
         aimState?.Disable();
         aimPosition?.Disable();
         aimRotation?.Disable();
+        controllerTracked?.Disable();
+        flatAimPosition?.Disable();
+        flatAimRotation?.Disable();
         headTracked?.Disable();
     }
 
@@ -304,6 +327,9 @@ public sealed class PracticeTeleport : MonoBehaviour
         aimState?.Dispose();
         aimPosition?.Dispose();
         aimRotation?.Dispose();
+        controllerTracked?.Dispose();
+        flatAimPosition?.Dispose();
+        flatAimRotation?.Dispose();
         headTracked?.Dispose();
         if (ringTexture != null) Destroy(ringTexture);
         if (marker != null) Destroy(marker);
