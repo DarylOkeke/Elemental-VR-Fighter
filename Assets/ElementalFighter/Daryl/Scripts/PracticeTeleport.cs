@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.XR;
 using UnityEngine.UI;
 using UnityEngine.XR;
 
@@ -18,7 +17,10 @@ public sealed class PracticeTeleport : MonoBehaviour
     private Collider floor;
     private ArenaBounds arenaBounds;
     private InputAction trigger;
-    private InputAction pointer;
+    private InputAction aimTracked;
+    private InputAction aimState;
+    private InputAction aimPosition;
+    private InputAction aimRotation;
     private InputAction headTracked;
     private GameObject marker;
     private Texture2D ringTexture;
@@ -38,7 +40,11 @@ public sealed class PracticeTeleport : MonoBehaviour
         if (trigger != null) return;
 
         trigger = new InputAction(binding: "<XRController>{LeftHand}/trigger");
-        pointer = new InputAction(binding: "<XRController>{LeftHand}/pointer", expectedControlType: "Pose");
+        const string aim = "<XRController>{LeftHand}/pointer/";
+        aimTracked = new InputAction(binding: aim + "isTracked");
+        aimState = new InputAction(binding: aim + "trackingState");
+        aimPosition = new InputAction(binding: aim + "position");
+        aimRotation = new InputAction(binding: aim + "rotation");
         headTracked = new InputAction(binding: "<XRHMD>/isTracked");
         if (isActiveAndEnabled) EnableInputs();
     }
@@ -52,9 +58,9 @@ public sealed class PracticeTeleport : MonoBehaviour
             return;
         }
 
-        var aim = pointer.ReadValue<PoseState>();
         const InputTrackingState required = InputTrackingState.Position | InputTrackingState.Rotation;
-        if (!(headTracked.ReadValue<float>() >= .5f) || !aim.isTracked || (aim.trackingState & required) != required)
+        var tracking = (InputTrackingState)aimState.ReadValue<int>();
+        if (!headTracked.IsPressed() || !aimTracked.IsPressed() || (tracking & required) != required)
         {
             Cancel();
             return;
@@ -73,7 +79,7 @@ public sealed class PracticeTeleport : MonoBehaviour
             aiming = true;
         }
 
-        bool valid = TryLanding(aim, out Vector3 landing, out Vector3 rigTarget);
+        bool valid = TryLanding(aimPosition.ReadValue<Vector3>(), aimRotation.ReadValue<Quaternion>(), out Vector3 landing, out Vector3 rigTarget);
         if (pressure <= ReleaseTrigger)
         {
             // use only a destination the player could already see before releasing
@@ -96,14 +102,14 @@ public sealed class PracticeTeleport : MonoBehaviour
         marker.SetActive(true);
     }
 
-    private bool TryLanding(PoseState aim, out Vector3 landing, out Vector3 rigTarget)
+    private bool TryLanding(Vector3 aimPoint, Quaternion aimOrientation, out Vector3 landing, out Vector3 rigTarget)
     {
         landing = default;
         rigTarget = default;
         if (trackingSpace == null || !view.transform.IsChildOf(rig)) return false;
 
-        var origin = trackingSpace.TransformPoint(aim.position);
-        var direction = trackingSpace.TransformDirection(aim.rotation * Vector3.forward);
+        var origin = trackingSpace.TransformPoint(aimPoint);
+        var direction = trackingSpace.TransformDirection(aimOrientation * Vector3.forward);
         if (!(direction.y < -.05f) ||
             !Physics.Raycast(origin, direction, out RaycastHit hit, AimDistance, ~0, QueryTriggerInteraction.Ignore) ||
             hit.collider != floor || hit.normal.y < .95f)
@@ -202,7 +208,10 @@ public sealed class PracticeTeleport : MonoBehaviour
     private void EnableInputs()
     {
         trigger.Enable();
-        pointer.Enable();
+        aimTracked.Enable();
+        aimState.Enable();
+        aimPosition.Enable();
+        aimRotation.Enable();
         headTracked.Enable();
     }
 
@@ -210,14 +219,20 @@ public sealed class PracticeTeleport : MonoBehaviour
     {
         Cancel();
         trigger?.Disable();
-        pointer?.Disable();
+        aimTracked?.Disable();
+        aimState?.Disable();
+        aimPosition?.Disable();
+        aimRotation?.Disable();
         headTracked?.Disable();
     }
 
     private void OnDestroy()
     {
         trigger?.Dispose();
-        pointer?.Dispose();
+        aimTracked?.Dispose();
+        aimState?.Dispose();
+        aimPosition?.Dispose();
+        aimRotation?.Dispose();
         headTracked?.Dispose();
         if (ringTexture != null) Destroy(ringTexture);
         if (marker != null) Destroy(marker);
