@@ -46,7 +46,10 @@ public class PracticeArena : MonoBehaviour
     Text headsetStatus;
     GameObject healthHud;
     Text lessonSign;
-    Text trialHud;
+    PracticeFighterHud fighterHud;
+    float trialIntroUntil;
+    float fighterCueUntil;
+    string fighterCue;
     InputAction trialAction;
     InputAction blockAction;
     InputAction healAction;
@@ -293,11 +296,7 @@ public class PracticeArena : MonoBehaviour
         }
 
         if (lessonSign != null && lessonSign.gameObject.activeInHierarchy)
-        {
-            if (lesson == Lesson.Free && Time.time >= roomIntroUntil)
-                lessonSign.transform.parent.gameObject.SetActive(false);
-            else lessonSign.text = VisibleLessonHelp();
-        }
+            lessonSign.text = VisibleLessonHelp();
 
         if (headset)
         {
@@ -541,6 +540,8 @@ public class PracticeArena : MonoBehaviour
         if (trial.IsRunning) { Explain("Finish this trial or reset to leave it."); return; }
         Restart();
         trial.StartRun();
+        trialIntroUntil = Time.time + 4f;
+        fighterCueUntil = 0f;
         nextTrialShot = Time.time + 1f;
         feedback.Confirm(rig.position + Vector3.up * .5f);
         Explain("Survival trial. Dodge four shots before time runs out.");
@@ -596,6 +597,7 @@ public class PracticeArena : MonoBehaviour
         if (!trial.TryUseKit(true)) { Explain("No kits. Earn Focus by dodging, then trade it for one."); return; }
         PlayRepair();
         Explain("Repair kit used.");
+        FighterCue("REPAIRED");
     }
 
     void PlayRepair()
@@ -614,6 +616,7 @@ public class PracticeArena : MonoBehaviour
         if (!trial.TryTradeFocus()) { Explain("Dodge a live shot to earn Focus first."); return; }
         feedback.Confirm(rig.position + Vector3.up * .6f);
         Explain("Traded one Focus for a repair kit.");
+        FighterCue("REPAIR KIT +1");
         records.Observe(false, true, false, trial.Dodges);
     }
 
@@ -682,16 +685,16 @@ public class PracticeArena : MonoBehaviour
         switch (lesson)
         {
             case Lesson.Welcome: return $"Training room\nPress {start} to begin. {reset} skips training.";
-            case Lesson.Dash: return $"1 / Dash\nPress {move} to dash down the lane.";
+            case Lesson.Dash: return $"Dash\nPress {move} to dash down the lane.";
             case Lesson.TakeHit: return attacking
-                ? "2 / Take a hit\nStay still and watch your health."
-                : $"2 / Take a hit\nPress {start} to start the shot.";
-            case Lesson.Heal: return $"3 / Heal\nPress {kit} to use a repair kit.";
+                ? "Take a hit\nStay still and watch your health."
+                : $"Take a hit\nPress {start} to start the shot.";
+            case Lesson.Heal: return $"Heal\nPress {kit} to use a repair kit.";
             case Lesson.Dodge:
-                if (!health.IsAlive) return $"4 / Dodge\nPress {reset} to reset the drill.";
-                if (shotInFlight) return $"4 / Dodge now\n{strafe}";
-                if (attacking) return "4 / Get ready\nWait for the shot to leave the dummy.";
-                return $"4 / Dodge\nPress {start} to start another shot.";
+                if (!health.IsAlive) return $"Dodge\nPress {reset} to reset the drill.";
+                if (shotInFlight) return $"Dodge now\n{strafe}";
+                if (attacking) return "Get ready\nWait for the shot to leave the dummy.";
+                return $"Dodge\nPress {start} to start another shot.";
             case Lesson.Complete: return $"Training complete\nPress {start} to return to the practice entrance.";
             case Lesson.Free: return headset ? "Practice room\nTargets left · Console right · Y Survival" : "";
             default: return string.Empty;
@@ -712,10 +715,11 @@ public class PracticeArena : MonoBehaviour
         guidanceUntil = 0;
         bool hasDummy = (int)lesson >= (int)Lesson.TakeHit;
         dummyTarget.SetActive(hasDummy);
-        if (healthHud != null) healthHud.SetActive(hasDummy);
+        if (healthHud != null) healthHud.SetActive(hasDummy && lesson != Lesson.Free);
+        fighterHud?.SetVisible(lesson == Lesson.Free);
         if (stationCues != null) stationCues.SetActive(lesson == Lesson.Free);
         roomIntroUntil = lesson == Lesson.Free && headset ? Time.time + 9f : 0f;
-        lessonSign.transform.parent.gameObject.SetActive(lesson != Lesson.Free || roomIntroUntil > 0f);
+        lessonSign.transform.parent.gameObject.SetActive(lesson != Lesson.Free);
         lessonSign.text = LessonHelp();
         if (!headset) lessonSign.transform.parent.position = new Vector3(0, 2.3f, -.5f);
     }
@@ -865,6 +869,7 @@ public class PracticeArena : MonoBehaviour
                     blocked = true;
                     feedback.Confirm(impact);
                     Explain("Ward blocked the shot. No HP lost and no dodge scored.");
+                    FighterCue("BLOCKED");
                     records.Observe(true, false, false, trial.Dodges);
                     break;
                 }
@@ -896,6 +901,7 @@ public class PracticeArena : MonoBehaviour
             if (clearedShot)
             {
                 trial.RecordDodge();
+                FighterCue("FOCUS +1");
                 records.Observe(false, false, trial.Result == PracticeTrialResult.Cleared, trial.Dodges);
                 feedback.Confirm(dummy.transform.position);
             }
@@ -1006,6 +1012,7 @@ public class PracticeArena : MonoBehaviour
         dashStick = new InputAction(binding: "<XRController>{LeftHand}/thumbstick");
         dashStick.Enable();
         tradeAction.Enable();
+        fighterHud = new PracticeFighterHud(view);
 
         var hud = view.transform.Find("Health HUD");
         if (hud == null) return;
@@ -1021,17 +1028,6 @@ public class PracticeArena : MonoBehaviour
         headsetStatus.rectTransform.anchoredPosition = new Vector2(0, 46);
         headsetStatus.rectTransform.sizeDelta = new Vector2(480, 60);
 
-        var trialLabel = new GameObject("Trial status", typeof(RectTransform));
-        trialLabel.transform.SetParent(hud, false);
-        trialHud = trialLabel.AddComponent<Text>();
-        trialHud.font = headsetStatus.font;
-        trialHud.fontSize = 22;
-        trialHud.alignment = TextAnchor.UpperCenter;
-        trialHud.raycastTarget = false;
-        trialHud.color = Teal;
-        trialHud.rectTransform.anchoredPosition = new Vector2(0, -52);
-        trialHud.rectTransform.sizeDelta = new Vector2(580, 80);
-
         healCue = new GameObject("Heal amount", typeof(RectTransform)).AddComponent<Text>();
         healCue.transform.SetParent(hud, false);
         healCue.font = headsetStatus.font;
@@ -1042,8 +1038,82 @@ public class PracticeArena : MonoBehaviour
         healCue.enabled = false;
     }
 
+    void FighterCue(string text)
+    {
+        fighterCue = text;
+        fighterCueUntil = Time.time + 1.25f;
+    }
+
+    void UpdateFighterHud()
+    {
+        if (fighterHud == null) return;
+        bool damaged = Time.time < hitUntil;
+        string delta = damaged ? hitText : Time.time < healUntil ? $"+{healthRestored:0} HP" : "";
+        string dashText = dash.IsDashing ? "DASH" : dash.CooldownRemaining > 0f
+            ? $"{dash.CooldownRemaining:0.0}s" : trial.IsRunning && !trial.CanAffordDash ? "LOW" : "READY";
+        string mode;
+        string tip = "";
+        string detail = "";
+        switch (trial.Result)
+        {
+            case PracticeTrialResult.Running:
+                mode = $"SURVIVAL  /  {Mathf.CeilToInt(trial.TimeLeft)}s  /  {trial.Dodges}/{PracticeTrialStats.DodgeGoal} DODGES";
+                if (Time.time < fighterCueUntil) tip = fighterCue;
+                else if (shotInFlight) tip = "DODGE NOW";
+                else if (attacking) tip = "GET READY";
+                else if (Time.time < trialIntroUntil)
+                    tip = "Side-dash after launch  /  L grip blocks";
+                break;
+            case PracticeTrialResult.Cleared:
+                mode = "TRIAL CLEARED";
+                tip = Time.time < fighterCueUntil ? fighterCue : "Y Retry  /  B Practice";
+                break;
+            case PracticeTrialResult.KnockedOut:
+                mode = "KNOCKED OUT";
+                tip = "Y Retry  /  B Practice";
+                break;
+            case PracticeTrialResult.TimedOut:
+                mode = "TIME UP";
+                tip = "Y Retry  /  B Practice";
+                break;
+            default:
+                mode = "PRACTICE  /  Y SURVIVAL";
+                if (Time.time < guidanceUntil) tip = guidance;
+                else if (Time.time < roomIntroUntil)
+                {
+                    float remaining = roomIntroUntil - Time.time;
+                    tip = remaining > 6f ? "Targets left  /  Console right"
+                        : remaining > 3f ? "Hold L grip: block spends 35 Ward"
+                        : "Dodge: +1 Focus  /  R click: 1 Focus = 1 kit";
+                }
+                break;
+        }
+
+        if (recordsMenuOpen)
+        {
+            mode = "RECORDS  /  X SAVE  /  B LOAD  /  R STICK CLOSE";
+            tip = records.Status;
+            detail = records.StorageStatus;
+        }
+        else if (comfort.VignetteEnabled && !trial.IsRunning)
+        {
+            mode = $"COMFORT  /  {comfort.HeightLabel}";
+            if (string.IsNullOrEmpty(tip)) tip = "L trigger + R stick: height";
+        }
+        else if (trial.IsRunning && !attacking && Time.time < trialIntroUntil &&
+            Time.time + 2f > trialIntroUntil && Time.time >= fighterCueUntil)
+            tip = "R grip: +25 HP  /  R click: Focus to kit";
+
+        fighterHud.Refresh(health, trial, trailingHealth, dashText, mode, tip, detail, delta, damaged);
+    }
+
     void UpdateHeadsetHud()
     {
+        if (lesson == Lesson.Free)
+        {
+            UpdateFighterHud();
+            return;
+        }
         if (headsetStatus == null) return;
         if ((int)lesson < (int)Lesson.TakeHit) return;
         float healAlpha = Mathf.Clamp01((healUntil - Time.time) / 1.25f);
@@ -1054,29 +1124,10 @@ public class PracticeArena : MonoBehaviour
             healCue.color = new Color(.38f, 1f, .67f, Mathf.Clamp01(healAlpha * 2f));
             healCue.rectTransform.anchoredPosition = new Vector2(220f, 52f + (1f - healAlpha) * 42f);
         }
-        if (recordsMenuOpen)
-        {
-            headsetStatus.text = "Practice records\nX: save  |  B: load  |  R stick: close";
-            headsetStatus.color = Color.white;
-            trialHud.text = records.Status + "\n" + records.StorageStatus;
-            return;
-        }
-
         string next = health.IsAlive ? dummyStatus : "Knocked out";
         if (Time.time < hitUntil) next = hitText;
-        string dashStatus = dash.IsDashing ? "Dashing" : dash.CooldownRemaining > 0f
-            ? $"Dash {dash.CooldownRemaining:0.0}s"
-            : "Dash ready";
-        string controls = lesson == Lesson.Free ? $"{dashStatus}   A Dash   X Shot   B Reset" : string.Empty;
-        if (trial.IsRunning) controls = "A Dash  |  L Grip Ward  |  R Grip Kit  |  R Stick Trade";
-        if (lesson == Lesson.Free && Time.time < guidanceUntil) controls = guidance;
         headsetStatus.text = $"{health.CurrentHealth:0}/{health.MaxHealth:0} HP   |   {next}";
-        if (controls.Length > 0) headsetStatus.text += "\n" + controls;
         headsetStatus.color = Time.time < hitUntil || !health.IsAlive ? Impact : healAlpha > 0f ? Teal : Color.white;
-        trialHud.text = comfort.VignetteEnabled && !trial.IsRunning
-            ? $"Comfort on | {comfort.HeightLabel}\nL Trigger + R Stick: height"
-            : lesson == Lesson.Free ? TrialLine() +
-                (trial.IsRunning ? "" : "\nR stick: records") : string.Empty;
     }
 
     void DrawHealthCard()
@@ -1208,6 +1259,7 @@ public class PracticeArena : MonoBehaviour
         dashStick?.Dispose();
         tradeAction?.Dispose();
         feedback?.Dispose();
+        fighterHud?.Dispose();
         if (health != null) health.OnHealthChanged.RemoveListener(OnHealthChanged);
     }
 }
