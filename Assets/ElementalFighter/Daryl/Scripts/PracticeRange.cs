@@ -9,6 +9,9 @@ public sealed class PracticeRange : MonoBehaviour
 {
     enum Station { Bell, Rail, Tether, Core, Feeder }
 
+    const float MinStrikeSpeed = .60f;
+    const float FullBellSpeed = 3.8f;
+
     sealed class Target
     {
         public Station Type;
@@ -21,6 +24,9 @@ public sealed class PracticeRange : MonoBehaviour
         public Material Outline;
         public float NextHit;
         public bool Touching;
+        public float TipSpeed;
+        public float BellImpulse;
+        public float PeakSwing;
     }
 
     readonly Target[] targets = new Target[5];
@@ -54,7 +60,7 @@ public sealed class PracticeRange : MonoBehaviour
         bay = root.transform;
         bay.SetParent(transform, false);
 
-        AddTarget(Station.Bell, PrimitiveType.Capsule, -2.0f, "Bell  |  0 strikes", new Color(.94f, .68f, .2f));
+        AddTarget(Station.Bell, PrimitiveType.Capsule, -2.0f, "Bell  |  swing the baton", new Color(.94f, .68f, .2f));
         AddTarget(Station.Rail, PrimitiveType.Cube, -1.15f, "Rail  |  .00 m", new Color(.15f, .62f, .9f));
         AddTarget(Station.Tether, PrimitiveType.Sphere, -.30f, "Tether  |  .00 m", new Color(.26f, .8f, .66f));
         AddTarget(Station.Core, PrimitiveType.Cube, .55f, "Core  |  3 integrity", new Color(.73f, .23f, .23f));
@@ -145,9 +151,8 @@ public sealed class PracticeRange : MonoBehaviour
         else if (held)
         {
             baton.transform.SetPositionAndRotation(intended, aim);
-            Vector3 speed = (intended - lastTip) / Mathf.Max(.001f, deltaTime);
+            CheckHits(lastTip, intended, deltaTime);
             lastTip = intended;
-            CheckHits(speed);
         }
 
     }
@@ -170,13 +175,23 @@ public sealed class PracticeRange : MonoBehaviour
             return;
         }
 
-        Vector3 speed = (point - lastTip) / Mathf.Max(.001f, deltaTime);
+        CheckHits(lastTip, point, deltaTime);
         lastTip = point;
-        CheckHits(speed);
     }
 
-    void CheckHits(Vector3 velocity)
+    public static float BellImpulseForSpeed(float tipSpeed)
     {
+        if (float.IsNaN(tipSpeed) || float.IsInfinity(tipSpeed) || tipSpeed < MinStrikeSpeed) return 0f;
+        return Mathf.Lerp(.3f, 1.55f, Mathf.InverseLerp(MinStrikeSpeed, FullBellSpeed, tipSpeed));
+    }
+
+    void CheckHits(Vector3 previousTip, Vector3 currentTip, float deltaTime)
+    {
+        // use the held baton tip, so turning the wrist contributes to the strike
+        Vector3 travel = currentTip - previousTip;
+        float distance = travel.magnitude;
+        Vector3 velocity = travel / Mathf.Max(.001f, deltaTime);
+        float speed = velocity.magnitude;
         foreach (Target target in targets)
         {
             if (target.Object == null) continue;
@@ -184,9 +199,12 @@ public sealed class PracticeRange : MonoBehaviour
                 tip, tip.transform.position, tip.transform.rotation,
                 target.Collider, target.Collider.transform.position, target.Collider.transform.rotation,
                 out _, out _);
-            bool entered = inside && !target.Touching;
+            // a fast tip can pass through the bell between two sampled poses
+            bool sweptBell = target.Type == Station.Bell && !inside && distance > .001f &&
+                target.Collider.Raycast(new Ray(previousTip, travel / distance), out _, distance);
+            bool entered = (inside || sweptBell) && !target.Touching;
             target.Touching = inside;
-            if (!entered || velocity.sqrMagnitude < .36f || Time.time < target.NextHit) continue;
+            if (!entered || !(speed >= MinStrikeSpeed) || float.IsInfinity(speed) || Time.time < target.NextHit) continue;
             target.NextHit = Time.time + .50f;
             if (target.Type == Station.Feeder && !target.Stats.TryFeed())
             {
@@ -203,8 +221,11 @@ public sealed class PracticeRange : MonoBehaviour
             {
                 case Station.Bell:
                     target.Stats.Ring();
-                    target.Body.AddForce(Vector3.right * .95f * Mathf.Sign(velocity.x == 0 ? 1f : velocity.x), ForceMode.Impulse);
-                    hint("Bell rings and swings around its hinge.");
+                    target.TipSpeed = speed;
+                    target.BellImpulse = BellImpulseForSpeed(speed);
+                    target.PeakSwing = 0f;
+                    target.Body.AddForce(Vector3.right * target.BellImpulse * Mathf.Sign(velocity.x == 0 ? 1f : velocity.x), ForceMode.Impulse);
+                    hint($"Bell strike: {speed:0.0} m/s applied {target.BellImpulse:0.00} N·s.");
                     break;
                 case Station.Rail:
                     target.Body.AddForce(Vector3.right * .85f * (target.Body.position.x > target.Start.x + .08f ? -1 : 1),
@@ -247,7 +268,11 @@ public sealed class PracticeRange : MonoBehaviour
             {
                 case Station.Bell:
                     target.Stats.TrackSwing(target.Body.rotation.eulerAngles.z);
-                    target.Label.text = $"Bell | Rings {target.Stats.Rings}   Swing {target.Stats.Swing:0}°\nResonance {target.Stats.Resonance:0.00}";
+                    target.PeakSwing = Mathf.Max(target.PeakSwing, target.Stats.Swing);
+                    string lastStrike = target.Stats.Rings == 0
+                        ? "Try a gentle tap, then a faster one"
+                        : $"{target.TipSpeed:0.0} m/s  →  {target.BellImpulse:0.00} N·s";
+                    target.Label.text = $"Bell | Rings {target.Stats.Rings}  Peak {target.PeakSwing:0}°\n{lastStrike}\nResonance {target.Stats.Resonance:0.00}";
                     break;
                 case Station.Rail:
                     target.Stats.TrackRail(target.Body.position.x - target.Start.x);
@@ -315,6 +340,7 @@ public sealed class PracticeRange : MonoBehaviour
         if (kind == Station.Bell)
         {
             target.Body = item.AddComponent<Rigidbody>();
+            target.Body.angularDamping = 1.15f;
             var hinge = item.AddComponent<HingeJoint>();
             hinge.anchor = new Vector3(0, .195f, 0);
             hinge.axis = Vector3.forward;
