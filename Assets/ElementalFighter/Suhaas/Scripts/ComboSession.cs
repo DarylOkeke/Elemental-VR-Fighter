@@ -16,6 +16,18 @@ public class ComboLevelStats
     public float meterLeftPercent;
     public int luresTaken;
     public int luresAvoided;
+    // part 6B
+    public float activeSeconds;                 // play time without pauses, reveal cards and sandboxes
+    public float[] chargesLeft = new float[4];  // Fire, Water, Earth, Air (taken when the score screen opens)
+    public bool allFourSeen;
+    public ObjectiveResult[] objectives = new ObjectiveResult[0];
+    public int objectivePoints;                 // 0..100
+    public int scoreFactor;                     // 0..10
+    public int rankPoints;                      // objective points + score factor, max 100
+    public int rank;                            // 0 = D .. 4 = S
+    public int liquidationBonus;
+    /// <summary>Level score + objective points + liquidation bonus.</summary>
+    public float LevelTotal { get { return score + objectivePoints + liquidationBonus; } }
 }
 
 /// <summary>
@@ -37,7 +49,24 @@ public static class ComboSession
     public static bool Pending { get; private set; }
     public static bool CourseComplete { get; set; }
 
-    public static float TotalScore { get { return Sum(s => s.score); } }
+    public static readonly string[] LevelNames = { "Embers", "Tides", "Storm" };
+    private static readonly int[] bestRank = { -1, -1, -1 };
+
+    /// <summary>Cumulative score: level scores + objective points + liquidation bonuses of the finished levels.</summary>
+    public static float TotalScore { get { return Sum(s => s.LevelTotal); } }
+    public static float TotalLevelScore { get { return Sum(s => s.score); } }
+    public static int TotalObjectivePoints { get { return (int)Sum(s => s.objectivePoints); } }
+    public static int TotalLiquidation { get { return (int)Sum(s => s.liquidationBonus); } }
+    /// <summary>Average of the three level rank points (a level not finished counts as 0).</summary>
+    public static float CourseRankPoints { get { return Sum(s => s.rankPoints) / LevelCount; } }
+    public static int CourseRank { get { return ComboRank.FromPoints(CourseRankPoints); } }
+
+    /// <summary>Best rank reached per level in this session (-1 = none). Session only, kept across Reset().</summary>
+    public static int BestRank(int level) { return level >= 1 && level <= LevelCount ? bestRank[level - 1] : -1; }
+    public static void RecordRank(int level, int rank)
+    {
+        if (level >= 1 && level <= LevelCount && rank > bestRank[level - 1]) bestRank[level - 1] = rank;
+    }
     public static int TotalHits { get { return (int)Sum(s => s.hits); } }
     public static int TotalPerfectHits { get { return (int)Sum(s => s.perfectHits); } }
     public static int TotalUltimatesUsed { get { return (int)Sum(s => s.ultimatesUsed); } }
@@ -91,5 +120,5 @@ public static class ComboSession
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { Reset(); }
+    private static void ResetStatics() { Reset(); for (int i = 0; i < bestRank.Length; i++) bestRank[i] = -1; }
 }

@@ -47,6 +47,7 @@ public class ComboDoor : MonoBehaviour
     private float hoverBlend;
     private string hintOverride;
     private bool wasHover, idlePrev;
+    private int enterBlockedUntilFrame;
     private InputAction rightPos, rightRot, trigger, enter;
     private Vector3 leftClosed, rightClosed;
     private Material lightMat, glowMat;
@@ -124,6 +125,7 @@ public class ComboDoor : MonoBehaviour
         OpenSign = signText;
         bool was = State == DoorState.Open;
         State = DoorState.Open;
+        if (!was) enterBlockedUntilFrame = Time.frameCount + 2;   // the Enter that closed the score screen must not use the door
         if (!was && playChime) PlayChime();
     }
 
@@ -178,7 +180,7 @@ public class ComboDoor : MonoBehaviour
             }
         }
         // Enter on the laptop, only with an open door and nothing else using Enter right now (also not on the frame after)
-        if (!ComboHints.Headset && State == DoorState.Open && stageIdle && idlePrev && enter != null && enter.WasPressedThisFrame()) click = true;
+        if (!ComboHints.Headset && State == DoorState.Open && stageIdle && idlePrev && Time.frameCount > enterBlockedUntilFrame && enter != null && enter.WasPressedThisFrame()) click = true;
         idlePrev = stageIdle;
     }
 

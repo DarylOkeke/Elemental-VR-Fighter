@@ -130,19 +130,18 @@ public static class ComboLayoutAudit
         {
             var so = new SerializedObject(menu);
             float d = so.FindProperty("distanceFromHead").floatValue;
-            float yOff = so.FindProperty("verticalOffset") != null ? so.FindProperty("verticalOffset").floatValue : 0f;
-            Transform canvas = menu.transform.Find("MenuCanvas");
-            Vector2 size = canvas != null ? ((RectTransform)canvas).sizeDelta : new Vector2(1500f, 720f);
-            float s = canvas != null ? canvas.localScale.x : 0.001f;
+            float yOff = so.FindProperty("verticalOffset").floatValue;
+            Vector2 size = ComboPauseMenu.PanelPixels;
+            float s = ComboPauseMenu.PanelScale;
             Element e = MakePanel("Pause menu (as placed)", Head + new Vector3(0f, yOff, d), Quaternion.identity, size.x * s, size.y * s);
-            e.MustRead = true; e.Central = true; e.Modal = true; e.Note = "modal: game paused while open";
+            e.MustRead = true; e.Central = true; e.Modal = true; e.Note = "modal: game paused while open; bottom edge must stay above -8 deg (Health HUD bar)";
             list.Add(e);
         }
 
         ComboTrainer trainer = Object.FindAnyObjectByType<ComboTrainer>();
         if (trainer != null)
         {
-            Element e = MakePanel("World readout (F1)", trainer.readoutLocalPosition, Quaternion.identity, 1.4f * trainer.readoutScale, 1.2f * trainer.readoutScale);
+            Element e = MakePanel("World readout (F1, headset)", ComboTrainer.WorldPanelPosition, Quaternion.identity, ComboTrainer.WorldPanelSize.x, ComboTrainer.WorldPanelSize.y);
             e.MustRead = true; e.IsHud = true;
             list.Add(e);
         }
@@ -151,9 +150,16 @@ public static class ComboLayoutAudit
         ComboLevelController level = Object.FindAnyObjectByType<ComboLevelController>();
         if (level != null)
         {
-            Vector3 bp = new SerializedObject(level).FindProperty("bannerLocalPosition").vector3Value;
-            Element e = MakePanel("Level intro / complete banner", bp, Quaternion.identity, 1.1f, 0.42f);
-            e.MustRead = true; e.Central = true; e.Group = "stage"; e.Note = "1.1 x 0.42 m, shown only while no reveal / sandbox is";
+            Element e = MakePanel("Level intro / complete banner", ComboLevelController.CardLocalPosition, Quaternion.identity,
+                                  ComboLevelController.CardPixels.x * ComboLevelController.CardScale, ComboLevelController.CardPixels.y * ComboLevelController.CardScale);
+            e.MustRead = true; e.Central = true; e.Group = "stage"; e.Note = "1.1 x 0.47 m, shown only while no reveal / sandbox is";
+            list.Add(e);
+        }
+        {
+            // score screen (created at runtime): modal like the pause menu, must stay inside the 35 degree comfort cone
+            Element e = MakePanel("Score card (modal)", ComboScoreScreen.LocalPosition, Quaternion.identity,
+                                  ComboScoreScreen.CardPixels.x * ComboScoreScreen.CardScale, ComboScoreScreen.CardPixels.y * ComboScoreScreen.CardScale);
+            e.MustRead = true; e.IsHud = true; e.Central = true; e.Modal = true; e.Note = "1.2 x 0.75 m, modal: nothing else is shown behind it";
             list.Add(e);
         }
         ComboDoor door = Object.FindAnyObjectByType<ComboDoor>();

@@ -136,6 +136,13 @@ public class ComboResources : MonoBehaviour
         Publish();
     }
 
+    /// <summary>Sets every element charge to 0 (level liquidation).</summary>
+    public void ClearCharges()
+    {
+        for (int i = 0; i < charges.Length; i++) charges[i] = 0f;
+        Publish();
+    }
+
     /// <summary>Applies a replicated score (see ComboStateHolder).</summary>
     public void ApplyScore(float value) { score = value; Publish(); }
 

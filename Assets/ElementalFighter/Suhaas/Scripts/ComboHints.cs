@@ -19,6 +19,13 @@ public static class ComboHints
     public static string NextSequence { get { return Headset ? "R-stick click" : "Tab"; } }
     public static string NextChart { get { return Headset ? "Menu" : "C"; } }
 
+    /// <summary>Level intro card footer ("Enter to start" / "Right B to start"; closing a re-opened card says "close").</summary>
+    public static string StartHint { get { return Continue + " to start"; } }
+    public static string CloseHint { get { return Continue + " to close"; } }
+
+    /// <summary>Score screen footer while the tally is animating.</summary>
+    public static string TallySkipHint { get { return Continue + " = skip the tally"; } }
+
     /// <summary>Hint above an open level door (hover).</summary>
     public static string DoorHint { get { return Headset ? "Point and press the trigger" : "Click or press Enter"; } }
 

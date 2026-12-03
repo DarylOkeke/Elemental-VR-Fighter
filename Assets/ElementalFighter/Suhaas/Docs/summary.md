@@ -347,6 +347,64 @@ Controller hints L / R, Health HUD, dummy, both charts, lure slots | unchanged |
 ```
 Verified in Play: level 1 -> J -> door open ("NEXT LEVEL") -> loader -> level 2 (2 cleared, Water unlocked, stats of level 1 stored) -> level 3 (4 cleared, Air unlocked, Advanced chart, J cleared threshold 5, door "FINISH") -> Restart reloaded level 3 fresh; no console errors. Not verified: visuals on screen, door input with a headset or the mouse / Enter path (code only), the COURSE COMPLETE / PLAY AGAIN path.
 
+## Objectives, rank, liquidation and score screen (Part 6B)
+
+Files: `ComboRanking.cs` (`ComboObjective`, `ObjectiveResult`, `ComboRank`, `ComboLiquidation`), `ComboScoreScreen.cs`; extended: `ComboSession` (`ComboLevelStats`), `ComboLevelController`, `ComboDoor`, `ComboHUD`, `ComboResources.ClearCharges`, `ComboProgression.AllFourSeen`, `ComboHints`, `ComboTrainer` (F1 help, creates the score screen), `ComboLureSpawner` / `ComboProgression` (idle while the card is open), `Editor/ComboLayoutAudit`, `Editor/ComboLevelBuilder` (writes the objectives; Tools > Suhaas > Apply default objectives to level scenes).
+
+### Bonus objectives (data: `ComboLevelController.objectives`, 4 per level, 25 points each, 100 per level; separate from the mastery goals that open the door)
+| Level | Objectives |
+|-------|------------|
+| 1 Embers | Finish in under 90 s (active time); Land 6 Perfect hits; Reach a 10-combo; Use the ultimate at least once |
+| 2 Tides | Finish in under 120 s; Take no more than 1 lure; Reach a 12-combo; Use all four elements in one combo (`ComboProgression.AllFourSeen`) |
+| 3 Storm | Finish in under 150 s; Complete 2 sequences; Land 8 Perfect hits; Take no more than 1 lure |
+Each objective = label, stat (`ObjectiveStat`), comparison (`AtLeast` / `AtMost` / `LessThan`), target, points, value label; the score screen shows tick / cross, "Perfect hits 7/6" and the points. They are listed in small text under the goals on the level intro card (inside the existing 1.1 x 0.42 m card). An empty list falls back to the defaults in code.
+
+### Stats (`ComboLevelStats`, stored at completion in `ComboSession`)
+Added: `activeSeconds` (play time without pauses, reveal cards, sandboxes and after completion), `chargesLeft[4]`, `allFourSeen`, `objectives[]`, `objectivePoints`, `scoreFactor`, `rankPoints`, `rank`, `liquidationBonus`, `LevelTotal` (= score + objective points + liquidation bonus). Existing: time, score, hits, perfect hits, max combo, ultimates, sequences, meter left, lures taken / avoided. Meter and charges are re-read when the score screen opens (what the bars show is what gets liquidated).
+
+### Rank
+Rank points = objective points (0-100) + score factor (level score / 500, capped, 0-10 points), capped at 100. The factor is what makes B reachable (objective points only come in steps of 25). S >= 90, A >= 75, B >= 55, C >= 35, D otherwise (S gold, A green, B blue, C orange, D red). So 4 objectives = S, 3 = A, 2 = B or C (50 + factor 5 or more), 1 = D. Course rank = average of the three level rank points (a level not played counts 0), same thresholds. Best rank per level: `ComboSession.BestRank(level)`, session only (kept across course resets, lost when the editor / game restarts; persisting comes later).
+
+### Liquidation
+Meter left x 10 per percent point (62% = 620); each element charge left x 25 per charge point (Fire 3.5 = 88); the remaining combo window is not used. Bonus = sum, rounded per line. After the tally `UltimateMeter.ResetMeter()` and `ComboResources.ClearCharges()` run and the HUD shows a "LIQUIDATED" flash (1.6 s) on the ultimate bar and the charge bars (`ComboScoreScreen.OnLiquidated`). The cumulative `ComboSession.TotalScore` is now the sum of `LevelTotal` (level score + objective points + liquidation); `TotalLevelScore`, `TotalObjectivePoints`, `TotalLiquidation`, `CourseRankPoints`, `CourseRank` are also available.
+
+### Score screen flow
+Level complete -> stats frozen, `OnLevelCompleted` -> "LEVEL COMPLETE" card 2.5 s -> score card (once no reveal / sandbox shows) -> player dismisses it -> `OnScoreScreenClosed` -> the door opens ("NEXT LEVEL"; "PLAY AGAIN" on level 3). Card: 1.2 x 0.75 m, 36-50 px text (140-190 px rank), gold border, at rig-local (0, 1.7, 2.2), modal (progression and lures idle while it is open, the pause menu still works and freezes the animation). Layout: title "LEVEL 1 - EMBERS COMPLETE"; left column objectives (tick / cross, label, value and points); right column liquidation lines (Meter, Fire, Water, Earth, Air), "Liquidation bonus", the rank letter with "Rank points / Best"; below "Score + Objectives + Liquidation", "LEVEL TOTAL", footer hint.
+Timeline: objectives appear every 0.35 s (ding for a pass, buzz for a miss), then each liquidation line counts up over 0.6 s (0.2 s when 0) with 55 ms tick blips whose pitch rises, the bonus total, the level total (0.6 s), then the rank stamp (scale punch 2.6x -> 1x) with a whoosh and a short fanfare for S (4 notes) and A (3 notes); the leftovers are consumed when the lines finish. All sounds are procedural and play at `ComboAudio.SfxVolume`. **Enter / right B** fast-forwards to the end state, pressing it again continues.
+Level 3: after its level page, Enter shows the course summary (three level ranks with totals, course total score, average rank points, big course rank stamp); closing it opens the door with "PLAY AGAIN", which resets the course to level 1 (replaces the 6A "COURSE COMPLETE" placeholder). A level not played (a scene opened directly) shows "not played" and counts 0 in the course rank.
+
+### Debug keys
+**J** completes the level (clears the thresholds, waives the level 3 sequence) and the score screen follows with the real, possibly empty stats (time objectives still pass, so zero stats give 25 points = D on level 1; on level 2 the lure objective also passes = C). **F5** opens a preview with sample S-rank numbers (levels 1-3, then the course page); it logs "DEBUG PREVIEW", never changes `ComboSession` and consumes nothing. F1 help lists F5 and "Enter: skip the tally". Works in ComboTest too (the trainer creates the score screen).
+
+### Session only / not done
+Best ranks and all stats live in static `ComboSession` (no persistence). Hits still register behind the score card (the tally uses the stats frozen at completion plus the meter / charges read when the card opens). The 6A pillar and pool props of level 2 were moved to the left edge because a translucent pillar drew over the HUD.
+
+### Layout audit with the score card (0 WARN)
+New row: `Score card (modal) | 2.20 | 0/3 | -15..15 | -7..12 | 31x19 | PASS*` (inside the 35 degree cone: V ok, C ok, modal so not compared with other elements). All other rows are unchanged from the Part 6A table.
+
+## Level intro card (readable, holds the game)
+
+- The intro card stays until **Enter / right B** (failsafe auto-close after 20 s of non-menu time, `introFailsafeSeconds`). A thin countdown bar at its bottom shows the failsafe; the hint reads "Enter to start" / "Right B to start" (`ComboHints.StartHint`; "to close" when reopened).
+- While it is open `ComboPause.SetHold(true)` freezes the game: `Time.timeScale` 0, trainer input ignored, active play time not running, combo window, music and lures idle. The pause menu still works (`ComboPause.MenuOpen`); time spent in the menu does not use up the failsafe.
+- Text is 36 px or more at 0.001 scale, one bonus objective per line; the card is 1.1 x 0.47 m at rig-local (0, 1.92, 2) (`ComboLevelController.CardLocalPosition / CardPixels`, also read by the audit). Layout audit: 0 WARN.
+- Pause menu: **Show level goals** (beside Next chart, level scenes only) closes the menu and reopens the same card; the timer is not restarted. Refused with a footer message during the score screen, a reveal or a sandbox.
+- "LEVEL COMPLETE" banner: still 2.5 s, but Enter / right B skips it; it never blocks the score screen (the score screen opens right after the skip).
+- `ComboPause` now has two sources: menu (`Set`) and intro hold (`SetHold`); `IsPaused` is true for either, `MenuOpen` only for the menu.
+
+## Pause menu layout (rebuilt)
+
+- Layout is computed in code (`ComboPauseMenu.ApplyLayout`, run on every open): fixed rows, 12 px gaps, so rows cannot overlap whatever is shown or hidden ("Show level goals" exists only in level scenes and simply adds a row). The prefab is unchanged; code sets the canvas size and every row.
+- Panel **1500 x 860 px at 0.001 = 1.5 x 0.86 m** (was 1.5 x 0.72). All text 32 px or more (buttons 36, title 60, footers 32); rows 64 px (buttons / toggles), labels 40, sliders 52, small buttons 56; slider tracks stretch with their row.
+- Left column (top to bottom): Resume, Restart, Next Chart, Show level goals (levels only), Show Resources, Show controller hints, Quit. Right column: Master, Music, Effects volume, Reset audio, Tolerance slider + Reset to default, Height offset slider, Seated / Standing. Keyboard Up / Down follows this order (left column, then right). Footer hint and the level footer ("Level 2/3 - Tides") sit at the bottom.
+- Placement: 1.5 m in front of the head, centred horizontally, raised by `verticalOffset` = 0.22 m, so the bottom edge is at about -7 degrees, above Daryl's head-locked Health HUD bar (about -13..-9 degrees). No Daryl files touched.
+- Audit (`Tools > Suhaas > Audit headset layout`): "Pause menu (as placed) | 1.52 m | az -27..27 | el -7.1..21.2 | PASS*", 0 WARN in Level1, Level2 and Level3 (the audit reads `ComboPauseMenu.PanelPixels`). The tolerance label is now "Tolerance: 1.5x (strict <-> forgiving)" to fit.
+
+## Show Resources (F1) readouts: one at a time
+
+- `ComboHints.Headset` (an XRHMD device exists: real headset or XR Device Simulator) decides. **No headset (laptop):** only the OnGUI overlay (top-left of the Game view) with the 14 resources, the debug lines and the full key-help block. **Headset:** only the world panel; the OnGUI overlay is skipped. Checked every frame, so a simulator that starts later is picked up. The pause menu "Show Resources" toggle and F1 drive the same flag.
+- World panel (`ComboTrainer.WorldPanelPosition / WorldPanelSize`): 0.70 x 0.50 m at rig-local (1.0, 1.95, 2.3), TextMeshPro 0.42 (about 3 cm letters, 0.05 m line pitch), dark semi-transparent background (render queue before the text). Left column: Combo, Max combo, Ultimate %, Damage, Hits, Perfect, Multiplier; right column: Score, Ultimates, Fire, Water, Earth, Air, Sequences; one gold progression line "Mastery 2/5 | Idle". No key help, no head / aim debug lines (those stay in the OnGUI overlay).
+- Placement: right of the stage cards, above the targets, left of the door hint. Audit: `World readout (F1, headset) | 2.53 m | az 15.8..30.4 | el 2.1..14.1 | PASS`, 0 WARN in ComboTest and the three levels (the old `readoutLocalPosition` / `readoutScale` fields are unused and kept only so the scenes stay valid).
+
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
 

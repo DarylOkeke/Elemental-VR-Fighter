@@ -118,6 +118,7 @@ public class ComboLureSpawner : MonoBehaviour
     private void Update()
     {
         if (progression == null || tracker == null || ComboPause.IsPaused) return;
+        if (ComboScoreScreen.IsOpen) { if (current != null) DespawnNow(); return; }   // nothing behind the modal score card
         ProgressionStage stage = progression.Stage;
         if (stage != prevStage)
         {

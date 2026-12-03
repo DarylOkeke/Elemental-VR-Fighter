@@ -29,6 +29,50 @@ public static class ComboLevelBuilder
         Debug.Log("Level scenes and door built.");
     }
 
+    // ---------------------------------------------------------------- objectives (part 6B)
+
+    private static void WriteObjectives(SerializedObject so, int level)
+    {
+        ComboObjective[] defs = ComboObjective.Defaults(level);
+        SerializedProperty arr = so.FindProperty("objectives");
+        arr.arraySize = defs.Length;
+        for (int i = 0; i < defs.Length; i++)
+        {
+            SerializedProperty e = arr.GetArrayElementAtIndex(i);
+            e.FindPropertyRelative("label").stringValue = defs[i].label;
+            e.FindPropertyRelative("stat").enumValueIndex = (int)defs[i].stat;
+            e.FindPropertyRelative("compare").enumValueIndex = (int)defs[i].compare;
+            e.FindPropertyRelative("target").floatValue = defs[i].target;
+            e.FindPropertyRelative("points").intValue = defs[i].points;
+            e.FindPropertyRelative("valueLabel").stringValue = defs[i].valueLabel;
+        }
+    }
+
+    /// <summary>Writes the default bonus objectives into the Level object of each level scene (nothing else is touched).</summary>
+    [MenuItem("Tools/Suhaas/Apply default objectives to level scenes")]
+    public static void ApplyObjectivesToScenes()
+    {
+        Scene keep = SceneManager.GetActiveScene();
+        for (int level = 1; level <= 3; level++)
+        {
+            string path = Root + "Scenes/" + new[] { "Level1_Embers", "Level2_Tides", "Level3_Storm" }[level - 1] + ".unity";
+            Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+            foreach (GameObject g in scene.GetRootGameObjects())
+            {
+                var lc = g.GetComponent<ComboLevelController>();
+                if (lc == null) continue;
+                var so = new SerializedObject(lc);
+                WriteObjectives(so, level);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            EditorSceneManager.CloseScene(scene, true);
+        }
+        if (keep.IsValid()) SceneManager.SetActiveScene(keep);
+        Debug.Log("Default objectives written to the three level scenes.");
+    }
+
     // ---------------------------------------------------------------- materials
 
     private static Shader LitShader() { return Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"); }
@@ -190,6 +234,7 @@ public static class ComboLevelBuilder
         so.FindProperty("door").objectReferenceValue = door.GetComponent<ComboDoor>();
         so.FindProperty("chartIndex").intValue = lk.chart;
         so.FindProperty("luresEnabled").boolValue = lk.lures;
+        WriteObjectives(so, level);
         so.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.MarkSceneDirty(scene);
@@ -232,8 +277,8 @@ public static class ComboLevelBuilder
     {
         Material pool = Mat("Tides_Pool", new Color(0.1f, 0.55f, 0.75f, 0.55f), new Color(0.05f, 0.25f, 0.35f), true);
         Material pillar = Mat("Tides_Pillar", new Color(0.3f, 0.7f, 1f, 0.35f), new Color(0.1f, 0.3f, 0.5f), true);
-        Prim(PrimitiveType.Cylinder, "Pool", props, rig.TransformPoint(new Vector3(-4.5f, 0.02f, 10f)), new Vector3(6f, 0.01f, 6f), pool);
-        Vector3[] spots = { new Vector3(-7.5f, 0f, 6f), new Vector3(-6f, 0f, 13f), new Vector3(9f, 0f, 6f), new Vector3(2.5f, 0f, 15f), new Vector3(-9f, 0f, 0f) };
+        Prim(PrimitiveType.Cylinder, "Pool", props, rig.TransformPoint(new Vector3(-10f, 0.02f, 8f)), new Vector3(5f, 0.01f, 5f), pool);
+        Vector3[] spots = { new Vector3(-7.5f, 0f, 6f), new Vector3(-11f, 0f, 12f), new Vector3(9f, 0f, 6f), new Vector3(2.5f, 0f, 15f), new Vector3(-9f, 0f, 0f) };
         int i = 0;
         foreach (Vector3 s in spots)
             Prim(PrimitiveType.Cylinder, "Pillar" + (++i), props, W(rig, s.x, 1.75f, s.z), new Vector3(0.9f, 1.75f, 0.9f), pillar);

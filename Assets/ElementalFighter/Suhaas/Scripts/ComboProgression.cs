@@ -77,6 +77,8 @@ public class ComboProgression : MonoBehaviour
     public float LockedHintRemaining01 { get { return Mathf.Clamp01(1f - (ComboPause.UnscaledNow - hintStart) / lockedHintSeconds); } }
     public string SandboxMessage { get; private set; } = "";
 
+    /// <summary>All four elements were used within one combo (latched; level objective).</summary>
+    public bool AllFourSeen { get { return allFourSeen; } }
     public bool IsUltimateUnlocked { get { return unlocked.Contains(ThresholdUnlock.Ultimate); } }
     public bool AreSequencesUnlocked { get { return unlocked.Contains(ThresholdUnlock.Sequences); } }
     public bool IsElementUnlocked(ElementType e)
@@ -341,7 +343,7 @@ public class ComboProgression : MonoBehaviour
     {
         // the card exists only while the reveal is showing
         if (card != null && card.activeSelf != (Stage == ProgressionStage.Reveal)) card.SetActive(Stage == ProgressionStage.Reveal);
-        if (ComboPause.IsPaused) return;   // reveal auto-close, conditions and sandbox all freeze
+        if (ComboPause.IsPaused || ComboScoreScreen.IsOpen) return;   // reveal auto-close, conditions and sandbox all freeze
         if (Stage == ProgressionStage.Idle)
         {
             if (thresholds != null && ClearedCount < thresholds.Length && ConditionMet(thresholds[ClearedCount]))

@@ -35,6 +35,13 @@ public class ComboPauseMenu : MonoBehaviour
     [SerializeField, Min(0.5f)] private float toastSeconds = 1.5f;
     [SerializeField] private Vector3 toastLocalPosition = new Vector3(0f, 1.75f, 2f);
     [SerializeField] private float seatedOffset = -0.3f;
+    [Tooltip("Menu centre above the head (m). Keeps the bottom edge above -8 degrees so Daryl's head-locked Health HUD bar (about -13..-9 degrees) is never drawn over it.")]
+    [SerializeField] private float verticalOffset = 0.22f;
+
+    /// <summary>Panel size in pixels at <see cref="PanelScale"/> (1.5 x 0.86 m); also read by the layout audit.</summary>
+    public static readonly Vector2 PanelPixels = new Vector2(1500f, 860f);
+    public const float PanelScale = 0.001f;
+    private const float Gap = 12f, RowH = 64f, LabelH = 40f, SliderH = 52f, SmallBtnH = 56f, ColW = 680f, LeftX = 40f, RightX = 780f;
 
     public bool IsOpen { get; private set; }
     public event Action<bool> OnPauseChanged;
@@ -100,19 +107,24 @@ public class ComboPauseMenu : MonoBehaviour
             beepSource.playOnAwake = false; beepSource.spatialBlend = 0f; beepSource.ignoreListenerPause = true;
         }
 
-        if (widgets.Count == 0)
-        {
-            // Up / Down order: left column, then right column
-            widgets.AddRange(new ComboMenuWidget[]
-            {
-                resumeButton, restartButton, nextChartButton, showResourcesToggle, quitButton,
-                toleranceSlider, resetToleranceButton, hintsToggle,
-                masterSlider, musicSlider, sfxSlider, resetAudioButton,
-                heightSlider, seatedButton, standingButton
-            });
-            widgets.RemoveAll(w => w == null);
-        }
+        if (widgets.Count == 0) BuildWidgetList();
         if (canvasRoot != null && !IsOpen) canvasRoot.SetActive(false);
+    }
+
+    // Up / Down order = top to bottom, left column then right column (the optional "Show level goals" only in level scenes).
+    private void BuildWidgetList()
+    {
+        widgets.Clear();
+        widgets.AddRange(new ComboMenuWidget[]
+        {
+            resumeButton, restartButton, nextChartButton,
+            goalsButton != null && goalsButton.gameObject.activeSelf ? goalsButton : null,
+            showResourcesToggle, hintsToggle, quitButton,
+            masterSlider, musicSlider, sfxSlider, resetAudioButton,
+            toleranceSlider, resetToleranceButton,
+            heightSlider, seatedButton, standingButton
+        });
+        widgets.RemoveAll(w => w == null);
     }
 
     private void OnEnable()
@@ -182,6 +194,10 @@ public class ComboPauseMenu : MonoBehaviour
     {
         EnsureReady();
         if (IsOpen || canvasRoot == null) return;
+        EnsureGoalsButton();
+        UpdateLevelFooter();
+        BuildWidgetList();
+        ApplyLayout();
         Place();
         canvasRoot.SetActive(true);
         SyncSliders();
@@ -211,7 +227,8 @@ public class ComboPauseMenu : MonoBehaviour
         OnPauseChanged?.Invoke(false);
     }
 
-    // Placed again on every open: 1.5 m in front of the head (level), facing the player.
+    // Placed again on every open: 1.5 m in front of the head, centred horizontally and raised by verticalOffset so the bottom
+    // edge stays above -8 degrees (Daryl's Health HUD bar sits at about -13..-9 degrees), facing the player.
     private void Place()
     {
         if (canvasRoot == null) return;
@@ -223,7 +240,7 @@ public class ComboPauseMenu : MonoBehaviour
         if (flat.sqrMagnitude < 0.01f) flat = Vector3.forward;
         flat.Normalize();
         Transform t = canvasRoot.transform;
-        t.position = head + flat * distanceFromHead;
+        t.position = head + flat * distanceFromHead + Vector3.up * verticalOffset;
         t.rotation = Quaternion.LookRotation(flat, Vector3.up);   // canvas forward = the player's viewing direction
     }
 
@@ -240,7 +257,7 @@ public class ComboPauseMenu : MonoBehaviour
     private void UpdateLabels()
     {
         if (toleranceLabel != null && toleranceSlider != null)
-            toleranceLabel.text = "Timing tolerance: " + toleranceSlider.Value.ToString("0.0", CultureInfo.InvariantCulture) + "x (Strict <-> Forgiving)";
+            toleranceLabel.text = "Tolerance: " + toleranceSlider.Value.ToString("0.0", CultureInfo.InvariantCulture) + "x (strict <-> forgiving)";
         SetPercent(masterLabel, "Master volume", ComboAudio.MasterVolume);
         SetPercent(musicLabel, "Music volume", ComboAudio.MusicVolume);
         SetPercent(sfxLabel, "Effects volume", ComboAudio.SfxVolume);
@@ -279,6 +296,124 @@ public class ComboPauseMenu : MonoBehaviour
         if (lures != null) lures.ResetState();
         Close();
         ShowToast("Restarted");
+    }
+
+    // ---- level scenes: "Show level goals" is cloned from Next Chart at runtime (the prefab is unchanged); ApplyLayout places it
+    private ComboMenuButton goalsButton;
+
+    private void EnsureGoalsButton()
+    {
+        ComboLevelController lc = ComboLevelController.Instance;
+        if (lc == null || nextChartButton == null) { if (goalsButton != null) goalsButton.gameObject.SetActive(false); return; }
+        if (goalsButton == null)
+        {
+            goalsButton = Instantiate(nextChartButton, nextChartButton.transform.parent);
+            goalsButton.name = "ShowGoals";
+            goalsButton.Text = "Show level goals";
+            goalsButton.Clicked += DoShowGoals;
+        }
+        goalsButton.gameObject.SetActive(true);
+    }
+
+    // ---- layout: every row is computed here (fixed rows, 12 px gaps, no overlap whatever is added or hidden)
+    private static RectTransform Child(Transform root, string n) { return root != null ? root.Find(n) as RectTransform : null; }
+
+    private static void Row(RectTransform r, float x, float y, float w, float h)
+    {
+        if (r == null) return;
+        r.anchorMin = r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 1f);
+        r.anchoredPosition = new Vector2(x, -y); r.sizeDelta = new Vector2(w, h);
+        // the button / toggle label fills its row
+        foreach (Text t in r.GetComponentsInChildren<Text>(true))
+        {
+            var lr = (RectTransform)t.transform;
+            if (lr == r) continue;
+            if (r.GetComponent<ComboMenuToggle>() != null) { lr.anchoredPosition = new Vector2(80f, 0f); lr.sizeDelta = new Vector2(w - 90f, h); }
+            else { lr.anchoredPosition = Vector2.zero; lr.sizeDelta = new Vector2(w, h); }
+            t.fontSize = Mathf.Max(t.fontSize, 32);
+            t.resizeTextForBestFit = false;
+        }
+        var box = r.Find("Box") as RectTransform;
+        if (box != null) box.anchoredPosition = new Vector2(20f, -(h - box.sizeDelta.y) * 0.5f);
+    }
+
+    private static void SliderRow(Text label, ComboMenuSlider sl, float x, float y, float w)
+    {
+        if (label != null)
+        {
+            Row((RectTransform)label.transform, x, y, w, LabelH);
+            label.fontSize = Mathf.Max(label.fontSize, 32);
+        }
+        if (sl == null) return;
+        Row(sl.RectTransform, x, y + LabelH, w, SliderH);
+        var track = sl.RectTransform.Find("Track") as RectTransform;   // stretches with the row (24 px side padding)
+        if (track != null)
+        {
+            track.anchorMin = new Vector2(0f, 1f); track.anchorMax = new Vector2(1f, 1f); track.pivot = new Vector2(0f, 1f);
+            track.anchoredPosition = new Vector2(24f, -(SliderH - 14f) * 0.5f);
+            track.sizeDelta = new Vector2(-48f, 14f);
+        }
+    }
+
+    private void ApplyLayout()
+    {
+        if (canvasRoot == null) return;
+        Transform c = canvasRoot.transform;
+        var cr = (RectTransform)c;
+        cr.sizeDelta = PanelPixels;
+        cr.localScale = Vector3.one * PanelScale;
+        var border = Child(c, "Border");
+        var panel = Child(c, "Panel");
+        if (border != null) { border.anchoredPosition = Vector2.zero; border.sizeDelta = PanelPixels; }
+        if (panel != null) { panel.anchoredPosition = new Vector2(6f, -6f); panel.sizeDelta = PanelPixels - new Vector2(12f, 12f); }
+        var title = Child(c, "Title");
+        if (title != null) { title.anchoredPosition = new Vector2(20f, -12f); title.sizeDelta = new Vector2(PanelPixels.x - 40f, 76f); }
+
+        // left column, top to bottom
+        float y = 100f;
+        bool goals = goalsButton != null && goalsButton.gameObject.activeSelf;
+        foreach (ComboMenuWidget w in new ComboMenuWidget[] { resumeButton, restartButton, nextChartButton, goals ? goalsButton : null, showResourcesToggle, hintsToggle, quitButton })
+        {
+            if (w == null) continue;
+            Row(w.RectTransform, LeftX, y, ColW, RowH);
+            y += RowH + Gap;
+        }
+
+        // right column
+        y = 100f;
+        SliderRow(masterLabel, masterSlider, RightX, y, ColW); y += LabelH + SliderH + Gap;
+        SliderRow(musicLabel, musicSlider, RightX, y, ColW); y += LabelH + SliderH + Gap;
+        SliderRow(sfxLabel, sfxSlider, RightX, y, ColW); y += LabelH + SliderH + Gap;
+        Row(resetAudioButton != null ? resetAudioButton.RectTransform : null, RightX, y, ColW, SmallBtnH); y += SmallBtnH + Gap;
+        SliderRow(toleranceLabel, toleranceSlider, RightX, y, 380f);
+        if (toleranceLabel != null) ((RectTransform)toleranceLabel.transform).sizeDelta = new Vector2(ColW, LabelH);
+        Row(resetToleranceButton != null ? resetToleranceButton.RectTransform : null, RightX + 400f, y + LabelH, ColW - 400f, SliderH);
+        y += LabelH + SliderH + Gap;
+        SliderRow(heightLabel, heightSlider, RightX, y, ColW); y += LabelH + SliderH + Gap;
+        float half = (ColW - Gap) * 0.5f;
+        Row(seatedButton != null ? seatedButton.RectTransform : null, RightX, y, half, SmallBtnH);
+        Row(standingButton != null ? standingButton.RectTransform : null, RightX + half + Gap, y, half, SmallBtnH);
+        y += SmallBtnH + Gap;
+
+        // footers at the bottom
+        float footY = Mathf.Max(y, 100f + 7 * (RowH + Gap)) + 4f;
+        var foot = footerText != null ? (RectTransform)footerText.transform : null;
+        if (foot != null) { Row(foot, 40f, PanelPixels.y - 96f, PanelPixels.x - 80f, 44f); footerText.fontSize = Mathf.Max(footerText.fontSize, 32); }
+        if (levelFooter != null)
+        {
+            Row((RectTransform)levelFooter.transform, 40f, PanelPixels.y - 52f, PanelPixels.x - 80f, 40f);
+            levelFooter.fontSize = 32;
+        }
+        if (footY > PanelPixels.y - 96f) Debug.LogWarning("ComboPauseMenu: content (" + footY + " px) reaches the footer; enlarge PanelPixels.");
+    }
+
+    private void DoShowGoals()
+    {
+        ComboLevelController lc = ComboLevelController.Instance;
+        if (lc == null) return;
+        if (!lc.CanShowGoals(out string reason)) { SetFooter(reason, FooterWarn, 3f); return; }
+        Close();
+        lc.ShowGoals();
     }
 
     private void DoNextChart()
@@ -438,10 +573,7 @@ public class ComboPauseMenu : MonoBehaviour
         {
             levelFooter = Instantiate(footerText, footerText.transform.parent);
             levelFooter.name = "LevelFooter";
-            var r = (RectTransform)levelFooter.transform;
-            r.anchoredPosition = new Vector2(r.anchoredPosition.x, -690f);   // the menu is 720 px tall
-            r.sizeDelta = new Vector2(r.sizeDelta.x, 30f);
-            levelFooter.fontSize = 24;
+            levelFooter.fontSize = 32;
             levelFooter.alignment = TextAnchor.MiddleRight;
             levelFooter.color = new Color(0.35f, 0.9f, 1f);
         }

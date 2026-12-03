@@ -32,10 +32,18 @@ public class ComboTrainer : MonoBehaviour
     public bool showWorldReadout = true;
     [Tooltip("Debug panel visibility; toggled with F1.")]
     public bool showDebug = false;
-    [Tooltip("Relative to the owner (player rig root).")]
+    [Tooltip("Unused since the headset panel is placed by WorldPanelPosition / WorldPanelSize (kept so the serialized scenes stay valid).")]
     public Vector3 readoutLocalPosition = new Vector3(1.04f, 1.95f, 2.24f);
-    [Tooltip("Scale of the whole world-space readout (kept small and up-right so it does not cover the HUD or the targets).")]
+    [Tooltip("Unused (see WorldPanelSize); kept so the serialized scenes stay valid.")]
     public float readoutScale = 0.43f;
+
+    /// <summary>
+    /// Headset panel (rig-local, metres): 14 resources in two columns plus one progression line, 0.04 m text (about 3 cm letters
+    /// at 2.3 m). Right of the stage cards, above the targets, left of the door hint; also read by the layout audit.
+    /// </summary>
+    public static readonly Vector3 WorldPanelPosition = new Vector3(1.0f, 1.95f, 2.3f);
+    public static readonly Vector2 WorldPanelSize = new Vector2(0.70f, 0.50f);
+    private const float WorldFont = 0.42f;   // TMP size units (1 = 0.1 m): about 0.05 m line pitch, 3 cm letters
     public float readoutRefreshInterval = 0.1f;
 
     private InputAction fire, water, earth, air, whiff, ultimate, reset, enemyHit, xrHit, xrCycle, nextChart, prevTarget, nextTarget, toggleDebug, stick, cycleSeq, stickClick;
@@ -47,7 +55,7 @@ public class ComboTrainer : MonoBehaviour
     private readonly System.Collections.Generic.List<ComboTarget> candidates = new System.Collections.Generic.List<ComboTarget>();
     private GameObject worldPanel;
     private string lastUltimate = "(none yet)";
-    private TextMeshPro worldText;
+    private TextMeshPro worldLeft, worldRight, worldLine;
     private float nextRefresh;
     private readonly StringBuilder sb = new StringBuilder(512);
 
@@ -62,6 +70,9 @@ public class ComboTrainer : MonoBehaviour
         "Enter/Space close reveal | Enter skip sandbox\n" +
         "Pause menu: Next Chart, Restart, sliders, Quit\n" +
         "K debug: clear next threshold | Home reset\n" +
+        "Levels: J complete level | Home restart course\n" +
+        "Levels: Enter / click on the open door\n" +
+        "F5 score screen preview | Enter: skip the tally\n" +
         "L debug lure | M mute music\n" +
         "E enemy hits you (ignored)\n" +
         "VR: R-trigger hit | R-A element\n" +
@@ -69,6 +80,7 @@ public class ComboTrainer : MonoBehaviour
 
     private void Awake()
     {
+        ComboScoreScreen.Ensure();   // F5 preview works in every scene that has the combo system
         if (progression == null) progression = FindAnyObjectByType<ComboProgression>();
         if (lures == null) lures = FindAnyObjectByType<ComboLureSpawner>();
         if (tracker == null) tracker = FindAnyObjectByType<ComboTracker>();
@@ -194,7 +206,8 @@ public class ComboTrainer : MonoBehaviour
     public void SetShowDebug(bool on)
     {
         showDebug = on;
-        if (worldPanel != null) worldPanel.SetActive(showDebug);
+        if (worldPanel != null) worldPanel.SetActive(showDebug && ComboHints.Headset);
+        nextRefresh = 0f;
     }
     private void OnChartLoaded(ChartData data) { selected = null; SelectDefault(); }
 
@@ -332,10 +345,54 @@ public class ComboTrainer : MonoBehaviour
             selectedIsLure = false; selected = null; // the lure expired: back to the default target
             SelectDefault();
         }
-        if (!showDebug || !showWorldReadout || Time.unscaledTime < nextRefresh) return;
+        // one readout at a time: with a tracked headset (real or simulated) only the world panel, otherwise only the OnGUI overlay
+        bool wantWorld = showDebug && showWorldReadout && ComboHints.Headset;
+        if (worldPanel != null && worldPanel.activeSelf != wantWorld) worldPanel.SetActive(wantWorld);
+        if (!wantWorld || Time.unscaledTime < nextRefresh) return;
         nextRefresh = Time.unscaledTime + readoutRefreshInterval;
-        if (worldText == null) BuildWorldReadout();
-        if (worldText != null) worldText.text = BuildText();
+        if (worldLeft == null) BuildWorldReadout();
+        if (worldLeft != null) FillWorldPanel();
+    }
+
+    // Short labels for the headset panel (the OnGUI overlay keeps the long names)
+    private static string ShortName(ResourceId id)
+    {
+        switch (id)
+        {
+            case ResourceId.MaxCombo: return "Max combo";
+            case ResourceId.UltimateMeter: return "Ultimate %";
+            case ResourceId.DamageDealt: return "Damage";
+            case ResourceId.HitsLanded: return "Hits";
+            case ResourceId.PerfectHits: return "Perfect";
+            case ResourceId.ComboMultiplier: return "Multiplier";
+            case ResourceId.UltimatesUsed: return "Ultimates";
+            case ResourceId.FireCharge: return "Fire";
+            case ResourceId.WaterCharge: return "Water";
+            case ResourceId.EarthCharge: return "Earth";
+            case ResourceId.AirCharge: return "Air";
+            case ResourceId.SequencesCompleted: return "Sequences";
+            default: return id.ToString();
+        }
+    }
+
+    private void FillWorldPanel()
+    {
+        if (resources == null) return;
+        var left = new StringBuilder(); var right = new StringBuilder();
+        int i = 0;
+        foreach (ResourceId id in resources.All)
+        {
+            float v = resources.Get(id);
+            string val = id == ResourceId.ComboMultiplier ? "x" + v.ToString("F1")
+                       : v.ToString(Mathf.Approximately(v, Mathf.Round(v)) ? "F0" : "F1");
+            (i < 7 ? left : right).Append(ShortName(id)).Append(": ").Append(val).Append('\n');
+            i++;
+        }
+        worldLeft.text = left.ToString();
+        worldRight.text = right.ToString();
+        worldLine.text = progression != null
+            ? "Mastery " + progression.ClearedCount + "/" + progression.ThresholdCount + "  |  " + progression.Stage
+            : "";
     }
 
 
@@ -394,6 +451,28 @@ public class ComboTrainer : MonoBehaviour
         return sb.ToString();
     }
 
+    private TextMeshPro MakeWorldText(Transform parent, string name, Vector2 pos, Vector2 size, TextAlignmentOptions align, Color c)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        var t = go.AddComponent<TextMeshPro>();
+        if (TMP_Settings.instance == null || TMP_Settings.defaultFontAsset == null)
+        {
+            // TMP Essential Resources are not imported in this project: build a font from the built-in one.
+            Font f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (f != null) t.font = TMP_FontAsset.CreateFontAsset(f);
+        }
+        t.fontSize = WorldFont;
+        t.enableAutoSizing = false;
+        t.alignment = align;
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.overflowMode = TextOverflowModes.Overflow;
+        t.color = c;
+        t.rectTransform.sizeDelta = size;
+        return t;
+    }
+
     private void BuildWorldReadout()
     {
         Transform parent = owner != null ? owner.transform : transform;
@@ -401,34 +480,37 @@ public class ComboTrainer : MonoBehaviour
         worldPanel = panel;
         panel.SetActive(false);
         panel.transform.SetParent(parent, false);
-        panel.transform.localPosition = readoutLocalPosition;
-        panel.transform.localScale = Vector3.one * readoutScale;
+        panel.transform.localPosition = WorldPanelPosition;
+        panel.transform.localScale = Vector3.one;
         panel.transform.localRotation = Quaternion.identity; // faces the player looking along +Z
         ComboHeightAdjust.Follow(panel.transform);
 
-        worldText = panel.AddComponent<TextMeshPro>();
-        if (TMP_Settings.instance == null || TMP_Settings.defaultFontAsset == null)
-        {
-            // TMP Essential Resources are not imported in this project: build a font from the built-in one.
-            Font f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (f != null) worldText.font = TMP_FontAsset.CreateFontAsset(f);
-        }
-        worldText.fontSize = 0.28f;
-        worldText.alignment = TextAlignmentOptions.TopLeft;
-        worldText.textWrappingMode = TextWrappingModes.NoWrap;
-        worldText.color = Color.white;
-        worldText.rectTransform.sizeDelta = new Vector2(1.3f, 1.1f);
+        float w = WorldPanelSize.x, h = WorldPanelSize.y, col = (w - 0.06f) * 0.5f, rows = 0.36f;
+        worldLeft = MakeWorldText(panel.transform, "Left", new Vector2(-w * 0.5f + 0.03f + col * 0.5f, h * 0.5f - 0.03f - rows * 0.5f),
+                                  new Vector2(col, rows), TextAlignmentOptions.TopLeft, Color.white);
+        worldRight = MakeWorldText(panel.transform, "Right", new Vector2(0.03f + col * 0.5f, h * 0.5f - 0.03f - rows * 0.5f),
+                                   new Vector2(col, rows), TextAlignmentOptions.TopLeft, Color.white);
+        worldLine = MakeWorldText(panel.transform, "Progress", new Vector2(0f, -h * 0.5f + 0.055f),
+                                  new Vector2(w - 0.06f, 0.06f), TextAlignmentOptions.Center, new Color(1f, 0.82f, 0.2f));
 
         Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
         if (sh != null)
         {
             GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(bg.GetComponent<Collider>());
+            bg.name = "Background";
             bg.transform.SetParent(panel.transform, false);
             bg.transform.localPosition = new Vector3(0f, 0f, 0.02f);
-            bg.transform.localScale = new Vector3(1.4f, 1.2f, 1f);
+            bg.transform.localScale = new Vector3(w, h, 1f);
             var m = new Material(sh);
-            m.SetColor("_BaseColor", new Color(0f, 0f, 0f, 1f));
+            m.SetColor("_BaseColor", new Color(0.02f, 0.03f, 0.07f, 0.8f));   // dark, semi-transparent
+            m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = 2990;   // before the (3000) TextMeshPro text, so the text is never covered by it
             bg.GetComponent<Renderer>().sharedMaterial = m;
         }
         panel.SetActive(true);
@@ -436,7 +518,7 @@ public class ComboTrainer : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!showDebug || tracker == null || meter == null) return;
+        if (!showDebug || ComboHints.Headset || tracker == null || meter == null) return;   // laptop only: the headset has the world panel
         string text = BuildText();
         const float width = 380f, pad = 6f, lineHeight = 15f;
         float height = lineHeight * (text.Split('\n').Length + 1) + pad * 2f;

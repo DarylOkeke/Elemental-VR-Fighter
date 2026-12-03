@@ -136,6 +136,7 @@ public class ComboHUD : MonoBehaviour
         }
         PickTickGlyph();
         listDirty = true;
+        ComboScoreScreen.OnLiquidated += OnLiquidated;
 
         lastCombo = tracker.CurrentCombo;
         SetAlpha(judgementText, 0f); SetAlpha(missText, 0f);
@@ -147,6 +148,7 @@ public class ComboHUD : MonoBehaviour
 
     private void OnDisable()
     {
+        ComboScoreScreen.OnLiquidated -= OnLiquidated;
         if (progression != null) { progression.OnLockedAttempt -= OnLockedAttempt; progression.OnLockedMessage -= OnLockedMessage; }
         if (tracker != null) tracker.OnComboChanged -= OnComboChanged;
         if (judge != null) { judge.OnJudged -= OnJudged; judge.OnMiss -= OnMiss; }
@@ -230,9 +232,54 @@ public class ComboHUD : MonoBehaviour
 
     private void OnSequenceCompleted(ChartSequence seq) { completedSeq = seq; completeT = 0f; }
 
+    // ---- "LIQUIDATED" flash on the ultimate bar and the charge bars (after the score screen consumed the leftovers)
+    private readonly System.Collections.Generic.List<Text> liquidTexts = new System.Collections.Generic.List<Text>();
+    private float liquidT = 99f;
+    private const float LiquidSeconds = 1.6f;
+
+    private void OnLiquidated()
+    {
+        if (liquidTexts.Count == 0)
+        {
+            var bars = new System.Collections.Generic.List<RectTransform>();
+            if (ultimateFill != null && ultimateFill.parent != null) bars.Add((RectTransform)ultimateFill.parent);
+            if (chargeFills != null)
+                foreach (RectTransform f in chargeFills) if (f != null && f.parent != null) bars.Add((RectTransform)f.parent);
+            foreach (RectTransform bar in bars)
+            {
+                var go = new GameObject("LiquidatedFlash", typeof(RectTransform));
+                go.transform.SetParent(bar, false);
+                var r = (RectTransform)go.transform;
+                r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
+                var t = go.AddComponent<Text>();
+                t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
+                t.resizeTextForBestFit = true; t.resizeTextMinSize = 8; t.resizeTextMaxSize = 22;
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+                t.text = "LIQUIDATED"; t.raycastTarget = false;
+                liquidTexts.Add(t);
+            }
+        }
+        liquidT = 0f;
+    }
+
+    private void UpdateLiquidated()
+    {
+        if (liquidTexts.Count == 0) return;
+        liquidT += Time.unscaledDeltaTime;
+        float a = liquidT >= LiquidSeconds ? 0f : Mathf.Clamp01((LiquidSeconds - liquidT) / 0.5f) * (0.6f + 0.4f * Mathf.Sin(liquidT * 24f));
+        foreach (Text t in liquidTexts)
+        {
+            if (t == null) continue;
+            t.color = new Color(1f, 0.82f, 0.2f, a);
+            t.gameObject.SetActive(a > 0.01f);
+        }
+    }
+
     private void Update()
     {
         if (tracker == null) return;
+        UpdateLiquidated();
         UpdateCombo();
         UpdatePopups();
         UpdateUltimate();
