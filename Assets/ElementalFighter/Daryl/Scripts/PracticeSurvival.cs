@@ -23,8 +23,7 @@ public sealed class PracticeSurvival
     readonly RaycastHit[] sweptHits = new RaycastHit[16];
     readonly Transform[] sparks = new Transform[5];
     GameObject mage;
-    Animation mageAnimation;
-    string mageClip;
+    readonly System.Collections.Generic.List<Mesh> mageMeshes = new();
     Transform charge;
     System.Random rhythm;
     Vector3 destination;
@@ -97,7 +96,6 @@ public sealed class PracticeSurvival
         previousTarget = player;
         velocity = Vector3.zero;
         TryShowMage();
-        AnimateMage("Idle");
         StepAway(player);
     }
 
@@ -112,7 +110,6 @@ public sealed class PracticeSurvival
         windingUp = true;
         castStarted = Time.time;
         castDuration = hard ? Vary(.48f, .72f) : Vary(.63f, .93f);
-        AnimateMage("Spellcast_Shoot", true);
         return castDuration;
     }
 
@@ -152,7 +149,6 @@ public sealed class PracticeSurvival
         }
 
         // leave a readable launch window: the rival plants its feet while charging
-        Vector3 beforeMove = rival.position;
         if (!windingUp)
             rival.position = Vector3.MoveTowards(rival.position, destination, dt * (hard ? 3.3f : 2.55f));
         Vector3 facing = rival.position - target;
@@ -162,15 +158,6 @@ public sealed class PracticeSurvival
             Quaternion look = Quaternion.LookRotation(facing);
             float load = windingUp ? Mathf.InverseLerp(castStarted, castStarted + castDuration, Time.time) : 0f;
             rival.rotation = look * Quaternion.Euler(-12f * load, 16f * load, 0f);
-        }
-
-        if (!windingUp && mage != null)
-        {
-            float strafe = Vector3.Dot(rival.position - beforeMove, mage.transform.right);
-            if (Mathf.Abs(strafe) > .001f)
-                AnimateMage(strafe < 0f ? "Running_Strafe_Left" : "Running_Strafe_Right");
-            else
-                AnimateMage("Idle");
         }
 
         if (windingUp)
@@ -250,7 +237,6 @@ public sealed class PracticeSurvival
         rival.SetPositionAndRotation(home, homeRotation);
         destination = home;
         if (mage != null) mage.SetActive(false);
-        mageClip = null;
         wardFlashUntil = 0f;
         for (int i = 0; i < original.Length; i++)
             original[i].enabled = originalVisible[i];
@@ -258,59 +244,111 @@ public sealed class PracticeSurvival
 
     void TryShowMage()
     {
-        if (mage == null)
-        {
-            var asset = Resources.Load<GameObject>(MageAsset);
-            if (asset == null) return;
-            mage = Object.Instantiate(asset, rival, false);
-            mage.name = "Survival fire mage";
-            mage.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            foreach (var collider in mage.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
-            foreach (var animator in mage.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
-            var meshes = mage.GetComponentsInChildren<Renderer>();
-            if (meshes.Length == 0) { Object.Destroy(mage); mage = null; return; }
-            Bounds bounds = meshes[0].bounds;
-            foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
-            if (bounds.size.y < .01f) { Object.Destroy(mage); mage = null; return; }
-            float scale = 1.85f / bounds.size.y;
-            mage.transform.localScale *= scale;
-            Vector3 center = rival.InverseTransformPoint(bounds.center);
-            mage.transform.localPosition -= center * scale;
-            mage.transform.localPosition += Vector3.down * .075f;
-            SetUpMageClips();
-        }
-        mage.SetActive(true);
-        foreach (var mesh in original) mesh.enabled = false;
+        if (mage == null) mage = BuildMage();
+        bool useMage = mage != null;
+        if (useMage) mage.SetActive(true);
+        for (int i = 0; i < original.Length; i++)
+            original[i].enabled = !useMage && originalVisible[i];
     }
 
-    void SetUpMageClips()
+    GameObject BuildMage()
     {
-        var clips = Resources.LoadAll<AnimationClip>(MageAsset);
-        foreach (var clip in clips)
+        var asset = Resources.Load<GameObject>(MageAsset);
+        if (asset == null) return null;
+
+        var holder = new GameObject("Survival fire mage");
+        holder.transform.SetParent(rival, false);
+        var model = Object.Instantiate(asset, holder.transform, false);
+        model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        foreach (var collider in model.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+        foreach (var animator in model.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
+        foreach (var animation in model.GetComponentsInChildren<Animation>(true))
         {
-            if (!clip.legacy) continue;
-            foreach (string name in new[] { "Idle", "Running_Strafe_Left", "Running_Strafe_Right", "Spellcast_Shoot" })
+            animation.Stop();
+            animation.enabled = false;
+        }
+
+        var material = Resources.Load<Material>("PracticeArt/SurvivalMageMaterial");
+        if (material == null || material.shader == null || !material.shader.isSupported) material = ember;
+        Bounds bounds = default;
+        bool foundMesh = false;
+
+        // bake the pose so the on-screen model does not depend on animated skin bounds
+        foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (!skin.gameObject.activeInHierarchy || skin.sharedMesh == null) continue;
+            var mesh = new Mesh();
+            try { skin.BakeMesh(mesh, false); }
+            catch (UnityException)
             {
-                if (!clip.name.EndsWith(name, System.StringComparison.OrdinalIgnoreCase)) continue;
-                if (mageAnimation == null)
-                {
-                    mageAnimation = mage.GetComponent<Animation>();
-                    if (mageAnimation == null) mageAnimation = mage.AddComponent<Animation>();
-                    mageAnimation.playAutomatically = false;
-                }
-                if (mageAnimation.GetClip(name) == null) mageAnimation.AddClip(clip, name);
-                mageAnimation[name].wrapMode = name == "Spellcast_Shoot" ? WrapMode.Once : WrapMode.Loop;
-                break;
+                Object.Destroy(mesh);
+                continue;
+            }
+            mesh.RecalculateBounds();
+            if (mesh.vertexCount == 0 || mesh.subMeshCount == 0 || mesh.bounds.size.sqrMagnitude <= 0f)
+            {
+                Object.Destroy(mesh);
+                continue;
+            }
+            mageMeshes.Add(mesh);
+            var piece = new GameObject(skin.name + " mesh");
+            piece.transform.SetParent(skin.transform, false);
+            piece.AddComponent<MeshFilter>().sharedMesh = mesh;
+            piece.AddComponent<MeshRenderer>();
+        }
+        foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true)) skin.enabled = false;
+
+        foreach (var filter in model.GetComponentsInChildren<MeshFilter>())
+        {
+            var mesh = filter.sharedMesh;
+            var renderer = filter.GetComponent<MeshRenderer>();
+            if (renderer == null || mesh == null || mesh.vertexCount == 0 || mesh.subMeshCount == 0) continue;
+
+            filter.gameObject.layer = rival.gameObject.layer;
+            var materials = new Material[mesh.subMeshCount];
+            for (int i = 0; i < materials.Length; i++) materials[i] = material;
+            renderer.sharedMaterials = materials;
+            renderer.enabled = true;
+            renderer.forceRenderingOff = false;
+
+            Bounds local = mesh.bounds;
+            var toHolder = holder.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = local.center + Vector3.Scale(local.extents,
+                    new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                Vector3 point = toHolder.MultiplyPoint3x4(corner);
+                if (float.IsNaN(point.sqrMagnitude) || float.IsInfinity(point.sqrMagnitude))
+                    return DiscardMage(holder);
+                if (foundMesh) bounds.Encapsulate(point);
+                else { bounds = new Bounds(point, Vector3.zero); foundMesh = true; }
             }
         }
+
+        float height = bounds.size.y;
+        if (!foundMesh || height < .001f || bounds.size.x < height * .08f ||
+            Mathf.Max(bounds.size.x, bounds.size.z) > height * 4f)
+            return DiscardMage(holder);
+
+        float scale = 1.85f / height;
+        holder.transform.localScale = Vector3.one * scale;
+        Vector3 feet = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) * scale;
+        holder.transform.localPosition = Vector3.down - feet;
+        return holder;
     }
 
-    void AnimateMage(string clip, bool rewind = false)
+    GameObject DiscardMage(GameObject holder)
     {
-        if (mageAnimation == null || mageAnimation.GetClip(clip) == null || (mageClip == clip && !rewind)) return;
-        mageClip = clip;
-        if (rewind) mageAnimation[clip].time = 0f;
-        mageAnimation.CrossFade(clip, .08f);
+        holder.SetActive(false);
+        Object.Destroy(holder);
+        ReleaseMageMeshes();
+        return null;
+    }
+
+    void ReleaseMageMeshes()
+    {
+        foreach (var mesh in mageMeshes) Object.Destroy(mesh);
+        mageMeshes.Clear();
     }
 
     static Vector3 WardPoint(float index, float radius)
@@ -363,5 +401,6 @@ public sealed class PracticeSurvival
         Object.Destroy(fireball);
         Object.Destroy(ward);
         if (mage != null) Object.Destroy(mage);
+        ReleaseMageMeshes();
     }
 }
