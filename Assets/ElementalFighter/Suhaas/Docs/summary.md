@@ -447,6 +447,37 @@ F6 sample achievement + highlight toast (nothing recorded), F7 dumps both lists 
 ### Audit
 `Achievement toast | 2.15 m | az -9.5..9.5 | el 10.1..13.7 | PASS`, `Highlight toast | 2.12 m | az -8.9..8.9 | el 6.2..9.9 | PASS`, `Achievements / Highlights panel (modal) | 2.20 m | az -15.3..15.3 | el -6.9..11.8 | PASS*`; 0 WARN in ComboTest and the three levels. The toasts share the "stage" group with the cards (never visible together, enforced at runtime).
 
+## Inter-session saves (Part 7B)
+
+Files: `ComboSave.cs` (static `ComboSave`, `ComboSaveData`, `ComboLevelBest`, `ComboSettingsData`, hidden `ComboSaveDriver`), `ComboStartCard.cs`, `ComboSavedTag.cs`, `Editor/ComboSaveMenu.cs`; changed: `ComboSession` (bests, highest level, `ApplySave` / `FillSave` / `EraseProgress`), `ComboSettings` (now stored in the save), `ComboHints.ShowControllerHints`, `ComboLevelController` (start card first, autosave on score screen close), `ComboPauseMenu` (footer line, blocked while the start card is open), `ComboPointer.Highlight`, `ComboHighlightData.session`, `ComboLayoutAudit`, `ComboTrainer` (F1 help).
+
+### Save file
+`Application.persistentDataPath/evf_combo_save.json` (JsonUtility, works on Quest without permissions; in the editor on Windows: `%USERPROFILE%/AppData/LocalLow/<company>/<product>/`). Fields: `version` (1), `savedAtUtc`, `sessionCount`, `totalPlaySeconds`, `highestLevelReached` (1..3), `courseClearedCount` (mastery thresholds cleared when the next level starts: 0 / 2 / 4), `cumulativeScore` (lifetime sum of every finished level's total, replays included), `levels[3]` (`bestRank` -1..4, `rankLetter`, `bestRankPoints`, `bestScore`, `bestActiveSeconds`, `objectivesMet[4]`), `achievements[]` (`ComboAchievementData`, merged by id with the default six), `highlights[]` (newest 30, with the `session` number they were recorded in), `settings` (`tolerance`, `master`, `music`, `sfx`, `height`, `showControllerHints`, `hasValues`, `migratedPrefs`).
+
+### Safe writing and loading
+Write `evf_combo_save.tmp`, read it back and verify it parses, then `File.Replace(tmp, json, bak)` (fallback copy / move where Replace is missing), so `evf_combo_save.bak` is always the previous good file. All IO is in try / catch with a `[ComboSave]` warning. Load: no file -> new save (a lone .bak is restored); unreadable, empty or unknown version -> copy to `.corrupt`, try the .bak, else new save. A bad file is never overwritten before a successful read, and a failed write leaves the old file untouched.
+
+### Autosave
+`ComboSave.RequestSave(reason)` only marks the save dirty; the driver writes at most once per second and never while `ComboLevelLoader.Loading`. Triggers: a finished level (stats recorded) and the score screen closing, an achievement unlocking, a settings slider released (and the other settings changes), session start (sessionCount + 1), `OnApplicationPause(true)` (Quest sleep), focus loss and quit (these write at once). A small green "Saved" tag shows for 1.5 s (low centre, 0.3 x 0.07 m, `ComboSavedTag`, not for pause / focus / quit); the pause menu footer has "Saved 3 min ago - session 4".
+
+### What loads
+`ComboSave` loads before the first scene (BeforeSceneLoad) and calls `ComboSession.ApplySave` (bests, highest level, lifetime score, achievements, highlights) and `ComboSettings` (audio, height; tolerance when the scene's `ComboTuning` exists; hints). Old PlayerPrefs values (`EVF.combo.*`) are copied once if the save has no settings, then `migratedPrefs` is set and PlayerPrefs are not used any more (the old keys are left in place, unused).
+
+### Start card
+`ComboStartCard`: once per session in the first level scene when the save has progress (highest level > 1, any achievement, any best rank). 1.0 x 0.54 m at 2.1 m, modal, game held, the level intro card waits for it. "Welcome back - Level 2: Tides", "Best ranks: L1 A, L2 -, L3 -", "Achievements 3/6". Continue loads the highest level through `ComboLevelLoader.Load` (carry-over prepared); New game shows "Erase your save?" with Yes / No (No is highlighted, Esc / right B = No); Yes calls `ComboSave.Erase()` (progress, bests, achievements, highlights and files deleted, settings kept, new empty file written) and `LoadCourseStart()`. Mouse, Up / Down + Enter and the headset laser work. No progress -> no card.
+
+### Home vs New game
+Home / a scene opened directly / a level restart only reset the run (`ComboSession.Reset` / `PrepareLevel`); achievements, bests, settings and saved highlights stay. A restart removes only the highlights recorded in the current session for that level and later ones. Only New game (and Tools > Suhaas > Delete save file) erases.
+
+### Keys and menus
+F8: logs path, size and last save time and shows a "Saved to ..." line (laptop only, OnGUI); listed in F1. Tools > Suhaas > Open save folder / Delete save file / Log save file.
+
+### Audit
+`Start card (modal) | 2.10 m | az -13..13 | el -5..10 | PASS*`, `Saved tag | 2.21 m | az -4..4 | el -19..-18 | PASS`; 0 WARN in ComboTest and the three levels.
+
+### How to test
+Play a level to the end (J, Enter, Enter) and look at the JSON via Tools > Suhaas > Log save file. Press Play again in a level scene: the Welcome back card appears. Corrupt the .json by hand: the console warns and the .bak is used. Delete the save to start new.
+
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
 

@@ -21,6 +21,7 @@ public class ComboHighlightData
     public string judgement;
     public string sequence;
     public int weight;               // ranks the "best" highlight of a level
+    public int session;              // save session number it was recorded in (older sessions are never dropped by a restart)
 }
 
 /// <summary>
@@ -179,6 +180,7 @@ public class ComboHighlights : MonoBehaviour
             sequence = sequence ?? "",
         };
         h.weight = Weight(type, h.comboLength);
+        h.session = ComboSave.SessionCount;
         ComboSession.AddHighlight(h);
     }
 }

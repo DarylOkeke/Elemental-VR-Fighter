@@ -178,6 +178,17 @@ public static class ComboLayoutAudit
             pn.MustRead = true; pn.IsHud = true; pn.Central = true; pn.Modal = true; pn.Note = "1.2 x 0.75 m, opened from the pause menu (game paused)";
             list.Add(pn);
         }
+        {
+            // part 7B: the "Welcome back" start card (modal, once per session) and the small "Saved" tag in the HUD corner
+            Element sc = MakePanel("Start card (modal)", ComboStartCard.LocalPosition, Quaternion.identity,
+                                   ComboStartCard.CardPixels.x * ComboStartCard.CardScale, ComboStartCard.CardPixels.y * ComboStartCard.CardScale);
+            sc.MustRead = true; sc.IsHud = true; sc.Central = true; sc.Modal = true; sc.Note = "1.0 x 0.54 m, once per session, game held while open";
+            list.Add(sc);
+            Element st = MakePanel("Saved tag", ComboSavedTag.LocalPosition, Quaternion.identity,
+                                   ComboSavedTag.Pixels.x * ComboSavedTag.Scale, ComboSavedTag.Pixels.y * ComboSavedTag.Scale);
+            st.MustRead = true; st.IsHud = true; st.Note = "0.3 x 0.07 m, 1.5 s, low centre below the health HUD, blocks nothing";
+            list.Add(st);
+        }
         ComboDoor door = Object.FindAnyObjectByType<ComboDoor>();
         if (door != null)
         {

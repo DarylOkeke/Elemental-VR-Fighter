@@ -73,7 +73,7 @@ public class ComboTrainer : MonoBehaviour
         "Levels: J complete level | Home restart course\n" +
         "Levels: Enter / click on the open door\n" +
         "F5 score screen preview | Enter: skip the tally\n" +
-        "F6 toast preview | F7 dump achievements/highlights\n" +
+        "F6 toast preview | F7 dump achievements/highlights | F8 save path\n" +
         "L debug lure | M mute music\n" +
         "E enemy hits you (ignored)\n" +
         "VR: R-trigger hit | R-A element\n" +

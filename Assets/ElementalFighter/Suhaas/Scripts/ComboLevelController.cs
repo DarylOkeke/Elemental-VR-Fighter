@@ -141,7 +141,8 @@ public class ComboLevelController : MonoBehaviour
             door.KeyAllowed = () => progression == null || progression.Stage == ProgressionStage.Idle;
         }
 
-        OpenIntro(true);
+        if (ComboStartCard.Claim()) introDeferred = true;   // the "Welcome back" card comes first
+        else OpenIntro(true);
         ComboFade.FadeIn(ComboLevelLoader.FadeSeconds);
     }
 
@@ -250,8 +251,11 @@ public class ComboLevelController : MonoBehaviour
 
     // ---------------------------------------------------------------- completion
 
+    private bool introDeferred;
+
     private void Update()
     {
+        if (introDeferred && !ComboStartCard.IsOpen && !ComboStartCard.Waiting) { introDeferred = false; OpenIntro(true); }
         UpdateIntro();
         UpdateCard();
         if (IntroOpen || ComboPause.IsPaused) return;
@@ -332,7 +336,7 @@ public class ComboLevelController : MonoBehaviour
             Stats.liquidationBonus = ComboLiquidation.Total(Stats);
         }
         ComboSession.StoreLevelStats(Stats);
-        ComboSession.RecordRank(def.levelIndex, Stats.rank);
+        ComboSession.RecordLevel(Stats);
         scoreScreen.ShowLevel(Stats, ComboSession.BestRank(def.levelIndex), def.levelIndex >= ComboSession.LevelCount);
     }
 
@@ -340,6 +344,7 @@ public class ComboLevelController : MonoBehaviour
     {
         if (!waitingForScreen || ScoreScreenClosed || Stats == null) return;   // also fires for F5 previews: ignored
         ScoreScreenClosed = true;
+        ComboSave.RequestSave("level");
         if (OnScoreScreenClosed != null) OnScoreScreenClosed(Stats);
         if (door != null) door.SetOpen(def.levelIndex >= ComboSession.LevelCount ? "PLAY AGAIN" : "NEXT LEVEL");
     }

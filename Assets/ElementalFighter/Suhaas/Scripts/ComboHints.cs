@@ -29,21 +29,16 @@ public static class ComboHints
     /// <summary>Hint above an open level door (hover).</summary>
     public static string DoorHint { get { return Headset ? "Point and press the trigger" : "Click or press Enter"; } }
 
-    private const string HintsKey = "EVF.combo.hints";
-    private static int hintsOn = -1;
-
-    /// <summary>Pause-menu toggle "Show controller hints" (default on, saved in PlayerPrefs).</summary>
+    /// <summary>Pause-menu toggle "Show controller hints" (default on, stored in the save file).</summary>
     public static bool ShowControllerHints
     {
-        get
-        {
-            if (hintsOn < 0) hintsOn = UnityEngine.PlayerPrefs.GetInt(HintsKey, 1);
-            return hintsOn != 0;
-        }
+        get { return ComboSave.Data.settings.showControllerHints; }
         set
         {
-            hintsOn = value ? 1 : 0;
-            UnityEngine.PlayerPrefs.SetInt(HintsKey, hintsOn);
+            if (ComboSave.Data.settings.showControllerHints == value) return;
+            ComboSave.Data.settings.showControllerHints = value;
+            ComboSave.Data.settings.hasValues = true;
+            ComboSave.RequestSave("settings");
         }
     }
 

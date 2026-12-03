@@ -97,6 +97,9 @@ public class ComboPointer : MonoBehaviour
         RefreshHighlights();
     }
 
+    /// <summary>Moves the keyboard / laser highlight to a widget (the start card puts it on the safe button).</summary>
+    public void Highlight(ComboMenuWidget w) { if (Active && w != null) { Highlighted = w; RefreshHighlights(); } }
+
     public void End()
     {
         Active = false;

@@ -51,7 +51,19 @@ public static class ComboSession
     public static bool CourseComplete { get; set; }
 
     public static readonly string[] LevelNames = { "Embers", "Tides", "Storm" };
-    private static readonly int[] bestRank = { -1, -1, -1 };
+    // part 7B: bests, highest level and lifetime score come from / go to the save file (ComboSave)
+    private static ComboLevelBest[] levelBests = NewBests();
+    public static int HighestLevelReached { get; private set; } = 1;
+    public static float LifetimeScore { get; private set; }
+
+    private static ComboLevelBest[] NewBests()
+    {
+        var b = new ComboLevelBest[LevelCount];
+        for (int i = 0; i < LevelCount; i++) b[i] = new ComboLevelBest { level = i + 1 };
+        return b;
+    }
+
+    public static ComboLevelBest BestOf(int level) { return level >= 1 && level <= LevelCount ? levelBests[level - 1] : null; }
 
     /// <summary>Cumulative score: level scores + objective points + liquidation bonuses of the finished levels.</summary>
     public static float TotalScore { get { return Sum(s => s.LevelTotal); } }
@@ -62,11 +74,79 @@ public static class ComboSession
     public static float CourseRankPoints { get { return Sum(s => s.rankPoints) / LevelCount; } }
     public static int CourseRank { get { return ComboRank.FromPoints(CourseRankPoints); } }
 
-    /// <summary>Best rank reached per level in this session (-1 = none). Session only, kept across Reset().</summary>
-    public static int BestRank(int level) { return level >= 1 && level <= LevelCount ? bestRank[level - 1] : -1; }
+    /// <summary>Best rank reached per level (-1 = none). Saved; kept across Reset().</summary>
+    public static int BestRank(int level) { return level >= 1 && level <= LevelCount ? levelBests[level - 1].bestRank : -1; }
     public static void RecordRank(int level, int rank)
     {
-        if (level >= 1 && level <= LevelCount && rank > bestRank[level - 1]) bestRank[level - 1] = rank;
+        if (level >= 1 && level <= LevelCount && rank > levelBests[level - 1].bestRank)
+        {
+            levelBests[level - 1].bestRank = rank;
+            levelBests[level - 1].rankLetter = ComboRank.Letter(rank);
+        }
+    }
+
+    /// <summary>A finished level: updates the per-level bests, the highest level reached and the lifetime score.</summary>
+    public static void RecordLevel(ComboLevelStats st)
+    {
+        if (st == null || st.levelIndex < 1 || st.levelIndex > LevelCount) return;
+        ComboLevelBest b = levelBests[st.levelIndex - 1];
+        RecordRank(st.levelIndex, st.rank);
+        if (st.rankPoints > b.bestRankPoints) b.bestRankPoints = st.rankPoints;
+        if (st.LevelTotal > b.bestScore) b.bestScore = st.LevelTotal;
+        if (st.activeSeconds > 0f && (b.bestActiveSeconds <= 0f || st.activeSeconds < b.bestActiveSeconds)) b.bestActiveSeconds = st.activeSeconds;
+        if (b.objectivesMet == null || b.objectivesMet.Length < 4) b.objectivesMet = new bool[4];
+        if (st.objectives != null)
+            for (int i = 0; i < st.objectives.Length && i < b.objectivesMet.Length; i++) if (st.objectives[i].passed) b.objectivesMet[i] = true;
+        LifetimeScore += st.LevelTotal;
+        HighestLevelReached = Mathf.Max(HighestLevelReached, Mathf.Min(st.levelIndex + 1, LevelCount));
+        ComboSave.RequestSave("level");
+    }
+
+    // ---------------------------------------------------------------- part 7B: save file <-> session
+
+    public static void ApplySave(ComboSaveData d)
+    {
+        if (d == null) return;
+        HighestLevelReached = Mathf.Clamp(d.highestLevelReached, 1, LevelCount);
+        LifetimeScore = d.cumulativeScore;
+        levelBests = NewBests();
+        if (d.levels != null)
+            foreach (ComboLevelBest b in d.levels)
+                if (b != null && b.level >= 1 && b.level <= LevelCount)
+                {
+                    if (b.objectivesMet == null || b.objectivesMet.Length < 4) b.objectivesMet = new bool[4];
+                    levelBests[b.level - 1] = b;
+                }
+        // achievements: the default six, with the saved state copied over by id (a changed list never breaks an old save)
+        achievements = ComboAchievements.CreateDefaults();
+        if (d.achievements != null)
+            foreach (ComboAchievementData saved in d.achievements)
+                for (int i = 0; i < achievements.Length; i++)
+                    if (saved != null && achievements[i].id == saved.id) { saved.title = achievements[i].title; saved.description = achievements[i].description; saved.progressLabel = achievements[i].progressLabel; saved.goal = achievements[i].goal; achievements[i] = saved; }
+        highlights.Clear(); bestHighlights.Clear(); highlightCounts.Clear();
+        if (d.highlights != null) foreach (ComboHighlightData h in d.highlights) if (h != null) highlights.Add(h);
+        while (highlights.Count > MaxHighlights) highlights.RemoveAt(0);
+    }
+
+    public static void FillSave(ComboSaveData d)
+    {
+        d.highestLevelReached = HighestLevelReached;
+        d.courseClearedCount = StartCountFor(HighestLevelReached);
+        d.cumulativeScore = LifetimeScore;
+        d.levels = new ComboLevelBest[LevelCount];
+        for (int i = 0; i < LevelCount; i++) d.levels[i] = levelBests[i];
+        d.achievements = Achievements;
+        d.highlights = highlights.ToArray();
+    }
+
+    /// <summary>"New game": progress back to nothing (the settings are handled by ComboSave).</summary>
+    public static void EraseProgress()
+    {
+        levelBests = NewBests();
+        HighestLevelReached = 1; LifetimeScore = 0f;
+        achievements = null;
+        highlights.Clear(); bestHighlights.Clear(); highlightCounts.Clear();
+        Reset();
     }
     public static int TotalHits { get { return (int)Sum(s => s.hits); } }
     public static int TotalPerfectHits { get { return (int)Sum(s => s.perfectHits); } }
@@ -127,7 +207,8 @@ public static class ComboSession
     /// <summary>A level (re)start: highlights of that level and of later ones are dropped; achievements are kept.</summary>
     private static void DropHighlightsFrom(int level)
     {
-        highlights.RemoveAll(h => h.level >= level);
+        int session = ComboSave.SessionCount;       // highlights saved by an earlier session stay
+        highlights.RemoveAll(h => h.level >= level && h.session == session);
         foreach (int k in new List<int>(bestHighlights.Keys)) if (k >= level) bestHighlights.Remove(k);
         foreach (int k in new List<int>(highlightCounts.Keys)) if (k >= level) highlightCounts.Remove(k);
     }
@@ -149,8 +230,7 @@ public static class ComboSession
     {
         for (int i = 0; i < stats.Length; i++) stats[i] = null;
         CurrentLevel = 1; ClearedCount = 0; Pending = false; CourseComplete = false;
-        achievements = null;                          // both lists start empty again
-        highlights.Clear(); bestHighlights.Clear(); highlightCounts.Clear();
+        // part 7B: Home / a scene opened directly only reset the run; achievements, highlights and bests stay (saved)
     }
 
     /// <summary>Called by the loader before a level scene is loaded: that level (and later ones) start from their carry-over.</summary>
@@ -184,7 +264,7 @@ public static class ComboSession
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
-        Reset(); for (int i = 0; i < bestRank.Length; i++) bestRank[i] = -1;
+        Reset(); levelBests = NewBests(); HighestLevelReached = 1; LifetimeScore = 0f; achievements = null; highlights.Clear(); bestHighlights.Clear(); highlightCounts.Clear();
         AchievementUnlocked = null; HighlightRecorded = null;
     }
 }

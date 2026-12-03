@@ -187,6 +187,7 @@ public class ComboPauseMenu : MonoBehaviour
     private void OnPauseKey(InputAction.CallbackContext c)
     {
         // Esc / left Y inside an achievements or highlights panel go back to the menu, they do not close it
+        if (ComboStartCard.IsOpen) return;                       // the start card owns the screen
         if (ComboCollectionsPanel.IsOpen) { if (panels != null) panels.Close(); return; }
         Toggle();
     }
@@ -198,10 +199,11 @@ public class ComboPauseMenu : MonoBehaviour
     public void Open()
     {
         EnsureReady();
-        if (IsOpen || canvasRoot == null) return;
+        if (IsOpen || canvasRoot == null || ComboStartCard.IsOpen) return;
         EnsureGoalsButton();
         EnsureCollectionButtons();
         UpdateLevelFooter();
+        UpdateSaveFooter();
         BuildWidgetList();
         ApplyLayout();
         Place();
@@ -613,7 +615,24 @@ public class ComboPauseMenu : MonoBehaviour
     }
 
     // Level scenes: an extra line under the footer, "Level 2/3 - Tides".
-    private Text levelFooter;
+    private Text levelFooter, saveFooter;
+
+    // part 7B: "Saved 3 min ago - session 4" on the left of the level footer row
+    private void UpdateSaveFooter()
+    {
+        if (footerText == null) return;
+        if (saveFooter == null)
+        {
+            saveFooter = Instantiate(footerText, footerText.transform.parent);
+            saveFooter.name = "SaveFooter";
+            saveFooter.fontSize = 32;
+            saveFooter.alignment = TextAnchor.MiddleLeft;
+            saveFooter.color = new Color(0.7f, 0.9f, 0.75f);
+            Row((RectTransform)saveFooter.transform, 40f, PanelPixels.y - 52f, 800f, 40f);
+        }
+        saveFooter.gameObject.SetActive(true);
+        saveFooter.text = ComboSave.StatusLine;
+    }
 
     private void UpdateLevelFooter()
     {
