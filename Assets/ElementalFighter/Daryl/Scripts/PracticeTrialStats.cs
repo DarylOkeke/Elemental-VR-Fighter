@@ -14,6 +14,7 @@ public sealed class PracticeTrialStats
     public const float MaxStamina = 100f;
     public const float DashCost = 40f;
     public const float Duration = 30f;
+    public const int CountdownStart = 5;
     public const int DodgeGoal = 4;
     private const float RecoveryDelay = 1f;
     private const float RecoveryPerSecond = 22f;
@@ -58,6 +59,15 @@ public sealed class PracticeTrialStats
         Reset();
         Result = PracticeTrialResult.Running;
     }
+
+    public int CountdownSecond(float previousTime)
+    {
+        if (!IsRunning || !(TimeLeft > 0f) || TimeLeft > CountdownStart) return 0;
+        int second = (int)Math.Ceiling(TimeLeft);
+        // if a frame skips a number, play only the one currently on screen
+        return previousTime > second ? second : 0;
+    }
+
 
     public void Tick(float deltaTime)
     {

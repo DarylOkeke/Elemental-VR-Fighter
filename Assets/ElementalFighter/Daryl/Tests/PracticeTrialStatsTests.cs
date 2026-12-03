@@ -91,4 +91,60 @@ public class PracticeTrialStatsTests
         Assert.IsFalse(trial.TryUseKit(true));
         Assert.IsFalse(trial.TryBlock());
     }
+
+    [Test]
+    public void CountdownCrossesFiveDistinctNumbersWithoutRepeatedFrames()
+    {
+        var trial = new PracticeTrialStats();
+        trial.StartRun();
+        Assert.That(AdvanceCountdown(trial, 24.7f), Is.Zero);
+        for (int second = 5; second >= 1; second--)
+        {
+            Assert.That(AdvanceCountdown(trial, .4f), Is.EqualTo(second));
+            Assert.That(AdvanceCountdown(trial, .6f), Is.Zero);
+            Assert.That(trial.CountdownSecond(trial.TimeLeft), Is.Zero);
+        }
+        Assert.That(AdvanceCountdown(trial, 1f), Is.Zero);
+        Assert.That(trial.Result, Is.EqualTo(PracticeTrialResult.TimedOut));
+    }
+
+    [Test]
+    public void SkippedFramesNeverQueueEarlierTicks()
+    {
+        var trial = new PracticeTrialStats();
+        trial.StartRun();
+        Assert.That(AdvanceCountdown(trial, 27.6f), Is.EqualTo(3));
+        Assert.That(AdvanceCountdown(trial, .2f), Is.Zero);
+        Assert.That(AdvanceCountdown(trial, .3f), Is.EqualTo(2));
+        Assert.That(AdvanceCountdown(trial, 10f), Is.Zero);
+    }
+
+    [Test]
+    public void CountdownStopsWhenResetClearedOrKnockedOut()
+    {
+        var trial = new PracticeTrialStats();
+        trial.StartRun();
+        Assert.That(AdvanceCountdown(trial, 25.2f), Is.EqualTo(5));
+        trial.Reset();
+        Assert.That(trial.CountdownSecond(10f), Is.Zero);
+
+        trial.StartRun();
+        Assert.That(AdvanceCountdown(trial, 25.2f), Is.EqualTo(5));
+        for (int i = 0; i < PracticeTrialStats.DodgeGoal; i++) trial.RecordDodge();
+        Assert.That(AdvanceCountdown(trial, 1f), Is.Zero);
+        Assert.That(trial.CountdownSecond(10f), Is.Zero);
+
+        trial.StartRun();
+        Assert.That(AdvanceCountdown(trial, 25.2f), Is.EqualTo(5));
+        trial.RecordKO();
+        Assert.That(AdvanceCountdown(trial, 1f), Is.Zero);
+        Assert.That(trial.CountdownSecond(10f), Is.Zero);
+    }
+
+    static int AdvanceCountdown(PracticeTrialStats trial, float seconds)
+    {
+        float previous = trial.TimeLeft;
+        trial.Tick(seconds);
+        return trial.CountdownSecond(previous);
+    }
 }

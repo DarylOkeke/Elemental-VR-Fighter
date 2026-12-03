@@ -49,7 +49,6 @@ public class PracticeArena : MonoBehaviour
     GameObject healthHud;
     Text lessonSign;
     PracticeFighterHud fighterHud;
-    const float LowTimeThreshold = 5f;
     float trialIntroUntil;
     float fighterCueUntil;
     string fighterCue;
@@ -397,6 +396,7 @@ public class PracticeArena : MonoBehaviour
     {
         StopAllCoroutines();
         trial.Reset();
+        feedback?.StopCountdown();
         survival?.Reset();
         attacking = false;
         watchingDash = false;
@@ -580,7 +580,11 @@ public class PracticeArena : MonoBehaviour
 
     void UpdateTrial()
     {
-        if (!trial.IsRunning) return;
+        if (!trial.IsRunning)
+        {
+            feedback.StopCountdown();
+            return;
+        }
         float previousTime = trial.TimeLeft;
         trial.Tick(Time.deltaTime);
         if (TrialEnded())
@@ -590,12 +594,13 @@ public class PracticeArena : MonoBehaviour
             survival.StopEffects();
             shotInFlight = attacking = false;
             dummyStatus = "Time expired";
+            feedback.StopCountdown();
             feedback.Warn(dummy.transform.position);
             return;
         }
 
-        if (previousTime > LowTimeThreshold && IsLowTime())
-            feedback.Countdown(rig.position + Vector3.up);
+        int countdownSecond = trial.CountdownSecond(previousTime);
+        if (countdownSecond != 0) feedback.Countdown(countdownSecond);
 
         Vector3 target = bodyCollider.bounds.center;
         survival.Tick(target, Time.deltaTime, shotInFlight);
@@ -614,7 +619,7 @@ public class PracticeArena : MonoBehaviour
         return trial.Result != PracticeTrialResult.Ready && !trial.IsRunning;
     }
 
-    bool IsLowTime() => trial.IsRunning && trial.TimeLeft <= LowTimeThreshold;
+    bool IsLowTime() => trial.IsRunning && trial.TimeLeft <= PracticeTrialStats.CountdownStart;
 
     string TrialLine()
     {
@@ -948,7 +953,11 @@ public class PracticeArena : MonoBehaviour
                 float before = health.CurrentHealth;
                 bodyHurtbox.ApplyHit(hitDamage, impact);
                 trial.RecordHit(before - health.CurrentHealth);
-                if (!health.IsAlive) trial.RecordKO();
+                if (!health.IsAlive)
+                {
+                    trial.RecordKO();
+                    feedback.StopCountdown();
+                }
                 feedback.Hit(impact);
                 landed = true;
                 break;
@@ -979,6 +988,7 @@ public class PracticeArena : MonoBehaviour
             if (clearedShot)
             {
                 trial.RecordDodge();
+                if (!trial.IsRunning) feedback.StopCountdown();
                 FighterCue("FOCUS +1");
                 records.Observe(false, false, trial.Result == PracticeTrialResult.Cleared, trial.Dodges);
                 feedback.Confirm(dummy.transform.position);

@@ -3,7 +3,7 @@
 The original draft stays on `daryl/practice-reset-hud` (draft PR #4). Use this separate follow-up branch for the checks below. Main is not the practice demo. On a Windows lab workstation, clone to its local drive rather than an EWS network folder:
 
 ```powershell
-git clone --single-branch --branch daryl/practice-lab-followup https://github.com/DarylOkeke/Elemental-VR-Fighter.git Elemental-Practice-Lab
+git clone --single-branch --branch daryl/survival-countdown https://github.com/DarylOkeke/Elemental-VR-Fighter.git Elemental-Practice-Lab
 cd Elemental-Practice-Lab
 git rev-parse --short HEAD
 New-Item -ItemType File .elemental-lab
@@ -15,9 +15,9 @@ For a standalone Quest build: switch this clone to Android with Android Build Su
 
 ## Go/no-go in the headset
 
-1. Look around and confirm tracking. Press **right B at Welcome** to skip for a quick smoke test. Face the dummy, press **left X**, stand still, and verify 100ΓåÆ75. Right A dashes. Right B resets. Hold right B for just over one second to exit a stuck lesson. Record ten seconds and replay the headset view plus mic before a full take.
+1. Look around and confirm tracking. Press **right B at Welcome** to skip for a quick smoke test. Face the dummy, press **left X**, stand still, and verify 100╬ô├Ñ├å75. Right A dashes. Right B resets. Hold right B for just over one second to exit a stuck lesson. Record ten seconds and replay the headset view plus mic before a full take.
 2. If the latest branch imports or runs poorly, keep its working tree and use a separate clean copy at `505d372` for the earlier training/survival build or `f606d6f` for the simplest headset fixture. Report the first red Console error or a short video of the exact input and response. Never change main to make a lab build work.
-3. Once the basics work, follow PracticeRoomDesign.md. Film clean takes per system before assembling 2ΓÇô4 minutes. Suggested cut: ~40s guide, ~40s movement and console, ~50s survival, ~55s targets, ~35s trophies and persistence. If a feature doesn't work, leave its point off and use backed-up evidence honestly. Show or name stats and distinguish body damage from networking.
+3. Once the basics work, follow PracticeRoomDesign.md. Film clean takes per system before assembling 2╬ô├ç├┤4 minutes. Suggested cut: ~40s guide, ~40s movement and console, ~50s survival, ~55s targets, ~35s trophies and persistence. If a feature doesn't work, leave its point off and use backed-up evidence honestly. Show or name stats and distinguish body damage from networking.
 4. In Unity's Play Mode Test Runner without an active XR display, `PracticeArenaSmokeTests` checks the authored station prefabs and the desktop guided hit, heal, side dodge and completion. The smoke tests compile; they have not yet run in the full Editor. The five trial-model and 12 record-model assertions ran outside Play Mode. The prior Link build reached the tutorial on Quest; this revision's headset behavior and the standalone APK still need verification.
 
 Do not approve a merge, publish the unlisted video or submit Canvas until the exact package is reviewed. For the final write-up, use actual video times, disclose assistance as required by the course, and name anyone sharing a story. See the separate point ledger for planned claims, not awarded points.
@@ -38,4 +38,4 @@ Use **right A** to dash in the current left-stick direction. In free practice, p
 
 ### Survival take
 
-Start with **Standard**. The rival sidesteps and pauses to charge a bright fire ring. Let one fireball hit, hit right grip to repair, then hold left grip through another to show the open ice Ward and **BLOCKED** with no health lost. For a scored dodge, wait for the fireball to leave the rival, hold the left stick sideways, and press right A. **Hard** keeps the same goal and resources but throws faster fireballs with shorter tells and gaps. At five seconds left, the timer turns amber and a short countdown tone plays once. The basic tutorial still uses the original dummy shot.
+Start with **Standard**. The rival sidesteps and pauses to charge a bright fire ring. Let one fireball hit, hit right grip to repair, then hold left grip through another to show the open ice Ward and **BLOCKED** with no health lost. For a scored dodge, wait for the fireball to leave the rival, hold the left stick sideways, and press right A. **Hard** keeps the same goal and resources but throws faster fireballs with shorter tells and gaps. In the final five seconds, the timer turns amber and five rising ticks mark 5, 4, 3, 2, and 1. The cue stops when the run ends or is reset. The basic tutorial still uses the original dummy shot.

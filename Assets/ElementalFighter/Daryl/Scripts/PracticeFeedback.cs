@@ -7,6 +7,7 @@ public sealed class PracticeFeedback
     readonly AudioClip confirm;
     readonly AudioClip warning;
     readonly AudioClip countdown;
+    readonly AudioSource countdownAudio;
     readonly AudioClip hit;
     readonly AudioClip heal;
     readonly Material particleMaterial;
@@ -53,17 +54,33 @@ public sealed class PracticeFeedback
         gemRenderer.enabled = false;
         confirm = Tone("Practice confirm", 580, 820, .12f);
         warning = Tone("Practice warning", 310, 430, .23f);
-        countdown = Tone("Survival low time", 690, 490, .22f);
+        countdown = Tone("Survival countdown tick", 740, 760, .16f);
+        countdownAudio = effects.AddComponent<AudioSource>();
+        countdownAudio.playOnAwake = false;
+        countdownAudio.spatialBlend = 0f;
+        countdownAudio.volume = .75f;
+        countdownAudio.clip = countdown;
         hit = Tone("Practice hit", 190, 90, .18f);
         heal = Tone("Practice heal", 450, 940, .32f);
     }
 
     public void Confirm(Vector3 point) => Play(confirm, point, new Color(.25f, .92f, .77f));
-    public void Countdown(Vector3 point) => Play(countdown, point, new Color(1f, .72f, .32f));
     public void Warn(Vector3 point) => Play(warning, point, new Color(1f, .63f, .22f));
     public void Hit(Vector3 point) => Play(hit, point, new Color(1f, .34f, .3f));
 
     public void Heal(Vector3 point) => Play(heal, point, new Color(.35f, 1f, .62f));
+
+    public void Countdown(int second)
+    {
+        countdownAudio.pitch = 1f + (PracticeTrialStats.CountdownStart - second) * .17f;
+        countdownAudio.Play();
+    }
+
+    public void StopCountdown()
+    {
+        if (countdownAudio.isPlaying) countdownAudio.Stop();
+    }
+
 
     void Play(AudioClip clip, Vector3 point, Color color)
     {
@@ -123,6 +140,7 @@ public sealed class PracticeFeedback
 
     public void Dispose()
     {
+        StopCountdown();
         Object.Destroy(confirm);
         Object.Destroy(warning);
         Object.Destroy(countdown);
