@@ -7,24 +7,24 @@ The practice room teaches the same movement and health logic as the arena withou
 | Welcome | Begin and skip only | Player starts the lesson |
 | Dash | Directional dash and countdown | Finish a real dash and move at least 0.25 m |
 | Read a hit | Dummy, HP bar, test shot | Stand still; one shot hits the body hurtbox and HP falls from 100 to 75 |
-| Reset | Reset button | Return to spawn with full HP and no cooldown |
-| Dodge drill | Safe practice shot with dash and reset | Dash after the projectile launches and make it miss |
+| Heal | One tutorial repair kit | Restore 75 to 100 HP with right grip without moving the rig |
+| Dodge drill | Shot, side dash and optional retry | Move sideways out of the live round's path after launch |
 | Free practice | All practice controls | Repeat freely |
 
 ## Controls
-- Quest: right A starts/fires, left X dashes, right B skips/resets.
-- Desktop: H starts/fires, Space dashes, R skips/resets. Use the visible buttons instead if the Game view does not have keyboard focus. Free practice also has WASD and the B hurtbox overlay.
+- Quest: right A starts/fires or enters free practice, left X dashes in the left-stick direction (forward at neutral), right grip uses the tutorial kit, and right B skips/resets.
+- Desktop: H starts/fires, Space dashes, Left/Right Arrow + Space side-dashes, M uses a kit, and R skips/resets. Use the visible buttons instead if the Game view does not have keyboard focus. Free practice also has WASD and the B hurtbox overlay.
 
 ## Evidence checklist
 - Tutorial Progression (1): start at Welcome, show the locked controls, then record the staged reveals and instructions.
-- Pop-up Content (first tier candidate): record the dash, dummy and reset signs on first reveal. Show their locations, not only the UI text.
-- Threshold Content (candidate): actual movement, confirmed damage and a successful reset reveal different controls or stages. Confirm the grader accepts these milestone conditions before tallying.
-- Sandbox Content (candidate): the reset unlocks the drill, but its success requires dodging a live shot. Show both separately.
+- Pop-up Content (first tier candidate): record the dash, dummy and repair prompts on first reveal. Show the trigger for each reveal, not only the UI text.
+- Threshold Content (candidate): actual movement, confirmed damage and using the tutorial kit reveal different controls or stages. Confirm the grader accepts these milestone conditions before tallying.
+- Sandbox Content (candidate): the kit unlocks the drill, but its success requires dodging a live shot. Show both separately.
 - Error Content (candidate): early dash, early shot, early reset, dash on cooldown, and a second shot during flight are separate checks with recovery guidance. Only count distinct errors actually captured.
 - Constant Velocity Motion Scheme and Restart Option: show straight-line travel and real reset in headset. The health readout by itself is not a Resource Content point. No PvP, collision-content, Death, or modality claims from this fixture.
 
 ## Headset smoke
-Open PracticeArena in the separate Android profile. Confirm tracking and readable signs first. Take one hit and hold on 75 HP, reset, then dodge only after launch. Test the free-practice skip separately after restarting the scene. Do not replace the team scene or publish a practice build as the team game.
+Open PracticeArena in the separate Android profile. Confirm tracking and readable signs first. Take one hit and hold on 75 HP, use a kit without moving, then dodge sideways after launch and show the completion card. Test the free-practice skip separately after restarting the scene. Do not replace the team scene or publish a practice build as the team game.
 
 ## Survival drill
 
@@ -92,3 +92,7 @@ For the feedback row, use direct confirmations for Begin, Dash, Manual Shot, Res
 You can hold right B for a little over one second to leave a lesson and go straight to free practice (Escape on desktop). A point-blank shot is rejected rather than treating a ray that starts inside the hurtbox as a clean miss. The sound cues are spatial and audible across the room, with a softer falloff beyond the lane.
 
 Either poke the Save/Load buttons or use the controller fallback outside a trial: click the right stick for the records panel, A to save, B to load. The right-stick click still trades Focus during a live trial. Only physical pokes count toward Poke Content.
+
+### Headset feedback pass
+
+The practice HUD sits farther out and to the left, so the shot lane stays clear. The hit cue remains immediate. The tutorial uses one short card near eye level instead of placing text behind the dummy. It advances when the action succeeds and holds the final card until the player enters free practice. A missed shot scores only if the player dashes after launch and clears its path laterally. A forward dash alone does not count.
