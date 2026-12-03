@@ -478,6 +478,41 @@ F8: logs path, size and last save time and shows a "Saved to ..." line (laptop o
 ### How to test
 Play a level to the end (J, Enter, Enter) and look at the JSON via Tools > Suhaas > Log save file. Press Play again in a level scene: the Welcome back card appears. Corrupt the .json by hand: the console warns and the .bak is used. Delete the save to start new.
 
+## Expressive dummy face (Part 8)
+
+Files: `ComboFace.cs` (`FaceExpression` struct, `FaceExpressionId`, `FaceMaterials`, `ComboFace`), `ComboFaceSpawner.cs`, `Editor/ComboFaceBuilder.cs`, `Prefabs/Suhaas_DummyFace.prefab` (+ `Prefabs/Materials/Face_*.mat`, unlit URP); changed: `ComboAchievements.Ensure` (adds the spawner), `ComboTrainer` (F1: "Face: <name>" line and the F9 help line), `ComboLayoutAudit`. Nothing under Giovanni / Daryl and no scene was edited: `ComboFaceSpawner` finds `DummyTarget` at start and instantiates the prefab as its child (editor: the prefab asset; player build or missing prefab: the same hierarchy built in code).
+
+### The face
+Primitives and LineRenderers only: dark outline + squashed-sphere head plate (1.4 x 0.9 m, plate colour = tint), a neck cylinder to the dummy cube, two eyes (white sphere, dark pupil, squashed by `eyeOpen`; drawn happy-arc / X marks as 5-7 point lines), two brows (capsules with their own angle and height), a 17-point mouth LineRenderer (smile / frown / flat / open "O" / wobble / smirk skew), a sweat drop (sphere + 45 degree cube). One `FaceExpression` struct (eyeOpenL/R, eyeSize, pupilScale, browAngleL/R, browHeightL/R, mouthCurve, mouthOpen, mouthWidth, mouthSkew, mouthWobble, shake, bounce, sweat, mark, tint) lerps to the target with `1 - exp(-dt / 0.14)`. Idle life: blink every 2-5 s (0.14 s), pupils follow the camera within +-0.07 m, breathing bob, yaw-only billboard. Placed 1.35 m above the dummy centre (head plate y 1.9..2.8, cube untouched). Reactions are driven only by existing events; if the tracker, meter, lure spawner or level controller is missing (ComboTest) that trigger is skipped. Time is scaled time, so the face freezes while paused. It hides while a stage card is up (intro, reveal, sandbox, score, start card) because those cards sit in the same part of the view.
+
+### Expressions (11)
+Neutral, Smug (one brow up, lazy eyes, smirk), Ouch (small wince, warm tint), Big Pain (eyes squeezed, mouth open, red, shake), Worried (brows up and together, frown, sweat), Terrified (huge eyes, tiny pupils, wobbling mouth, shake, sweat, pale green), Nervous (sweat, wobbly smile), Shock (wide eyes, round open mouth), Laugh (closed happy arcs, big open grin, bounce), Defeated (X eyes, drooping mouth, grey), Sly (quick one-brow look for a spawned lure).
+
+### Triggers
+| Event | Expression | Duration | Priority |
+|---|---|---|---|
+| level complete (`OnLevelCompleted`) | Defeated | held (new scene / course reset clears it) | 100 |
+| ultimate activated | Shock + gasp | 1.0 s | 80 |
+| hit, Perfect | Big Pain + grunt, tint flash by element | 0.7 s | 70 |
+| lure taken | Laugh + chuckle | 1.2 s | 60 |
+| hit, Good | Ouch | 0.45 s | 50 |
+| hit, Late | Ouch | 0.3 s | 45 |
+| combo >= 10 | Terrified | while it lasts | 40 (held) |
+| combo >= 5 | Worried | while it lasts | 35 (held) |
+| level start (face created with a level controller) / combo reset after 3+ | Smug | 1.5 s / 1.2 s | 30 |
+| lure spawned | Sly | 0.6 s | 25 |
+| ultimate meter full, not used | Nervous | held | 20 |
+A timed reaction replaces the current one only if its priority is equal or higher; the face shows whichever of the timed and held reactions has the higher priority. Element tint flash: Fire orange, Water blue, Earth brown, Air white (decays in 0.25 s). Sounds: short procedural grunt / chuckle / gasp through `ComboAudio.SfxVolume` x 0.45.
+
+### Readability (standing head (0, 1.6, 0), dummy 7.5 m away in all four scenes)
+Plate 1.4 m wide: 2 x atan(0.7 / 7.5) = 10.7 degrees; with the outline (1.5 m) the audit measures az -6..6 = 11 degrees, el 2..9. Same numbers in ComboTest, Level1, Level2 and Level3 (identical dummy placement). The 8 degree requirement needs 1.05 m; the face is 1.4 m.
+
+### Debug and test
+F9 cycles every expression (a floating name label under the face while previewing; after the last one it switches off); F1 panel shows "Face: <name>" (PREVIEW while F9 is on). Tools > Suhaas > Build dummy face prefab rebuilds the prefab. To test: play a level, Enter to start, hit with 1-4 (Ouch / Big Pain), J (Defeated), L (lure), F9 for the list.
+
+### Audit
+`Dummy face | 7.54 m | az -6..6 | el 2..9 | PASS` (group "stage": it hides while a stage card is shown); 0 WARN in all four scenes.
+
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
 

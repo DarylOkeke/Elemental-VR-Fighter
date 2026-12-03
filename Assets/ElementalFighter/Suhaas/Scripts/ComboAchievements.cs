@@ -45,6 +45,7 @@ public class ComboAchievements : MonoBehaviour
         if (FindAnyObjectByType<ComboHighlights>() == null) host.AddComponent<ComboHighlights>();
         if (FindAnyObjectByType<ComboToasts>() == null) host.AddComponent<ComboToasts>();
         if (FindAnyObjectByType<ComboCollectionsPanel>() == null) host.AddComponent<ComboCollectionsPanel>();
+        if (FindAnyObjectByType<ComboFaceSpawner>() == null) host.AddComponent<ComboFaceSpawner>();
         if (FindAnyObjectByType<ComboSavedTag>() == null) host.AddComponent<ComboSavedTag>();
         if (FindAnyObjectByType<ComboStartCard>() == null) host.AddComponent<ComboStartCard>();
     }

@@ -74,6 +74,7 @@ public class ComboTrainer : MonoBehaviour
         "Levels: Enter / click on the open door\n" +
         "F5 score screen preview | Enter: skip the tally\n" +
         "F6 toast preview | F7 dump achievements/highlights | F8 save path\n" +
+        "F9 cycle dummy face expressions\n" +
         "L debug lure | M mute music\n" +
         "E enemy hits you (ignored)\n" +
         "VR: R-trigger hit | R-A element\n" +
@@ -438,6 +439,7 @@ public class ComboTrainer : MonoBehaviour
         if (judge != null) sb.Append("  (misses ").Append(judge.MissCount).Append(')');
         sb.Append('\n');
         sb.Append("Element: ").Append(currentElement).Append('\n');
+        sb.Append("Face: ").Append(ComboFace.CurrentName).Append('\n');
         sb.Append("Selected target: ");
         if (selected != null) sb.Append('#').Append(selected.index + 1).Append(' ').Append(selected.label).Append(" (index ").Append(selected.index).Append(')');
         else sb.Append('-');

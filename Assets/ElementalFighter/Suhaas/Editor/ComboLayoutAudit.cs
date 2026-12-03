@@ -220,6 +220,14 @@ public static class ComboLayoutAudit
 
         GameObject dummy = GameObject.Find("Enemy_DummyTarget");
         if (dummy != null) { Element e = MakeDisc("Dummy target", rig.InverseTransformPoint(dummy.transform.position), 0.5f); list.Add(e); }
+        if (dummy != null)
+        {
+            // part 8: the expressive face on its head plate above the dummy (yaw-only billboard towards the player)
+            Element fe = MakePanel("Dummy face", rig.InverseTransformPoint(dummy.transform.position + ComboFaceSpawner.FaceOffset), Quaternion.identity,
+                                   ComboFace.PlateWidth + 0.1f, ComboFace.PlateHeight + 0.1f);
+            fe.Group = "stage"; fe.Note = "steps aside while a stage card is up; head plate 1.5 x 1.0 m above the dummy cube, at the dummy's distance; angular width = az range";
+            list.Add(fe);
+        }
 
         ComboSequenceRunner runner = Object.FindAnyObjectByType<ComboSequenceRunner>();
         if (runner != null)
