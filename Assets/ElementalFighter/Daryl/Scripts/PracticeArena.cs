@@ -219,6 +219,7 @@ public class PracticeArena : MonoBehaviour
         comfort.Initialize(view, headset, observer);
         if (headset)
         {
+            gameObject.AddComponent<PracticeControllerVisuals>().Initialize(trackingSpace);
             console = gameObject.AddComponent<PracticeConsole>();
             console.Initialize(trackingSpace, UseShot, StartTrial, UseReset, SaveRecord, LoadRecord);
             teleport = gameObject.AddComponent<PracticeTeleport>();
@@ -460,7 +461,7 @@ public class PracticeArena : MonoBehaviour
     bool CanDash()
     {
         if (!initialized) return false;
-        if (recordsMenuOpen) return false;
+        if (recordsMenuOpen || (teleport != null && teleport.IsAiming)) return false;
         if (lesson == Lesson.Welcome) return Explain("Start training before you dash.");
         if (lesson == Lesson.TakeHit) return Explain("Stay in the lane for the hit. Press the shot button.");
         if (lesson == Lesson.Heal) return Explain("Use a repair kit before the dodge drill.");

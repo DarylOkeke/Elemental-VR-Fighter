@@ -12,7 +12,7 @@ The practice room teaches the same movement and health logic as the arena withou
 | Free practice | All practice controls | Repeat freely |
 
 ## Controls
-- Quest: right A starts/fires or enters free practice, left X dashes in the left-stick direction (forward at neutral), right grip uses the tutorial kit, and right B skips/resets.
+- Quest: left X starts/fires or enters free practice, right A dashes in the left-stick direction (forward at neutral), right grip uses the tutorial kit, and right B skips/resets.
 - Desktop: H starts/fires, Space dashes, Left/Right Arrow + Space side-dashes, M uses a kit, and R skips/resets. Use the visible buttons instead if the Game view does not have keyboard focus. Free practice also has WASD and the B hurtbox overlay.
 
 ## Evidence checklist
@@ -53,19 +53,19 @@ Record a hit followed by a repair, a Ward block with unchanged HP, and a dash th
 
 ## Quest practice controls
 
-- In free practice, hold the left trigger and aim at the floor. The green landing ring previews where your tracked head will land. Release to move. No move if the ring was absent, tracking was lost, the spot is blocked, or a trial/dash is active. Keep physical play space clear.
-- Click the left stick to toggle comfort mode. A dash briefly dims peripheral vision. Move the right stick up/down while comfort mode is on to adjust effective height within ±0.45 m; head tracking stays live. Dots are attached to the tracking frame, not the camera, so they should stay steady through a virtual dash and shift with movement of the actual headset.
-- Near the left-hand panel at spawn, physically poke **Shot**, **Trial**, or **Reset** using the tracked left controller tip. These use the same action rules as the face buttons. Poke is available in free practice, not active scored trials.
+- In free practice, push the right stick up and aim the right controller at the floor. The green landing ring previews where your tracked head will land. Release to move. No move if the ring was absent, tracking was lost, the spot is blocked, or a trial/dash is active. Keep physical play space clear.
+- Click the left stick to toggle comfort mode. A dash briefly dims peripheral vision. Hold left trigger and move the right stick up/down while comfort mode is on to adjust effective height within ±0.45 m; head tracking stays live. Dots are attached to the tracking frame, not the camera, so they should stay steady through a virtual dash and shift with movement of the actual headset.
+- At the console on the right side of the room, physically poke **Shot**, **Trial**, or **Reset** using the tracked left controller tip. These use the same action rules as the face buttons. Poke is available in free practice, not active scored trials.
 
 Candidates, pending Quest evidence: Teleportation (1), FOV Restriction (1), Height Adjustment (2), Rest-frame Dots (1), Poke Verb Content (three distinct outcomes, 1). Record valid and invalid landing previews, trim in two directions, a dash with and without the vignette, dot behavior through real versus virtual motion, and each poke action. If a Quest control doesn't respond, don't claim its story. The face buttons should still work.
 
 ## Target bay and practice record
 
-Skip or finish training and stay out of a scored run to use the target bay. Teleport into reach of the baton rack, hold the right trigger near the handle to pick it up, and pull back between touches. The five target outcomes are bell swing, rail slide, tether rebound, core fracture, and feeding a new rigidbody orb. The three joints are a hinged bell, a one-axis rail plate, and a spring tether. Do not claim a fixed tether displacement if the recording only shows free drift. All are practice-room props; none changes an opponent or teammate’s code.
+Skip or finish training and stay out of a scored run to use the target bay. Walk or teleport into reach of the baton rack, hold the right trigger near the handle to pick it up, and pull back between touches. The five target outcomes are bell swing, rail slide, tether rebound, core fracture, and feeding a new rigidbody orb. The three joints are a hinged bell, a one-axis rail plate, and a spring tether. Do not claim a fixed tether displacement if the recording only shows free drift. All are practice-room props; none changes an opponent or teammate’s code.
 
 Record each distinct baton action, including the rail staying on one axis and the bell and tether moving only as constrained. Count 5 Hitbox Verbs (2), 3 constraints (1), and the physics orb Copier (1) only after observing them. The five station prefabs each carry the PracticeStationState component and create their training appearance/physics at runtime. Do not count Prefab Content or collision-script tiers unless their additional conditions are met.
 
-The trophy shelf awards one object each for the first Ward block, first Focus trade, and first completed survival run. Save or Load by poking the right-side buttons at spawn (K and L or the desktop buttons). The save contains trophies and best dodge count only; it does not restore the active run. Record the earned trophies, save, leave/relaunch, then use Load to restore the shelf. Achievement Content (three trophies, 2) and Inter-session Saves (3, requires verified Restart Option) are candidates until this works on Quest.
+The trophy shelf awards one object each for the first Ward block, first Focus trade, and first completed survival run. Save or Load by poking the right-side console (K and L or the desktop buttons). The save contains trophies and best dodge count only; it does not restore the active run. Record the earned trophies, save, leave/relaunch, then use Load to restore the shelf. Achievement Content (three trophies, 2) and Inter-session Saves (3, requires verified Restart Option) are candidates until this works on Quest.
 
 Feedback now includes a moving eased world cue in addition to the spatial tone and particle burst. At least three distinct modalities must be captured to support the 2-point multimodal tier; a text label or pulse alone is not a modality. When available, desktop with an already-running OpenXR display can use the same tracked-camera path as Android. Otherwise it still opens the flat spectator camera. Use a Quest APK if hosted-device Link is not configured.
 
@@ -83,15 +83,15 @@ The guided tutorial shows one instruction at a time, advances on a completed act
 | Physical interaction | 5 | At least 3 distinct poke actions 1, 5 held-object strikes 2, 3 working constraints 1, and Copier 1. The optional five-poke tier and controller-velocity mapping are fallback candidates, not included. |
 | Simulation | 7 | Five resources 2, eight named stats on actual stations 3, a destroyed core 1, and three passive station dynamics 1. |
 | Feedback | 8 | Seven distinct audiovisual confirmations 3, four ambient changes 2, three qualifying modalities 2, and rendered outline shader 1. Capture audio; do not count several cues from one affordance as separate affordances. |
-| Learning | 12 | Eight first-use pop-ups 3, staged tutorial 1, three real unlock thresholds 3, five distinct error catches 2, experimental sandbox 1, and three introductions before the corresponding controls appear 2. Verify staff accepts the actual events shown, not just the design. |
+| Learning | 10 | Eight qualifying pop-ups 3, staged tutorial 1, three real unlock thresholds 3, five distinct error catches 2, and experimental sandbox 1. Only count the sideways dodge toward Sandbox, not both Sandbox and a threshold. The 2 Reveal Content points are excluded unless staff accepts the current simultaneous prompt and unlock. |
 | Records and recovery | 6 | Visible trophy rewards 2, relaunch and explicit saved-record restore 3, restart from safe spawn 1. |
-| Candidate ceiling | 44 | No points assumed from the old MP2B rubric, earlier WIP merge, or a shared task without attribution. Real headset evidence, rule interpretation, and attribution may reduce this. |
+| Conservative candidate ceiling | 42 | No points assumed from the old MP2B rubric, earlier WIP merge, or a shared task without attribution. Real headset evidence, rule interpretation, and attribution may reduce this. |
 
 For the feedback row, use direct confirmations for Begin, Dash, Manual Shot, Reset, Start Trial, Kit and Focus Trade. For ambient changes, capture the automatic dummy windup, real damage, cooldown reaching ready and trial timeout; do not use the manual shot windup in both rows. Spatial tone, particle burst and the world cue's eased movement are three modalities, not three affordances. 
 
 You can hold right B for a little over one second to leave a lesson and go straight to free practice (Escape on desktop). A point-blank shot is rejected rather than treating a ray that starts inside the hurtbox as a clean miss. The sound cues are spatial and audible across the room, with a softer falloff beyond the lane.
 
-Either poke the Save/Load buttons or use the controller fallback outside a trial: click the right stick for the records panel, A to save, B to load. The right-stick click still trades Focus during a live trial. Only physical pokes count toward Poke Content.
+Either poke the Save/Load buttons or use the controller fallback outside a trial: click the right stick for the records panel, X to save, B to load. The right-stick click still trades Focus during a live trial. Only physical pokes count toward Poke Content.
 
 ### Headset feedback pass
 
@@ -100,3 +100,9 @@ The practice HUD sits farther out and to the left, so the shot lane stays clear.
 ### Practice dummy art
 
 The cyborg, blaster and foam dart are adapted from Kenney's [Animated Characters Protagonists](https://kenney.nl/assets/animated-characters-protagonists) and [Blaster Kit](https://kenney.nl/assets/blaster-kit), both CC0. I use a static pose and simplified materials in the standalone practice room. The shot starts at the blaster's muzzle and keeps the same hurtbox and scoring rules. These assets are not team combat or a story-point claim.
+
+### Second headset feedback pass
+
+Left stick walks and steers the dash; right A triggers the dash, and left X starts the tutorial or calls a shot. Dodge credit measures the dash's own lateral travel, so walking sideways after a forward dash cannot earn it. Right stick up aims a teleport with the right controller and returning to neutral confirms the last valid ring. Holding left trigger in comfort mode uses the right stick for height instead. Health sits above the action and a green rising HP amount with its own tone distinguishes healing from damage.
+
+After completion, X returns to the practice entrance. The center lane stays open, the left bench anchors the physical targets, and the right console groups poke controls and records. The stations become visible when approached rather than appearing over the tutorial. Tracked ghost controllers provide a reference for reaching, poking and aiming.
