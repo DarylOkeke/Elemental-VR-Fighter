@@ -73,7 +73,7 @@ Feedback now includes a moving eased world cue in addition to the spatial tone a
 
 Bell, Rail, Tether, Core and Feeder are actual prefabs with a visible state component. Named stats: Rings, Swing, Resonance, Rail Travel, Rail Trips, Drive Recovery, Tether Offset, Integrity, Orbs Launched and Refill. Show each claimed value changing, not only its label. Bell resonance, rail drive and feeder refill advance over time on the station component. The core starts at 3 integrity, is destroyed at 0 and has a dedicated silhouette shader. Do not claim Prefab Content (three qualifying interactions per prefab) or the five-collision-scripts tier.
 
-The guided lesson now shows a short introduction before making each new mechanic available. After the first dash, actual damage, and reset, press **A** again to enter the next lesson. The reset unlocks the sandbox; clearing the sandbox separately requires getting out of a live shot path. The first-use signs near teleport access, the left console, the baton rack, the rail, and the feeder supplement the three guided instructions. Signs appear once on approach when you face them. Watch for short recovery messages on early dash, early shot, early reset, cooldown and an overlapping shot request.
+The guided tutorial shows one instruction at a time, advances on a completed action, and leaves its completion card visible until you enter free practice. The first-use signs at teleport access, the left console, the baton rack, the rail, and the feeder are separate from the tutorial.
 
 ## Candidate point ledger (not a grade)
 
@@ -96,3 +96,7 @@ Either poke the Save/Load buttons or use the controller fallback outside a trial
 ### Headset feedback pass
 
 The practice HUD sits farther out and to the left, so the shot lane stays clear. The hit cue remains immediate. The tutorial uses one short card near eye level instead of placing text behind the dummy. It advances when the action succeeds and holds the final card until the player enters free practice. A missed shot scores only if the player dashes after launch and clears its path laterally. A forward dash alone does not count.
+
+### Practice dummy art
+
+The cyborg, blaster and foam dart are adapted from Kenney's [Animated Characters Protagonists](https://kenney.nl/assets/animated-characters-protagonists) and [Blaster Kit](https://kenney.nl/assets/blaster-kit), both CC0. I use a static pose and simplified materials in the standalone practice room. The shot starts at the blaster's muzzle and keeps the same hurtbox and scoring rules. These assets are not team combat or a story-point claim.

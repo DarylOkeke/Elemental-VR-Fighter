@@ -70,8 +70,11 @@ public class PracticeArena : MonoBehaviour
 
     enum Lesson { Welcome, Dash, TakeHit, Heal, Dodge, Complete, Free }
     Lesson lesson;
+    GameObject dummyTarget;
     Renderer dummy;
+    Transform dummyMuzzle;
     Transform shot;
+    bool importedRound;
     LineRenderer outline;
     bool attacking;
     float hitUntil;
@@ -161,11 +164,13 @@ public class PracticeArena : MonoBehaviour
 
         var dummyObject = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         dummyObject.name = "Practice dummy";
+        dummyTarget = dummyObject;
         dummyObject.transform.SetParent(transform, false);
         dummyObject.transform.position = new Vector3(0, 1, 4);
         dummy = dummyObject.GetComponent<Renderer>();
         dummy.material = MakeMaterial(new Color(.95f, .48f, .14f));
         Destroy(dummyObject.GetComponent<Collider>());
+        AddDummyModel(dummyObject.transform);
 
         var shotObject = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         shotObject.name = "Training round";
@@ -174,6 +179,7 @@ public class PracticeArena : MonoBehaviour
         shotObject.GetComponent<Renderer>().material = MakeMaterial(new Color(1, .65f, .2f));
         Destroy(shotObject.GetComponent<Collider>());
         shot = shotObject.transform;
+        AddRoundModel();
         shot.gameObject.SetActive(false);
 
         outline = new GameObject("Body hurtbox outline").AddComponent<LineRenderer>();
@@ -617,7 +623,7 @@ public class PracticeArena : MonoBehaviour
     string VisibleLessonHelp()
     {
         string prompt = LessonHelp();
-        if (lesson == Lesson.Complete || Time.time >= guidanceUntil) return prompt;
+        if (lesson == Lesson.Complete || shotInFlight || Time.time >= guidanceUntil) return prompt;
         int separator = prompt.IndexOf('\n');
         return separator < 0 ? guidance : prompt.Substring(0, separator + 1) + guidance;
     }
@@ -627,7 +633,7 @@ public class PracticeArena : MonoBehaviour
         lesson = value;
         guidanceUntil = 0;
         bool hasDummy = (int)lesson >= (int)Lesson.TakeHit;
-        dummy.gameObject.SetActive(hasDummy);
+        dummyTarget.SetActive(hasDummy);
         if (healthHud != null) healthHud.SetActive(hasDummy);
         lessonSign.transform.parent.gameObject.SetActive(lesson != Lesson.Free);
         lessonSign.text = LessonHelp();
@@ -667,6 +673,73 @@ public class PracticeArena : MonoBehaviour
         return label;
     }
 
+    void AddDummyModel(Transform target)
+    {
+        var source = Resources.Load<GameObject>("PracticeArt/PracticeCyborg");
+        if (source == null) return;
+
+        GameObject model = Instantiate(source, target);
+        model.name = "Training cyborg";
+        model.transform.localPosition = Vector3.down;
+        Vector3 muzzlePoint = model.transform.TransformPoint(new Vector3(.19f, 1.65f, -1f));
+        foreach (var mesh in model.GetComponentsInChildren<Renderer>())
+        {
+            if (!mesh.name.StartsWith("MuzzleMarker")) continue;
+            if (mesh.bounds.center.z > target.position.z)
+                model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            muzzlePoint = mesh.bounds.center;
+            mesh.enabled = false;
+            break;
+        }
+
+        UsePracticeMaterials(model);
+        dummy.enabled = false;
+        var chargeLight = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        chargeLight.name = "Blaster charge light";
+        chargeLight.transform.SetParent(target, false);
+        chargeLight.transform.position = muzzlePoint;
+        chargeLight.transform.localScale = Vector3.one * .08f;
+        Destroy(chargeLight.GetComponent<Collider>());
+        dummy = chargeLight.GetComponent<Renderer>();
+        dummy.material = MakeMaterial(new Color(.95f, .48f, .14f));
+        dummyMuzzle = chargeLight.transform;
+    }
+
+    void AddRoundModel()
+    {
+        var source = Resources.Load<GameObject>("PracticeArt/PracticeDart");
+        if (source == null) return;
+
+        GameObject model = Instantiate(source, shot);
+        shot.localScale = Vector3.one;
+        UsePracticeMaterials(model);
+        shot.GetComponent<Renderer>().enabled = false;
+        importedRound = true;
+    }
+
+    void UsePracticeMaterials(GameObject model)
+    {
+        var materials = new Dictionary<Material, Material>();
+        foreach (var mesh in model.GetComponentsInChildren<Renderer>())
+        {
+            var slots = mesh.sharedMaterials;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                Material source = slots[i];
+                if (source == null) continue;
+                if (!materials.TryGetValue(source, out Material material))
+                {
+                    Color color = source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") :
+                        source.HasProperty("_Color") ? source.GetColor("_Color") : Color.white;
+                    material = MakeMaterial(color);
+                    materials.Add(source, material);
+                }
+                slots[i] = material;
+            }
+            mesh.sharedMaterials = slots;
+        }
+    }
+
     IEnumerator FireShot()
     {
         attacking = true;
@@ -674,7 +747,7 @@ public class PracticeArena : MonoBehaviour
         feedback.Warn(dummy.transform.position);
         dummy.material.color = new Color(1, .75f, .3f);
         yield return new WaitForSeconds(warningTime);
-        shot.position = dummy.transform.position;
+        shot.position = dummyMuzzle != null ? dummyMuzzle.position : dummy.transform.position;
         Vector3 toBody = bodyCollider.bounds.center - shot.position;
         if (toBody.sqrMagnitude < .16f)
         {
@@ -688,7 +761,7 @@ public class PracticeArena : MonoBehaviour
         Vector3 direction = toBody.normalized;
         Vector3 shotOrigin = shot.position;
         Vector3 sideways = Vector3.Cross(Vector3.up, direction).normalized;
-        shot.rotation = Quaternion.FromToRotation(Vector3.up, direction);
+        shot.rotation = importedRound ? Quaternion.LookRotation(-direction) : Quaternion.FromToRotation(Vector3.up, direction);
         shot.gameObject.SetActive(true);
         shotInFlight = true;
         dodgedAfterLaunch = false;
