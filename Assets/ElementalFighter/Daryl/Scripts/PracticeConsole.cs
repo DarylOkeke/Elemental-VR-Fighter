@@ -50,11 +50,12 @@ public sealed class PracticeConsole : MonoBehaviour
         poke = tip.AddComponent<XRPokeInteractor>();
         poke.interactionManager = manager;
         poke.requirePokeFilter = false;
+        poke.keepSelectedTargetValid = false;
         poke.enableUIInteraction = false;
         poke.pokeDepth = .05f;
         poke.pokeWidth = .018f;
         poke.pokeSelectWidth = .024f;
-        poke.pokeHoverRadius = .065f;
+        poke.pokeHoverRadius = .025f;
 
         positionAction = new InputAction(type: InputActionType.Value, binding: "<XRController>{LeftHand}/devicePosition");
         rotationAction = new InputAction(type: InputActionType.Value, binding: "<XRController>{LeftHand}/deviceRotation");
