@@ -162,6 +162,22 @@ public static class ComboLayoutAudit
             e.MustRead = true; e.IsHud = true; e.Central = true; e.Modal = true; e.Note = "1.2 x 0.75 m, modal: nothing else is shown behind it";
             list.Add(e);
         }
+        {
+            // part 7A: unlock / highlight toasts (one at a time; they wait while a stage card, the score card or a menu is up) and the
+            // achievements / highlights viewer (modal, same place as the score card)
+            Element t1 = MakePanel("Achievement toast", ComboToasts.AchievementPosition, Quaternion.identity,
+                                   ComboToasts.AchievementPixels.x * ComboToasts.Scale, ComboToasts.AchievementPixels.y * ComboToasts.Scale);
+            t1.MustRead = true; t1.Central = true; t1.Group = "stage"; t1.Note = "0.7 x 0.14 m, 3 s, waits while a stage card / score card / menu is open";
+            list.Add(t1);
+            Element t2 = MakePanel("Highlight toast", ComboToasts.HighlightPosition, Quaternion.identity,
+                                   ComboToasts.HighlightPixels.x * ComboToasts.Scale, ComboToasts.HighlightPixels.y * ComboToasts.Scale);
+            t2.MustRead = true; t2.Central = true; t2.Group = "stage"; t2.Note = "0.66 x 0.14 m, never together with the achievement toast";
+            list.Add(t2);
+            Element pn = MakePanel("Achievements / Highlights panel (modal)", ComboCollectionsPanel.LocalPosition, Quaternion.identity,
+                                   ComboCollectionsPanel.CardPixels.x * ComboCollectionsPanel.CardScale, ComboCollectionsPanel.CardPixels.y * ComboCollectionsPanel.CardScale);
+            pn.MustRead = true; pn.IsHud = true; pn.Central = true; pn.Modal = true; pn.Note = "1.2 x 0.75 m, opened from the pause menu (game paused)";
+            list.Add(pn);
+        }
         ComboDoor door = Object.FindAnyObjectByType<ComboDoor>();
         if (door != null)
         {

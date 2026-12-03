@@ -52,6 +52,10 @@ public class ComboLevelController : MonoBehaviour
     public ComboLevelStats Stats { get; private set; }
     /// <summary>True while the intro card (or the re-opened goals card) is open; the game is held meanwhile.</summary>
     public bool IntroOpen { get; private set; }
+    /// <summary>Active play time so far (no pauses, intro card, reveals or sandboxes; frozen at completion).</summary>
+    public float ActiveSeconds { get { return activeSeconds; } }
+    /// <summary>True while the intro / goals / LEVEL COMPLETE card is on screen.</summary>
+    public bool CardVisible { get { return card != null && card.activeSelf; } }
     /// <summary>Raised at completion (stats include objectives and rank; the liquidation bonus is added when the score screen opens).</summary>
     public event Action<ComboLevelStats> OnLevelCompleted;
     /// <summary>Raised when the player dismisses the score screen (the door opens right after).</summary>

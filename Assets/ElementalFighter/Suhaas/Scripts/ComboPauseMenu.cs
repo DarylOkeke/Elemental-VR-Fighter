@@ -119,7 +119,7 @@ public class ComboPauseMenu : MonoBehaviour
         {
             resumeButton, restartButton, nextChartButton,
             goalsButton != null && goalsButton.gameObject.activeSelf ? goalsButton : null,
-            showResourcesToggle, hintsToggle, quitButton,
+            showResourcesToggle, hintsToggle, achievementsButton, highlightsButton, quitButton,
             masterSlider, musicSlider, sfxSlider, resetAudioButton,
             toleranceSlider, resetToleranceButton,
             heightSlider, seatedButton, standingButton
@@ -184,7 +184,12 @@ public class ComboPauseMenu : MonoBehaviour
         else { s.Changed -= a; s.Released -= OnSliderReleased; }
     }
 
-    private void OnPauseKey(InputAction.CallbackContext c) { Toggle(); }
+    private void OnPauseKey(InputAction.CallbackContext c)
+    {
+        // Esc / left Y inside an achievements or highlights panel go back to the menu, they do not close it
+        if (ComboCollectionsPanel.IsOpen) { if (panels != null) panels.Close(); return; }
+        Toggle();
+    }
 
     public void Toggle() { if (IsOpen) Close(); else Open(); }
 
@@ -195,6 +200,7 @@ public class ComboPauseMenu : MonoBehaviour
         EnsureReady();
         if (IsOpen || canvasRoot == null) return;
         EnsureGoalsButton();
+        EnsureCollectionButtons();
         UpdateLevelFooter();
         BuildWidgetList();
         ApplyLayout();
@@ -217,6 +223,7 @@ public class ComboPauseMenu : MonoBehaviour
     public void Close()
     {
         if (!IsOpen) return;
+        if (ComboCollectionsPanel.IsOpen && panels != null) panels.Close();   // its callback re-shows the menu canvas, closed just below
         IsOpen = false;
         if (pointer != null) pointer.End();
         if (canvasRoot != null) canvasRoot.SetActive(false);
@@ -315,6 +322,40 @@ public class ComboPauseMenu : MonoBehaviour
         goalsButton.gameObject.SetActive(true);
     }
 
+    // ---- part 7A: "Achievements" / "Highlights" share one row of the left column (cloned from Next Chart at runtime)
+    private ComboMenuButton achievementsButton, highlightsButton;
+    private ComboCollectionsPanel panels;
+
+    private void EnsureCollectionButtons()
+    {
+        if (nextChartButton == null || achievementsButton != null) return;
+        achievementsButton = Instantiate(nextChartButton, nextChartButton.transform.parent);
+        achievementsButton.name = "Achievements"; achievementsButton.Text = "Achievements";
+        achievementsButton.Clicked += () => ShowCollection(ComboCollectionsPanel.Achievements);
+        highlightsButton = Instantiate(nextChartButton, nextChartButton.transform.parent);
+        highlightsButton.name = "Highlights"; highlightsButton.Text = "Highlights";
+        highlightsButton.Clicked += () => ShowCollection(ComboCollectionsPanel.Highlights);
+    }
+
+    /// <summary>Hides the menu canvas, shows the modal panel (the game stays paused); closing it brings the menu back.</summary>
+    private void ShowCollection(int kind)
+    {
+        if (!IsOpen || ComboCollectionsPanel.IsOpen) return;
+        panels = FindAnyObjectByType<ComboCollectionsPanel>();
+        if (panels == null) { ComboAchievements.Ensure(); panels = FindAnyObjectByType<ComboCollectionsPanel>(); }
+        if (panels == null) return;
+        if (pointer != null) pointer.End();
+        canvasRoot.SetActive(false);
+        panels.Open(kind, pointer, OnCollectionClosed);
+    }
+
+    private void OnCollectionClosed()
+    {
+        if (!IsOpen) return;
+        canvasRoot.SetActive(true);
+        if (pointer != null) pointer.Begin(canvasRoot.transform, widgets);
+    }
+
     // ---- layout: every row is computed here (fixed rows, 12 px gaps, no overlap whatever is added or hidden)
     private static RectTransform Child(Transform root, string n) { return root != null ? root.Find(n) as RectTransform : null; }
 
@@ -372,12 +413,21 @@ public class ComboPauseMenu : MonoBehaviour
         // left column, top to bottom
         float y = 100f;
         bool goals = goalsButton != null && goalsButton.gameObject.activeSelf;
-        foreach (ComboMenuWidget w in new ComboMenuWidget[] { resumeButton, restartButton, nextChartButton, goals ? goalsButton : null, showResourcesToggle, hintsToggle, quitButton })
+        foreach (ComboMenuWidget w in new ComboMenuWidget[] { resumeButton, restartButton, nextChartButton, goals ? goalsButton : null, showResourcesToggle, hintsToggle })
         {
             if (w == null) continue;
             Row(w.RectTransform, LeftX, y, ColW, RowH);
             y += RowH + Gap;
         }
+        if (achievementsButton != null && highlightsButton != null)
+        {
+            float halfW = (ColW - Gap) * 0.5f;
+            Row(achievementsButton.RectTransform, LeftX, y, halfW, RowH);
+            Row(highlightsButton.RectTransform, LeftX + halfW + Gap, y, halfW, RowH);
+            y += RowH + Gap;
+        }
+        if (quitButton != null) { Row(quitButton.RectTransform, LeftX, y, ColW, RowH); y += RowH + Gap; }
+        float leftEnd = y;
 
         // right column
         y = 100f;
@@ -396,7 +446,7 @@ public class ComboPauseMenu : MonoBehaviour
         y += SmallBtnH + Gap;
 
         // footers at the bottom
-        float footY = Mathf.Max(y, 100f + 7 * (RowH + Gap)) + 4f;
+        float footY = Mathf.Max(y, leftEnd) + 4f;   // the longer of the two columns
         var foot = footerText != null ? (RectTransform)footerText.transform : null;
         if (foot != null) { Row(foot, 40f, PanelPixels.y - 96f, PanelPixels.x - 80f, 44f); footerText.fontSize = Mathf.Max(footerText.fontSize, 32); }
         if (levelFooter != null)

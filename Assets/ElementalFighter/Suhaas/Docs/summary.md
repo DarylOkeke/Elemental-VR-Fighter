@@ -405,6 +405,48 @@ New row: `Score card (modal) | 2.20 | 0/3 | -15..15 | -7..12 | 31x19 | PASS*` (i
 - World panel (`ComboTrainer.WorldPanelPosition / WorldPanelSize`): 0.70 x 0.50 m at rig-local (1.0, 1.95, 2.3), TextMeshPro 0.42 (about 3 cm letters, 0.05 m line pitch), dark semi-transparent background (render queue before the text). Left column: Combo, Max combo, Ultimate %, Damage, Hits, Perfect, Multiplier; right column: Score, Ultimates, Fire, Water, Earth, Air, Sequences; one gold progression line "Mastery 2/5 | Idle". No key help, no head / aim debug lines (those stay in the OnGUI overlay).
 - Placement: right of the stage cards, above the targets, left of the door hint. Audit: `World readout (F1, headset) | 2.53 m | az 15.8..30.4 | el 2.1..14.1 | PASS`, 0 WARN in ComboTest and the three levels (the old `readoutLocalPosition` / `readoutScale` fields are unused and kept only so the scenes stay valid).
 
+## Achievements and highlights (Part 7A)
+
+Files: `ComboAchievementData.cs`, `ComboAchievements.cs`, `ComboHighlights.cs` (with `ComboHighlightData`), `ComboToasts.cs`, `ComboCollectionsPanel.cs`, `ComboUiKit.cs`; extended: `ComboSession` (state + events), `ComboPauseMenu` (two buttons, panel routing), `ComboMenuWidget.Setup`, `ComboPointer.ArrowNavigation`, `ComboScoreScreen` (extra lines), `ComboLevelController` (`ActiveSeconds`, `CardVisible`), `ComboTrainer` (creates everything, F1 help), `Editor/ComboLayoutAudit`. Everything is created at runtime by `ComboAchievements.Ensure()` (called from `ComboTrainer.Awake`; the components go on the level / progression object or their own object), so no scene was edited. Only existing events are used; no gameplay or judging change.
+
+### Achievements (live state: `ComboSession.Achievements`, JsonUtility-friendly `ComboAchievementData`: id, title, description, goal, progress, unlocked, unlockSessionTime, unlockLevel, unlockLevelName, mask)
+| # | Title | Rule | Goal |
+|---|-------|------|------|
+| 1 | First Spark | first counted hit | 1 |
+| 2 | On Fire | best combo reached (OnComboChanged) | 10 |
+| 3 | Elementalist | most different elements in one combo (OnHitCounted) | 4 |
+| 4 | Pinpoint | Perfect hits, running total across levels | 15 |
+| 5 | Finisher | OnUltimateActivated | 1 |
+| 6 | Trial Master | levels completed (OnLevelCompleted, J counts too) | 3 |
+Progress text e.g. "Perfect hits 7/15". Survives level changes (static); cleared by `ComboSession.Reset()` (Home / a scene opened directly), kept by a level restart.
+
+### Highlights (`ComboSession.Highlights`: newest 30, `ComboHighlightData`: type, title, detail, level, levelName, activeSeconds, sessionTime, comboLength, element, judgement, sequence, weight)
+| Type | Trigger |
+|------|---------|
+| Combo Peak | a combo of 5+ ended (OnComboReset), every one is logged |
+| Perfect Streak | 3 Perfect hits in a row (a non-Perfect hit or the end of the combo breaks it) |
+| Four Elements | all four elements used in one combo (once per combo) |
+| Full-Meter Finisher | OnUltimateActivated (the meter only fires at 100%, so every ultimate qualifies; combo recorded) |
+| Sequence Clear | OnSequenceCompleted (name and time since its first step) |
+| Cool Head | OnLureAvoided while the combo is 5 or higher |
+| Comeback | combo back to 5 within 5 s after losing a combo of 5+ |
+Best slot per level (`ComboSession.BestHighlight(level)`) = highest weight (Full-Meter 90, Four Elements 80, Sequence 70, Comeback 60, Combo Peak 40 + length, Perfect Streak 30, Cool Head 20). A level restart (`PrepareLevel`) drops the highlights of that level and later ones; `Reset()` clears everything.
+
+### Toasts and panels
+- Toasts (`ComboToasts`): achievement 0.7 x 0.14 m at rig-local (0, 2.05, 2.1), gold border, primitive trophy, title 44 px + description 36 px, chime; highlight 0.66 x 0.14 m at (0, 1.9, 2.1), magenta border, coloured block, "HIGHLIGHT!" tag + title + detail (32-38 px), blip. One queue, one toast at a time, 0.2 s in, 3 s, 0.4 s out, all at the SFX volume. They wait (queue kept, visible toast paused) while the pause menu / intro hold, the intro / banner / reveal / sandbox cards, the score card or a viewer panel is open, so they never overlap those in space.
+- Viewer (`ComboCollectionsPanel`): pause menu buttons "Achievements" and "Highlights" (one shared row of the left column). Modal card 1.2 x 0.75 m at (0, 1.7, 2.2), text 32 px and more. Achievements: six rows (trophy or "?" lock, title, description, progress bar + "Perfect hits 7/15", unlock level), header "ACHIEVEMENTS 3/6". Highlights: newest first, 8 rows (type block, title, detail, level, time), header "HIGHLIGHTS 12", scroll with Up / Down / Page keys, mouse wheel, thumbstick or the arrow buttons. Close button, Esc / left Y or right B go back to the menu (the game stays paused).
+- Score screen: one line "Highlights N - best title" and "Trophy: name" / "Trophies: N new" (achievements unlocked in that level), in free space of the existing card.
+- Pause menu: left column is Resume, Restart, Next Chart, (Show level goals), Show Resources, Show controller hints, [Achievements | Highlights], Quit; keyboard order top to bottom, then the right column. Layout still computed in code, 0 overlaps.
+
+### Debug keys
+F6 sample achievement + highlight toast (nothing recorded), F7 dumps both lists to the Console; both listed in the F1 help.
+
+### What a Saves step would persist
+`ComboSession.Achievements` (array of `ComboAchievementData`) and the highlights list (`ComboHighlightData`, newest 30). Highlight counts per level and the best slots can be rebuilt from the list. Currently session only.
+
+### Audit
+`Achievement toast | 2.15 m | az -9.5..9.5 | el 10.1..13.7 | PASS`, `Highlight toast | 2.12 m | az -8.9..8.9 | el 6.2..9.9 | PASS`, `Achievements / Highlights panel (modal) | 2.20 m | az -15.3..15.3 | el -6.9..11.8 | PASS*`; 0 WARN in ComboTest and the three levels. The toasts share the "stage" group with the cards (never visible together, enforced at runtime).
+
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
 

@@ -20,6 +20,9 @@ public abstract class ComboMenuWidget : MonoBehaviour
     /// <summary>True for widgets that follow the pointer while the button is held (sliders).</summary>
     public virtual bool IsDraggable { get { return false; } }
 
+    /// <summary>Wires a widget built in code (the panels of part 7A): background image and label text.</summary>
+    public void Setup(Image bg, Text lbl) { background = bg; label = lbl; ApplyVisual(); }
+
     public virtual void Activate() { }
     public virtual void DragTo(Vector3 worldPoint) { }
     /// <summary>Keyboard Left / Right: fraction of the range (sliders only).</summary>

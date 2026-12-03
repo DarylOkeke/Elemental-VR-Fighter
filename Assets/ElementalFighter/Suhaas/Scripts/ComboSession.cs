@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>Stats of one finished level (frozen when the level completes; used by the score screen in part 6B).</summary>
@@ -73,6 +74,64 @@ public static class ComboSession
     public static int TotalSequencesCompleted { get { return (int)Sum(s => s.sequencesCompleted); } }
     public static float TotalTime { get { return Sum(s => s.timeSeconds); } }
 
+    // ---------------------------------------------------------------- part 7A: achievements and highlights (session only)
+    public const int MaxHighlights = 30;
+    private static ComboAchievementData[] achievements;
+    private static readonly List<ComboHighlightData> highlights = new List<ComboHighlightData>();
+    private static readonly Dictionary<int, ComboHighlightData> bestHighlights = new Dictionary<int, ComboHighlightData>();
+    private static readonly Dictionary<int, int> highlightCounts = new Dictionary<int, int>();
+
+    /// <summary>Raised when an achievement unlocks / a highlight is recorded (the toasts listen).</summary>
+    public static event Action<ComboAchievementData> AchievementUnlocked;
+    public static event Action<ComboHighlightData> HighlightRecorded;
+
+    /// <summary>The six achievements with their live progress (a later Saves step can persist this array).</summary>
+    public static ComboAchievementData[] Achievements
+    {
+        get { if (achievements == null) achievements = ComboAchievements.CreateDefaults(); return achievements; }
+    }
+
+    public static int AchievementsUnlocked
+    {
+        get { int n = 0; foreach (ComboAchievementData a in Achievements) if (a.unlocked) n++; return n; }
+    }
+
+    /// <summary>The most recent highlights, oldest first, at most <see cref="MaxHighlights"/>.</summary>
+    public static IReadOnlyList<ComboHighlightData> Highlights { get { return highlights; } }
+
+    public static string LevelNameOf(int level) { return level >= 1 && level <= LevelCount ? LevelNames[level - 1] : "Test"; }
+
+    public static void RaiseAchievementUnlocked(ComboAchievementData a) { if (AchievementUnlocked != null) AchievementUnlocked(a); }
+
+    public static void AddHighlight(ComboHighlightData h)
+    {
+        highlights.Add(h);
+        while (highlights.Count > MaxHighlights) highlights.RemoveAt(0);
+        highlightCounts[h.level] = (highlightCounts.TryGetValue(h.level, out int n) ? n : 0) + 1;
+        if (!bestHighlights.TryGetValue(h.level, out ComboHighlightData b) || h.weight >= b.weight) bestHighlights[h.level] = h;
+        if (HighlightRecorded != null) HighlightRecorded(h);
+    }
+
+    /// <summary>Highlights recorded in a level this attempt (the best-slot title is <see cref="BestHighlight"/>).</summary>
+    public static int HighlightCount(int level) { return highlightCounts.TryGetValue(level, out int n) ? n : 0; }
+    public static ComboHighlightData BestHighlight(int level) { return bestHighlights.TryGetValue(level, out ComboHighlightData b) ? b : null; }
+
+    /// <summary>Achievements that unlocked while playing the given level.</summary>
+    public static List<ComboAchievementData> UnlockedIn(int level)
+    {
+        var l = new List<ComboAchievementData>();
+        foreach (ComboAchievementData a in Achievements) if (a.unlocked && a.unlockLevel == level) l.Add(a);
+        return l;
+    }
+
+    /// <summary>A level (re)start: highlights of that level and of later ones are dropped; achievements are kept.</summary>
+    private static void DropHighlightsFrom(int level)
+    {
+        highlights.RemoveAll(h => h.level >= level);
+        foreach (int k in new List<int>(bestHighlights.Keys)) if (k >= level) bestHighlights.Remove(k);
+        foreach (int k in new List<int>(highlightCounts.Keys)) if (k >= level) highlightCounts.Remove(k);
+    }
+
     public static int StartCountFor(int level) { return level <= 1 ? 0 : Goals[Mathf.Clamp(level, 1, LevelCount) - 2]; }
 
     /// <summary>Stats of a finished level (1..3) or null.</summary>
@@ -90,6 +149,8 @@ public static class ComboSession
     {
         for (int i = 0; i < stats.Length; i++) stats[i] = null;
         CurrentLevel = 1; ClearedCount = 0; Pending = false; CourseComplete = false;
+        achievements = null;                          // both lists start empty again
+        highlights.Clear(); bestHighlights.Clear(); highlightCounts.Clear();
     }
 
     /// <summary>Called by the loader before a level scene is loaded: that level (and later ones) start from their carry-over.</summary>
@@ -99,6 +160,7 @@ public static class ComboSession
         CurrentLevel = level;
         ClearedCount = StartCountFor(level);
         for (int i = level - 1; i < LevelCount; i++) stats[i] = null;
+        DropHighlightsFrom(level);                    // a restart removes the highlights of the abandoned attempt
         CourseComplete = false;
         Pending = true;
     }
@@ -120,5 +182,9 @@ public static class ComboSession
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { Reset(); for (int i = 0; i < bestRank.Length; i++) bestRank[i] = -1; }
+    private static void ResetStatics()
+    {
+        Reset(); for (int i = 0; i < bestRank.Length; i++) bestRank[i] = -1;
+        AchievementUnlocked = null; HighlightRecorded = null;
+    }
 }

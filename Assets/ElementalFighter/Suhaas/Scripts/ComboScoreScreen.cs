@@ -63,6 +63,7 @@ public class ComboScoreScreen : MonoBehaviour
     private GameObject levelPage, coursePage;
     private readonly Text[] objIcon = new Text[4], objLabel = new Text[4], objValue = new Text[4];
     private readonly Text[] liqLabel = new Text[LiqLines], liqPts = new Text[LiqLines];
+    private Text hlLine, trophyLine;
     private Text liqHeader, bonusLabel, bonusPts, objSummary, rankText, rankInfo, totalsLine, totalText;
     private RectTransform rankRect;
     private readonly Text[] cName = new Text[3], cRank = new Text[3], cTotal = new Text[3];
@@ -243,7 +244,10 @@ public class ComboScoreScreen : MonoBehaviour
             if (!silent) Play(stats.objectives[n - 1].passed ? dingClip : buzzClip, 0.6f, 1f);
             objShown = n;
         }
-        objSummary.gameObject.SetActive(n >= stats.objectives.Length && stats.objectives.Length > 0);
+        bool objDone = n >= stats.objectives.Length && stats.objectives.Length > 0;
+        objSummary.gameObject.SetActive(objDone);
+        hlLine.gameObject.SetActive(objDone);
+        trophyLine.gameObject.SetActive(objDone && trophyLine.text.Length > 0);
 
         // liquidation lines
         bool counting = false;
@@ -338,12 +342,32 @@ public class ComboScoreScreen : MonoBehaviour
             objValue[i].color = r.passed ? new Color(1f, 0.82f, 0.2f) : new Color(0.65f, 0.68f, 0.75f);
         }
         objSummary.text = "Objectives " + stats.objectivePoints + "/" + ObjectiveTotal();
+        FillExtras();
         for (int i = 0; i < LiqLines; i++) liqLabel[i].text = lines[i].label;
         bonusLabel.text = "Liquidation bonus";
         totalsLine.text = "Score " + ComboLiquidation.N0(stats.score) + "  +  Objectives " + stats.objectivePoints + "  +  Liquidation " + ComboLiquidation.N0(stats.liquidationBonus);
         rankText.text = ComboRank.Letter(stats.rank);
         string best = bestRank >= 0 ? "   Best: " + ComboRank.Letter(bestRank) : "";
         rankInfo.text = "Rank points " + stats.rankPoints + best;
+    }
+
+    // part 7A: one highlights line (count + best title) and the achievements unlocked during the level
+    private void FillExtras()
+    {
+        int count; string best; var trophies = new System.Collections.Generic.List<string>();
+        if (!consume)        // F5 preview: sample values, nothing read from the session
+        {
+            count = 4; best = "Combo Peak"; trophies.Add("Elementalist");
+        }
+        else
+        {
+            count = ComboSession.HighlightCount(stats.levelIndex);
+            ComboHighlightData b = ComboSession.BestHighlight(stats.levelIndex);
+            best = b != null ? b.title : "";
+            foreach (ComboAchievementData a in ComboSession.UnlockedIn(stats.levelIndex)) trophies.Add(a.title);
+        }
+        hlLine.text = "Highlights " + count + (best.Length > 0 ? " - " + best : "");
+        trophyLine.text = trophies.Count == 0 ? "" : trophies.Count == 1 ? "Trophy: " + trophies[0] : "Trophies: " + trophies.Count + " new";
     }
 
     private int ObjectiveTotal() { return Mathf.Max(100, stats.objectives.Length * 25); }
@@ -481,6 +505,8 @@ public class ComboScoreScreen : MonoBehaviour
             objValue[i] = Txt("ObjValue" + i, lp, 95, y + 44, 610, 44, 36, TextAnchor.MiddleLeft, Color.white, false);
         }
         objSummary = Txt("ObjSummary", lp, 30, 526, 660, 44, 36, TextAnchor.MiddleLeft, gold, true);
+        hlLine = Txt("HighlightsLine", lp, 30, 570, 670, 42, 36, TextAnchor.MiddleLeft, new Color(0.9f, 0.5f, 1f), false);
+        trophyLine = Txt("TrophyLine", lp, 330, 526, 370, 44, 36, TextAnchor.MiddleRight, new Color(0.4f, 1f, 0.5f), true);
         liqHeader = Txt("LiqHeader", lp, 730, 84, 440, 42, 36, TextAnchor.MiddleLeft, new Color(0.7f, 0.8f, 1f), true);
         liqHeader.text = "LIQUIDATION";
         for (int i = 0; i < LiqLines; i++)

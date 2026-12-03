@@ -26,6 +26,8 @@ public class ComboPointer : MonoBehaviour
     public bool HeadsetMode { get; private set; }
     public ComboMenuWidget Hovered { get; private set; }
     public ComboMenuWidget Highlighted { get; private set; }
+    /// <summary>Up / Down move the highlight (default). A panel that scrolls with them turns it off after Begin; End() restores it.</summary>
+    public bool ArrowNavigation { get; set; } = true;
 
     private ComboTracker tracker;
     private Transform plane;
@@ -98,6 +100,7 @@ public class ComboPointer : MonoBehaviour
     public void End()
     {
         Active = false;
+        ArrowNavigation = true;
         if (pressed != null) pressed.SetPressed(false);
         pressed = null; Hovered = null; Highlighted = null;
         if (widgets != null) foreach (ComboMenuWidget w in widgets) if (w != null) { w.SetHighlight(false); w.SetPressed(false); }
@@ -207,8 +210,8 @@ public class ComboPointer : MonoBehaviour
         Keyboard kb = Keyboard.current;
         if (kb == null || widgets == null || widgets.Count == 0) return;
         // each step re-checks Live: Enter / Left / Right can activate a widget that closes the menu
-        if (kb.upArrowKey.wasPressedThisFrame) MoveHighlight(-1);
-        if (kb.downArrowKey.wasPressedThisFrame) MoveHighlight(1);
+        if (ArrowNavigation && kb.upArrowKey.wasPressedThisFrame) MoveHighlight(-1);
+        if (ArrowNavigation && kb.downArrowKey.wasPressedThisFrame) MoveHighlight(1);
         if (kb.leftArrowKey.wasPressedThisFrame) { Nudge(-1); nextRepeat = Time.unscaledTime + 0.4f; }
         if (kb.rightArrowKey.wasPressedThisFrame) { Nudge(1); nextRepeat = Time.unscaledTime + 0.4f; }
         if (!Live) return;
