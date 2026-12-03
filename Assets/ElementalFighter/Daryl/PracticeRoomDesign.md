@@ -109,6 +109,6 @@ After completion, X returns to the practice entrance. The center lane stays open
 
 ### Stock controller visual
 
-Uses Unity XR Interaction Toolkit 3.5.1's UniversalController mesh from Starter Assets. The editor copies only the mesh from the installed package into the local project; there is no second input rig or hand-tracking setup. The left/right models share the same aim-pose convention used by the toolkit's prefab and the right-hand teleport preview. Stand-ins appear only if the stock model isn't available locally.
+Uses Unity XR Interaction Toolkit 3.5.1's UniversalController mesh from Starter Assets. The editor imports stock Starter Assets locally. The practice scene mounts the same animated controller prefabs, action maps, and near/far and teleport interactors used in MP2. The stock camera is disabled; the practice origin, health, movement and dash stay in control. The practice floor is a Toolkit Teleportation Area, the console uses the stock poke interactor, and the baton uses XR Grab Interactable. The lightweight prior setup is only a fallback if the stock rig was not imported.
 
 XR Interaction Toolkit copyright © 2026 Unity Technologies. The stock model is used under the [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license).

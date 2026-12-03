@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 // practice-only target bay; it does not change anyone's elemental combat
 public sealed class PracticeRange : MonoBehaviour
@@ -27,6 +28,7 @@ public sealed class PracticeRange : MonoBehaviour
     Transform bay;
     GameObject baton;
     Collider tip;
+    XRGrabInteractable stockGrab;
     InputAction position;
     InputAction rotation;
     InputAction tracked;
@@ -42,7 +44,7 @@ public sealed class PracticeRange : MonoBehaviour
     Text rackLabel;
     Text bayLabel;
 
-    public void Initialize(Transform trackingFrame, Transform viewer, Action<string> report, Action<Vector3> cue)
+    public void Initialize(Transform trackingFrame, Transform viewer, Action<string> report, Action<Vector3> cue, bool useStockGrab = false)
     {
         trackingSpace = trackingFrame;
         view = viewer;
@@ -80,12 +82,32 @@ public sealed class PracticeRange : MonoBehaviour
         shaft.transform.localScale = new Vector3(.36f, 1.1f, .36f);
         shaft.GetComponent<Collider>().enabled = false;
         Paint(shaft, new Color(.45f, .68f, .72f));
-        rackLabel = Label("Baton rack\nHold right trigger nearby", rackAt + Vector3.up * .27f, .00165f);
+        rackLabel = Label(useStockGrab ? "Baton rack\nHold the grip button to grab" : "Baton rack\nHold right trigger nearby", rackAt + Vector3.up * .27f, .00165f);
 
-        position = Bind("<XRController>{RightHand}/devicePosition", InputActionType.Value);
-        rotation = Bind("<XRController>{RightHand}/deviceRotation", InputActionType.Value);
-        tracked = Bind("<XRController>{RightHand}/isTracked", InputActionType.Button);
-        grip = Bind("<XRController>{RightHand}/triggerPressed", InputActionType.Button);
+        if (useStockGrab)
+        {
+            var body = baton.AddComponent<Rigidbody>();
+            body.useGravity = false;
+            body.isKinematic = true;
+            var handle = shaft.GetComponent<Collider>();
+            handle.enabled = true;
+            var attach = new GameObject("Baton grip point").transform;
+            attach.SetParent(shaft.transform, false);
+            stockGrab = baton.AddComponent<XRGrabInteractable>();
+            stockGrab.colliders.Clear();
+            stockGrab.colliders.Add(handle);
+            stockGrab.attachTransform = attach;
+            stockGrab.trackScale = false;
+            stockGrab.throwOnDetach = false;
+            stockGrab.movementType = XRBaseInteractable.MovementType.Kinematic;
+        }
+        else
+        {
+            position = Bind("<XRController>{RightHand}/devicePosition", InputActionType.Value);
+            rotation = Bind("<XRController>{RightHand}/deviceRotation", InputActionType.Value);
+            tracked = Bind("<XRController>{RightHand}/isTracked", InputActionType.Button);
+            grip = Bind("<XRController>{RightHand}/triggerPressed", InputActionType.Button);
+        }
         root.SetActive(false);
     }
 
@@ -94,6 +116,11 @@ public sealed class PracticeRange : MonoBehaviour
         if (bay == null) return;
         if (bay.gameObject.activeSelf != show) bay.gameObject.SetActive(show);
         if (show) UpdateTargets();
+        if (stockGrab != null)
+        {
+            TickStockGrab(show && canUse, deltaTime);
+            return;
+        }
         if (!show || !canUse || !tracked.IsPressed())
         {
             ReturnBaton();
@@ -123,6 +150,29 @@ public sealed class PracticeRange : MonoBehaviour
             CheckHits(speed);
         }
 
+    }
+
+    void TickStockGrab(bool allowed, float deltaTime)
+    {
+        if (stockGrab.enabled != allowed) stockGrab.enabled = allowed;
+        if (!allowed || !stockGrab.isSelected)
+        {
+            if (held) ReturnBaton();
+            return;
+        }
+
+        Vector3 point = baton.transform.position;
+        if (!held)
+        {
+            held = true;
+            lastTip = point;
+            hint("Baton held. Strike a target once, then pull back.");
+            return;
+        }
+
+        Vector3 speed = (point - lastTip) / Mathf.Max(.001f, deltaTime);
+        lastTip = point;
+        CheckHits(speed);
     }
 
     void CheckHits(Vector3 velocity)

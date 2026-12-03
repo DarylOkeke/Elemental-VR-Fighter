@@ -123,3 +123,5 @@ InitTestScene*.unity*
 # local mesh imported from the pinned XR Interaction Toolkit package for the practice room
 /Assets/ElementalFighter/Daryl/Resources/PracticeControllerStock/
 /Assets/ElementalFighter/Daryl/Resources/PracticeControllerStock.meta
+/Assets/Samples/XR Interaction Toolkit/3.5.1/Starter Assets/
+/Assets/Samples/XR Interaction Toolkit/3.5.1/Starter Assets.meta

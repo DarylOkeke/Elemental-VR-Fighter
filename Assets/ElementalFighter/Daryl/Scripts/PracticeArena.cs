@@ -58,6 +58,7 @@ public class PracticeArena : MonoBehaviour
     PracticeComfort comfort;
     PracticeConsole console;
     PracticeTeleport teleport;
+    PracticeXriRig standardRig;
     PracticeRange range;
     PracticeRecords records;
     PracticeTips tips;
@@ -219,18 +220,27 @@ public class PracticeArena : MonoBehaviour
         comfort.Initialize(view, headset, observer);
         if (headset)
         {
-            gameObject.AddComponent<PracticeControllerVisuals>().Initialize(trackingSpace);
+            var adapter = gameObject.AddComponent<PracticeXriRig>();
+            var practiceOrigin = rig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+            if (adapter.Initialize(practiceOrigin, trackingSpace, floor.GetComponent<Collider>()))
+                standardRig = adapter;
+            else
+            {
+                Destroy(adapter);
+                gameObject.AddComponent<PracticeControllerVisuals>().Initialize(trackingSpace);
+                teleport = gameObject.AddComponent<PracticeTeleport>();
+                teleport.Initialize(view, rig, floor.GetComponent<Collider>());
+            }
+
             console = gameObject.AddComponent<PracticeConsole>();
-            console.Initialize(trackingSpace, UseShot, StartTrial, UseReset, SaveRecord, LoadRecord);
-            teleport = gameObject.AddComponent<PracticeTeleport>();
-            teleport.Initialize(view, rig, floor.GetComponent<Collider>());
+            console.Initialize(trackingSpace, UseShot, StartTrial, UseReset, SaveRecord, LoadRecord, standardRig != null);
             range = gameObject.AddComponent<PracticeRange>();
-            range.Initialize(trackingSpace, view.transform, message => Explain(message), feedback.Confirm);
+            range.Initialize(trackingSpace, view.transform, message => Explain(message), feedback.Confirm, standardRig != null);
             tips = gameObject.AddComponent<PracticeTips>();
             tips.Initialize(view.transform);
             tips.Add(new Vector3(.4f, 1.45f, -1.82f), 1.7f, "Teleport\nPush the right stick up, point at the floor, then release.");
             tips.Add(new Vector3(1.95f, 1.44f, -2.47f), 1.35f, "Practice console\nTouch a panel button with the left controller tip.");
-            tips.Add(new Vector3(-2.78f, 1.40f, -2.8f), 1.4f, "Baton\nHold right trigger near the grip. Release to rack it.");
+            tips.Add(new Vector3(-2.78f, 1.40f, -2.8f), 1.4f, standardRig != null ? "Baton\nHold grip to grab. Release to rack it." : "Baton\nHold right trigger near the grip. Release to rack it.");
             tips.Add(new Vector3(-2.90f, 1.73f, -1.15f), 1.35f, "Rail plate\nStrike it sideways, then watch the travel gauge.");
             tips.Add(new Vector3(-2.90f, 1.73f, 1.4f), 1.35f, "Orb feeder\nStrike it to launch an orb. Let the feeder refill between launches.");
         }
@@ -253,12 +263,13 @@ public class PracticeArena : MonoBehaviour
         if (console != null)
             console.Tick(lesson == Lesson.Free && !trial.IsRunning && view.transform.position.x > .2f,
                 !dash.IsDashing && !recordsMenuOpen);
-        if (teleport != null)
-            teleport.Tick(lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready &&
-                !dash.IsDashing && !recordsMenuOpen && !comfort.AdjustingHeight && health.IsAlive);
+        bool canTeleport = lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready &&
+            !dash.IsDashing && !recordsMenuOpen && !comfort.AdjustingHeight && health.IsAlive;
+        if (standardRig != null) standardRig.SetTeleportEnabled(canTeleport);
+        if (teleport != null) teleport.Tick(canTeleport);
         if (range != null)
         {
-            bool atRange = lesson == Lesson.Free && view.transform.position.x < -1.15f;
+            bool atRange = lesson == Lesson.Free && !trial.IsRunning && view.transform.position.x < -1.15f;
             bool canUseBaton = !trial.IsRunning && !dash.IsDashing && !recordsMenuOpen && health.IsAlive;
             range.Tick(atRange, canUseBaton, Time.deltaTime);
         }
@@ -438,9 +449,11 @@ public class PracticeArena : MonoBehaviour
         return Vector3.Cross(Vector3.up, forward) * stick.x + forward * stick.y;
     }
 
+    bool TeleportIsAiming() => standardRig != null ? standardRig.IsAiming : teleport != null && teleport.IsAiming;
+
     void WalkWithStick()
     {
-        if (dash.IsDashing || !health.IsAlive || TrialEnded() || (teleport != null && teleport.IsAiming)) return;
+        if (dash.IsDashing || !health.IsAlive || TrialEnded() || TeleportIsAiming()) return;
         if (lesson != Lesson.Dash && lesson != Lesson.Dodge && lesson != Lesson.Free) return;
         Vector2 stick = dashStick.ReadValue<Vector2>();
         if (stick.sqrMagnitude < .05f) return;
@@ -461,7 +474,7 @@ public class PracticeArena : MonoBehaviour
     bool CanDash()
     {
         if (!initialized) return false;
-        if (recordsMenuOpen || (teleport != null && teleport.IsAiming)) return false;
+        if (recordsMenuOpen || TeleportIsAiming()) return false;
         if (lesson == Lesson.Welcome) return Explain("Start training before you dash.");
         if (lesson == Lesson.TakeHit) return Explain("Stay in the lane for the hit. Press the shot button.");
         if (lesson == Lesson.Heal) return Explain("Use a repair kit before the dodge drill.");

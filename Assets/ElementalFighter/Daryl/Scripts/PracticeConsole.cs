@@ -16,8 +16,9 @@ public sealed class PracticeConsole : MonoBehaviour
     InputAction rotationAction;
     InputAction trackedAction;
     bool allowed;
+    bool stockPoke;
 
-    public void Initialize(Transform trackingSpace, Action shot, Action trial, Action reset, Action save, Action load)
+    public void Initialize(Transform trackingSpace, Action shot, Action trial, Action reset, Action save, Action load, bool useStockPoke = false)
     {
         var manager = FindAnyObjectByType<XRInteractionManager>();
         if (manager == null)
@@ -37,6 +38,9 @@ public sealed class PracticeConsole : MonoBehaviour
         AddButton(manager, "Reset", 0f, new Color(.28f, .44f, .78f), reset);
         AddButton(manager, "Save", .26f, new Color(.28f, .50f, .52f), save);
         AddButton(manager, "Load", .52f, new Color(.34f, .42f, .68f), load);
+
+        stockPoke = useStockPoke;
+        if (stockPoke) return;
 
         var trackedHand = new GameObject("Practice left hand");
         trackedHand.transform.SetParent(trackingSpace, false);
@@ -70,7 +74,8 @@ public sealed class PracticeConsole : MonoBehaviour
     {
         if (panel == null) return;
         if (panel.activeSelf != show) panel.SetActive(show);
-        allowed = show && canPoke && trackedAction.IsPressed();
+        allowed = show && canPoke && (stockPoke || trackedAction.IsPressed());
+        if (stockPoke) return;
         if (!allowed)
         {
             if (hand.gameObject.activeSelf) hand.gameObject.SetActive(false);
