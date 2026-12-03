@@ -20,6 +20,12 @@ public sealed class PracticeConsole : MonoBehaviour
     bool hardSelected;
     Transform face;
     Text modeDetails;
+    Text toolStatus;
+    Text comfortCaption;
+    Renderer comfortKey;
+    Func<bool> comfortState;
+    bool lastComfortState;
+    float statusUntil;
     Renderer standardKey;
     Renderer hardKey;
     Material kioskMaterial;
@@ -29,7 +35,8 @@ public sealed class PracticeConsole : MonoBehaviour
     static readonly Color Teal = new Color(.25f, .91f, .76f);
     static readonly Color Amber = new Color(1f, .70f, .37f);
 
-    public void Initialize(Transform trackingSpace, Action shot, Action trial, Action reset, Action save, Action load, bool useStockPoke = false, Action<bool> startSurvival = null)
+    public void Initialize(Transform trackingSpace, Action shot, Action trial, Action reset, Action save, Action load, bool useStockPoke = false, Action<bool> startSurvival = null,
+        Action toggleComfort = null, Func<bool> isComfortOn = null, Func<string> recordStatus = null)
     {
         var manager = FindAnyObjectByType<XRInteractionManager>();
         if (manager == null)
@@ -61,10 +68,33 @@ public sealed class PracticeConsole : MonoBehaviour
         SelectMode(false);
 
         var toolsTint = new Color(.16f, .26f, .33f);
-        AddButton(manager, "Shot", new Vector2(-.387f, -.29f), new Vector2(.205f, .115f), toolsTint, shot);
-        AddButton(manager, "Reset", new Vector2(-.129f, -.29f), new Vector2(.205f, .115f), toolsTint, reset);
-        AddButton(manager, "Save", new Vector2(.129f, -.29f), new Vector2(.205f, .115f), toolsTint, save);
-        AddButton(manager, "Load", new Vector2(.387f, -.29f), new Vector2(.205f, .115f), toolsTint, load);
+        var toolSize = new Vector2(.187f, .108f);
+        AddButton(manager, "Shot", new Vector2(-.418f, -.272f), toolSize, toolsTint, shot);
+        AddButton(manager, "Reset", new Vector2(-.209f, -.272f), toolSize, toolsTint, reset);
+        AddButton(manager, "Save", new Vector2(0f, -.272f), toolSize, toolsTint, () =>
+        {
+            save?.Invoke();
+            ShowToolStatus(recordStatus?.Invoke());
+        });
+        AddButton(manager, "Load", new Vector2(.209f, -.272f), toolSize, toolsTint, () =>
+        {
+            load?.Invoke();
+            ShowToolStatus(recordStatus?.Invoke());
+        });
+        if (toggleComfort != null && isComfortOn != null)
+        {
+            comfortState = isComfortOn;
+            var comfortPoint = new Vector2(.418f, -.272f);
+            comfortKey = AddButton(manager, "Comfort", comfortPoint, toolSize, toolsTint, () =>
+            {
+                toggleComfort();
+                ShowToolStatus(comfortState() ? "Dash vignette on" : "Dash vignette off");
+            }, "");
+            comfortCaption = Label("Comfort status", new Vector3(comfortPoint.x, comfortPoint.y, -.101f),
+                toolSize, "", 22, Color.white, FontStyle.Bold);
+            RefreshComfort(isComfortOn());
+        }
+
 
         stockPoke = useStockPoke;
         if (stockPoke) return;
@@ -102,6 +132,12 @@ public sealed class PracticeConsole : MonoBehaviour
         if (panel == null) return;
         if (panel.activeSelf != show) panel.SetActive(show);
         allowed = show && canPoke && (stockPoke || trackedAction.IsPressed());
+        if (toolStatus != null && statusUntil > 0f && Time.unscaledTime >= statusUntil)
+        {
+            toolStatus.text = "";
+            statusUntil = 0f;
+        }
+        if (comfortState != null && comfortState() != lastComfortState) RefreshComfort(!lastComfortState);
         if (stockPoke) return;
         if (!allowed)
         {
@@ -128,6 +164,20 @@ public sealed class PracticeConsole : MonoBehaviour
         modeDetails.color = hard ? Amber : Teal;
     }
 
+    void ShowToolStatus(string message)
+    {
+        toolStatus.text = message ?? "";
+        statusUntil = Time.unscaledTime + 4f;
+    }
+
+    void RefreshComfort(bool enabled)
+    {
+        lastComfortState = enabled;
+        comfortCaption.text = enabled ? "Comfort ON" : "Comfort OFF";
+        Tint(comfortKey, enabled ? new Color(.07f, .45f, .40f) : new Color(.16f, .26f, .33f));
+    }
+
+
     void CreateStand()
     {
         var root = panel.transform;
@@ -142,7 +192,7 @@ public sealed class PracticeConsole : MonoBehaviour
         Shape(face, "Console housing", new Vector3(0, -.027f, .087f), new Vector3(1.18f, .78f, .19f), Ink);
         Shape(face, "Outer bezel", new Vector3(0, -.027f, .012f), new Vector3(1.12f, .72f, .058f), Trim);
         Shape(face, "Screen recess", new Vector3(0, .13f, -.025f), new Vector3(1.055f, .355f, .028f), Ink);
-        Shape(face, "Utility recess", new Vector3(0, -.252f, -.024f), new Vector3(1.055f, .231f, .027f), Ink);
+        Shape(face, "Utility recess", new Vector3(0, -.270f, -.024f), new Vector3(1.055f, .283f, .027f), Ink);
         Shape(face, "Left accent", new Vector3(-.526f, .246f, -.040f), new Vector3(.012f, .108f, .009f), Teal);
         Shape(face, "Right accent", new Vector3(.526f, .246f, -.040f), new Vector3(.012f, .108f, .009f), Amber);
     }
@@ -157,6 +207,8 @@ public sealed class PracticeConsole : MonoBehaviour
             "Pick a mode, then press Start.", 24, new Color(.77f, .85f, .88f));
         Label("Utility heading", new Vector3(0, -.174f, -.046f), new Vector2(.92f, .041f),
             "PRACTICE TOOLS", 23, new Color(.67f, .78f, .82f), FontStyle.Bold);
+        toolStatus = Label("Tool confirmation", new Vector3(0, -.367f, -.045f), new Vector2(1.01f, .039f),
+            "", 22, Teal, FontStyle.Bold);
     }
 
     Renderer AddButton(XRInteractionManager manager, string title, Vector2 point, Vector2 size, Color color,

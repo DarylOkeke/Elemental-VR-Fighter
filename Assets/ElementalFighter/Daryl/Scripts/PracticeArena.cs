@@ -237,8 +237,7 @@ public class PracticeArena : MonoBehaviour
                 teleport.Initialize(view, rig, floor.GetComponent<Collider>());
             }
 
-            console = gameObject.AddComponent<PracticeConsole>();
-            console.Initialize(trackingSpace, UseShot, StartTrial, UseReset, SaveRecord, LoadRecord, standardRig != null, StartSurvival);
+            CreatePracticeConsole(trackingSpace, standardRig != null);
             range = gameObject.AddComponent<PracticeRange>();
             range.Initialize(trackingSpace, view.transform, message => Explain(message), feedback.Confirm, standardRig != null);
             tips = gameObject.AddComponent<PracticeTips>();
@@ -247,6 +246,10 @@ public class PracticeArena : MonoBehaviour
             tips.Add(new Vector3(-2.78f, 1.40f, -2.8f), 1.4f, standardRig != null ? "Baton\nHold grip to grab. Release to rack it." : "Baton\nHold right trigger near the grip. Release to rack it.");
             tips.Add(new Vector3(-2.90f, 1.73f, -1.15f), 1.35f, "Rail plate\nStrike it sideways, then watch the travel gauge.");
             tips.Add(new Vector3(-2.90f, 1.73f, 1.4f), 1.35f, "Orb feeder\nStrike it to launch an orb. Let the feeder refill between launches.");
+            tips.Add(new Vector3(-2.90f, 1.73f, -2.00f), 1.25f, "Bell\nSwing the baton to ring it. Faster hits swing it farther.");
+            tips.Add(new Vector3(-2.90f, 1.73f, -.30f), 1.25f, "Tether\nHit the hanging orb and watch it pull back.");
+            tips.Add(new Vector3(-2.90f, 1.73f, .55f), 1.25f, "Core\nThree hits shatter it. Look for the highlighted rim.");
+            tips.Add(new Vector3(1.95f, 1.66f, -2.45f), 1.35f, "Survival console\nPick a mode, then poke Start. Comfort toggles the dash vignette.");
         }
         records.SetVisible(false);
         SetLesson(guidedTraining ? Lesson.Welcome : Lesson.Free);
@@ -675,6 +678,15 @@ public class PracticeArena : MonoBehaviour
         else if (resetAction.WasPressedThisFrame()) LoadRecord();
         return true;
     }
+
+    void CreatePracticeConsole(Transform trackingSpace, bool useStockPoke)
+    {
+        console = gameObject.AddComponent<PracticeConsole>();
+        console.Initialize(trackingSpace, UseShot, StartTrial, UseReset, SaveRecord, LoadRecord, useStockPoke,
+            StartSurvival, () => comfort.VignetteEnabled = !comfort.VignetteEnabled,
+            () => comfort.VignetteEnabled, () => records.StorageStatus);
+    }
+
 
     void SaveRecord()
     {
@@ -1321,5 +1333,3 @@ public class PracticeArena : MonoBehaviour
         if (health != null) health.OnHealthChanged.RemoveListener(OnHealthChanged);
     }
 }
-
-

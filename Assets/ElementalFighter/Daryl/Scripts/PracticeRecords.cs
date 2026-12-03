@@ -12,6 +12,7 @@ public sealed class PracticeRecords : MonoBehaviour
 
     private readonly GameObject[] trophies = new GameObject[3];
     private Transform display;
+    private string storageKey = SaveKey;
     private int flags;
     private int bestDodges;
 
@@ -21,10 +22,11 @@ public sealed class PracticeRecords : MonoBehaviour
         $"{((flags & Focus) != 0 ? "Focus" : "-")} / " +
         $"{((flags & Survival) != 0 ? "Survival" : "-")}   Best: {bestDodges} dodges";
 
-    public void Initialize(Transform room)
+    public void Initialize(Transform room, string key = SaveKey)
     {
         if (display != null || room == null) return;
 
+        storageKey = string.IsNullOrWhiteSpace(key) ? SaveKey : key;
         display = new GameObject("Practice trophy shelf").transform;
         display.SetParent(room, false);
         display.localPosition = new Vector3(2.73f, -.02f, -.90f);
@@ -32,7 +34,7 @@ public sealed class PracticeRecords : MonoBehaviour
         CreateDisplay(1, "Focus trophy", new Color(.73f, .50f, .98f));
         CreateDisplay(2, "Survival trophy", new Color(.97f, .72f, .24f));
         RefreshTrophies();
-        StorageStatus = PlayerPrefs.HasKey(SaveKey) ? "Saved record available" : "No saved record";
+        StorageStatus = PlayerPrefs.HasKey(storageKey) ? "Saved record available" : "No saved record";
     }
 
     public void SetVisible(bool visible)
@@ -64,13 +66,13 @@ public sealed class PracticeRecords : MonoBehaviour
 
             int savedFlags = flags;
             int savedBest = bestDodges;
-            if (TryDecode(PlayerPrefs.GetString(SaveKey, ""), out int oldFlags, out int oldBest))
+            if (TryDecode(PlayerPrefs.GetString(storageKey, ""), out int oldFlags, out int oldBest))
             {
                 savedFlags |= oldFlags;
                 savedBest = Math.Max(savedBest, oldBest);
             }
 
-            PlayerPrefs.SetString(SaveKey, $"1:{savedFlags.ToString(CultureInfo.InvariantCulture)}:{savedBest.ToString(CultureInfo.InvariantCulture)}");
+            PlayerPrefs.SetString(storageKey, $"1:{savedFlags.ToString(CultureInfo.InvariantCulture)}:{savedBest.ToString(CultureInfo.InvariantCulture)}");
             PlayerPrefs.Save();
             StorageStatus = savedFlags == flags && savedBest == bestDodges
                 ? "Practice record saved"
@@ -84,13 +86,13 @@ public sealed class PracticeRecords : MonoBehaviour
 
     public void Reload()
     {
-        if (!PlayerPrefs.HasKey(SaveKey))
+        if (!PlayerPrefs.HasKey(storageKey))
         {
             StorageStatus = "No saved record";
             return;
         }
 
-        if (!TryDecode(PlayerPrefs.GetString(SaveKey), out int savedFlags, out int savedBest))
+        if (!TryDecode(PlayerPrefs.GetString(storageKey), out int savedFlags, out int savedBest))
         {
             StorageStatus = "Could not read saved record";
             return;
