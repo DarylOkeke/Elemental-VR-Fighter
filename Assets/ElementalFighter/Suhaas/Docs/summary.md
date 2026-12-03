@@ -289,6 +289,64 @@ Lure slots 0 / 1 / 2 / 3 | 4.0 / 4.2 / 4.5 / 5.6 | -25/20, 37/-8, -34/16, 35/-10
 - What moved: HUD to local (-0.85, 1.5, 1.8), yaw -15, scale 0.0009; the locked hint strip (still a child of the HUD prefab, counter-transformed) to the centre of the view, world (0, 1.63, 2.0), scale 0.001; reveal card and sandbox banner to (0, 1.9, 2.0); F1 readout to (1.04, 1.95, 2.24) at scale 0.43; the dummy from rig-local z 4 to 7.5 (clear of Daryl's head-locked health bar and the central UI band); chart targets (Basic: Center (0.7, 1.4, 3.5), Far (1.5, 1.35, 4.8), Low (1.0, 0.9, 2.8); Advanced: Left Pillar (-3.0, 1.5, 3.6), Center (0.6, 1.4, 3.0), High (-2.0, 2.9, 4.8), Low Back (1.9, 0.8, 5.0)); lure slots (-1.6, 3.0, 3.4), (2.5, 1.0, 3.3), (-2.4, 2.8, 3.6), (3.2, 0.6, 4.5). Code defaults for the reveal card, sandbox banner, readout and lure slots were updated to match.
 - Not fixable by placement: Daryl's Health HUD is head-locked 1 m ahead and 0.25 m below the view centre (elevation -13..-9); it was left alone and the dummy and targets were moved clear of it. The reveal card and banner sizes are set in code, so their angular size (31 x 11 and 28 x 9 degrees) is fixed.
 
+## Levels and door (Part 6A)
+
+Files: `ComboSession.cs`, `ComboLevelController.cs` (also holds `ComboLevelDef`), `ComboLevelLoader.cs`, `ComboFade.cs`, `ComboDoor.cs`, `Prefabs/Suhaas_Door.prefab` (+ `Prefabs/Materials/`), `Editor/ComboLevelBuilder.cs` (Tools > Suhaas > Build level scenes and door; rebuilds the three scenes from the current `ComboTest.unity`). `ComboTest.unity` and `Suhaas_CombosUltimates` are unchanged; without a `ComboLevelController` in the scene everything behaves as before.
+
+### Scenes (`Scenes/`)
+| Scene | Look | Goal (thresholds cleared in total) | Targets / lures | Theme |
+|-------|------|------------------------------------|-----------------|-------|
+| `Level1_Embers` | dark red floor and background, 6 emissive orange braziers with point lights | 2 | dummy only (chart not used), lures off | Fire and the ultimate |
+| `Level2_Tides` | teal floor and background, translucent pool disc and blue pillars | 4 | dummy + Basic chart (appears once sequences unlock, not reached in this level), lures on | Water and Earth |
+| `Level3_Storm` | dark violet / grey, ring of 9 tall pillars with emissive lightning strips and floor streaks | 5 **and** 1 sequence completed | dummy + Advanced chart, lures on | Air and sequences |
+
+Each is a copy of ComboTest (Daryl rig, combo system, HUD, menu, trainer, progression, music, lures) with a new floor material, camera background, ambient light and fog, a `LevelProps` object, one `Door` instance and one `Level` object (`ComboLevelController`). Props are far to the sides and behind (none in front of the HUD, dummy, targets, door or hands). Music: `ComboMusic` does not expose tempo or root note (100 BPM is fixed in the synth), so the per-level 100 / 110 / 120 BPM was skipped; all levels play the existing 100 BPM music.
+
+### Session carry-over (`ComboSession`, static)
+- `CurrentLevel`, `ClearedCount` (thresholds already cleared when the current level starts: 0, 2, 4), `Pending`, `CourseComplete`, per-level `ComboLevelStats` (time, score, hits, perfect hits, max combo, ultimates used, sequences, meter % left, lures taken / avoided) stored when a level completes (`GetLevelStats(n)`), cumulative `TotalScore / TotalHits / TotalPerfectHits / TotalUltimatesUsed / TotalSequencesCompleted / TotalTime` (sum of the stored stats, so a restart never double-counts), `Reset()`. Reset on every start by `[RuntimeInitializeOnLoadMethod(SubsystemRegistration)]`.
+- A scene opened directly in the editor (no loader) starts at its own level with the implied carry-over (Level 2: 2 thresholds cleared, Level 3: 4) and empty stats, so any level can be tested alone.
+- `ComboProgression.StartFromCleared(n)`: applies the first n unlocks, phase and gating silently (no cards, no sandboxes, `OnPhaseChanged` raised so the music layers follow). Game stats (combo peak, perfect hits, score) are not carried: they start at zero in every scene, so the remaining thresholds are measured within the level.
+
+### Level controller
+- Start: session state, `StartFromCleared`, chart (`chartIndex`), lures on / off, fade in 0.4 s, intro card 3 s ("LEVEL 1 - EMBERS", theme line, "Goal: clear 2 mastery goals", level 3 adds "Goal: complete 1 sequence"). The card is a world-space canvas, 1.1 x 0.42 m at rig-local (0, 1.9, 2.0): the reveal card's place and size; it is hidden while a reveal / sandbox is showing.
+- Complete when `ClearedCount >= goal`, `Stage == Idle` and (level 3) a sequence was completed in the level. Then: stats frozen into `ComboSession`, `OnLevelCompleted(stats)`, "LEVEL COMPLETE" card 2.5 s, door opens.
+- HUD (`ComboHUD`): two 17 px lines in the free top-right corner of the mastery band, "LEVEL 1/3 EMBERS" and "Goals 1/2" (level 3 counts the sequence as a sixth goal); the panel size is unchanged; hidden without a level controller.
+- Pause menu: Restart reloads the current level from its starting state (session as before the level, settings kept); footer line "Level 2/3 - Tides" under the existing footer.
+
+### Door (`ComboDoor`, `Suhaas_Door.prefab`)
+1.2 x 2.2 m opening with trim, two sliding panels, a status light, a sign and a 2.6 m wide wall behind it, placed as a scene root at rig-local (4.6, 0, 5.5) (azimuth 40, 7 m from the head, front facing the player; see the audit for why it is not at 3.2 / 30 degrees).
+- **LOCKED**: red light, red "LOCKED" sign, small grey hint "Clear the level goals to open". Hover or click shows the HUD "[LOCKED] Clear N more mastery goals to open the door" (level 3 also mentions the sequence); nothing else happens.
+- **OPEN** (set by the controller): green pulsing light, "NEXT LEVEL" ("FINISH" on level 3), panels slide open over 1 s, a three-note chime through `ComboAudio.SfxVolume`, a green glow quad and a green point light in the doorway.
+- **HOVER** on an open door: brighter glow and light, hint above it "Point and press the trigger" (headset) / "Click or press Enter" (laptop, `ComboHints.DoorHint`).
+- **USE**: headset = ray from the right controller (`devicePosition` / `deviceRotation`, transformed by the camera's parent) + right trigger, within 8 m; laptop = mouse ray through `Camera.main` + left button, or Enter when the door is open and the progression stage was idle this frame and the last (so the Enter that skips a sandbox never also uses the door). Ignored while `ComboPause.IsPaused` or a load is running.
+- Level 1 -> `Level2_Tides`, level 2 -> `Level3_Storm`, level 3 -> placeholder "COURSE COMPLETE" card and the sign changes to "PLAY AGAIN"; using it again resets the course to level 1 (the score screen comes in part 6B).
+- Loading (`ComboLevelLoader`): 0.4 s fade to black out and in (`ComboFade`: a quad 0.4 m in front of `Camera.main`, UI/Default shader, always on top; works in a headset). Editor: `EditorSceneManager.LoadSceneInPlayMode(path)`, no Build Settings needed. Player build: `SceneManager.LoadScene(name)`.
+
+### Keys
+**J** (debug) completes the current level at once (clears the remaining thresholds through `DebugClearNext`, skips reveals and sandboxes; for level 3 the sequence requirement is waived). **Home** in a level scene resets the whole course to level 1 (`ComboSession.Reset` + load level 1); in ComboTest it still resets the progression. Enter / left click / right trigger use the open door. The F1 key help lists J, Home and the door.
+
+### At integration
+- **Add `Level1_Embers`, `Level2_Tides`, `Level3_Storm` to Build Settings** (File > Build Profiles / Build Settings). Not done here (`EditorBuildSettings.asset` untouched). A build loads by scene name, the editor by asset path (`ComboLevelLoader.SceneFolder`).
+- The level scenes are copies of ComboTest: re-run Tools > Suhaas > Build level scenes and door after changing ComboTest to refresh them (it overwrites the three scenes).
+- Settings (tolerance, volumes, height) persist across levels through PlayerPrefs / statics.
+
+### Layout audit with the door and banners (0 WARN)
+The audit now includes "Level intro / complete banner", "Door (frame + sign)" and "Door hint (hover)". First run (door at rig-local 4.0, 5.5): 6 WARN: door and its hint overlapped lure slots 1 and 3 (100%), the advanced "Right Pillar" target (3%) and the F1 readout (19%). Moving the door to (4.6, 0, 5.5) fixed the target and readout overlaps. The lure slots sit at azimuth 33..40, elevation -13..-5, which the 12 degree wide door covers at any usable distance, and lure slots cannot be moved here, so the audit does not compare the door with the lure slots (lures are one at a time, transient and 2.5+ m in front of the door).
+```
+Element | dist m | centre az/el | az range | el range | size | verdict
+Combo HUD panel | 1.99 | -25/-3 | -34..-16 | -14..9 | 18x23 | PASS
+Sandbox banner | 2.02 | 0/9 | -14..14 | 4..13 | 28x9 | PASS
+Locked hint strip | 2.00 | 0/1 | -10..10 | 0..2 | 20x2 | PASS
+Reveal card | 2.02 | 0/9 | -15..15 | 2..14 | 31x11 | PASS
+Level intro / complete banner | 2.02 | 0/9 | -15..15 | 2..14 | 31x11 | PASS (same place as the reveal card, never shown together)
+Pause menu (as placed) | 1.50 | 0/0 | -27..27 | -12..12 | 53x24 | PASS*
+World readout (F1) | 2.49 | 25/8 | 18..31 | 2..14 | 13x12 | PASS
+Door (frame + sign) | 6.98 | 40/-2 | 34..46 | -13..9 | 11x22 | PASS
+Door hint (hover) | 7.11 | 40/11 | 32..48 | 10..12 | 16x2 | PASS
+Controller hints L / R, Health HUD, dummy, both charts, lure slots | unchanged | | | | | PASS
+```
+Verified in Play: level 1 -> J -> door open ("NEXT LEVEL") -> loader -> level 2 (2 cleared, Water unlocked, stats of level 1 stored) -> level 3 (4 cleared, Air unlocked, Advanced chart, J cleared threshold 5, door "FINISH") -> Restart reloaded level 3 fresh; no console errors. Not verified: visuals on screen, door input with a headset or the mouse / Enter path (code only), the COURSE COMPLETE / PLAY AGAIN path.
+
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
 

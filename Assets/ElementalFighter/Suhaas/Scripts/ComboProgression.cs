@@ -183,7 +183,7 @@ public class ComboProgression : MonoBehaviour
         debugClear.performed += c => { if (!ComboPause.IsPaused) DebugClearNext(); };
         debugClear.Enable();
         resetKey = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/home");
-        resetKey.performed += c => { if (!ComboPause.IsPaused) ResetProgression(); };
+        resetKey.performed += c => { if (!ComboPause.IsPaused && ComboLevelController.Instance == null) ResetProgression(); };   // in a level, Home resets the whole course (ComboLevelController)
         resetKey.Enable();
     }
 
@@ -310,6 +310,21 @@ public class ComboProgression : MonoBehaviour
         ApplyStartState();
         if (resources != null) resources.ResetAll();
         stageStart = ComboPause.UnscaledNow;
+        OnPhaseChanged?.Invoke(Phase);
+    }
+
+    /// <summary>
+    /// Silent start for a level: applies the first n thresholds' unlocks, phase and gating without reveal cards or
+    /// sandboxes (stats are not touched; conditions of the remaining thresholds are measured from now on).
+    /// </summary>
+    public void StartFromCleared(int n)
+    {
+        ApplyStartState();
+        n = Mathf.Clamp(n, 0, ThresholdCount);
+        for (int i = 0; i < n; i++) unlocked.Add(thresholds[i].unlock);
+        ClearedCount = n; Phase = n;
+        stageStart = ComboPause.UnscaledNow;
+        ApplyGating();
         OnPhaseChanged?.Invoke(Phase);
     }
 

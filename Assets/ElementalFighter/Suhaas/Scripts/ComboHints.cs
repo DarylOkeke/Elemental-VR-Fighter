@@ -19,6 +19,9 @@ public static class ComboHints
     public static string NextSequence { get { return Headset ? "R-stick click" : "Tab"; } }
     public static string NextChart { get { return Headset ? "Menu" : "C"; } }
 
+    /// <summary>Hint above an open level door (hover).</summary>
+    public static string DoorHint { get { return Headset ? "Point and press the trigger" : "Click or press Enter"; } }
+
     private const string HintsKey = "EVF.combo.hints";
     private static int hintsOn = -1;
 

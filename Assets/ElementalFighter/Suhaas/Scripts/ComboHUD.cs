@@ -370,6 +370,8 @@ public class ComboHUD : MonoBehaviour
             return;
         }
 
+        UpdateLevelHeader();
+
         // mastery board
         int total = p.ThresholdCount;
         bool all = total > 0 && p.ClearedCount >= total;
@@ -399,6 +401,45 @@ public class ComboHUD : MonoBehaviour
 
         // "LOCKED - <goal>" hint after trying something that is still locked
         UpdateLockedHint(p);
+    }
+
+    // Level scenes only: "LEVEL 1/3 EMBERS" and "Goals 1/2" in the free top-right corner of the mastery band (the panel does not grow).
+    private Text levelHeaderText, levelGoalsText;
+
+    private void UpdateLevelHeader()
+    {
+        ComboLevelController lc = ComboLevelController.Instance;
+        if (lc == null || masteryBoard == null)
+        {
+            if (levelHeaderText != null) levelHeaderText.gameObject.SetActive(false);
+            if (levelGoalsText != null) levelGoalsText.gameObject.SetActive(false);
+            return;
+        }
+        if (levelHeaderText == null)
+        {
+            levelHeaderText = MakeLevelText("LevelHeader", 2f, new Color(0.35f, 0.9f, 1f));
+            levelGoalsText = MakeLevelText("LevelGoals", 20f, Gold);
+        }
+        levelHeaderText.gameObject.SetActive(true);
+        levelGoalsText.gameObject.SetActive(true);
+        levelHeaderText.text = lc.HeaderText;
+        levelGoalsText.text = "Goals " + lc.GoalsDone + "/" + lc.GoalsTotal;
+        levelGoalsText.color = lc.IsComplete ? Done : Gold;
+    }
+
+    private Text MakeLevelText(string name, float y, Color c)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(masteryBoard.transform, false);
+        var r = (RectTransform)go.transform;
+        r.anchorMin = r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 1f);
+        r.anchoredPosition = new Vector2(470f, -y); r.sizeDelta = new Vector2(210f, 18f);
+        var t = go.AddComponent<Text>();
+        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        t.fontSize = 17; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleRight; t.color = c;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.raycastTarget = false;
+        return t;
     }
 
     // "[LOCKED] <goal>" on a dark strip under the combo number; the strip flashes briefly on every locked press.

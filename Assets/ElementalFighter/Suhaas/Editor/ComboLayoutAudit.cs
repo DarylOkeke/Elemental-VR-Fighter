@@ -25,6 +25,7 @@ public static class ComboLayoutAudit
         public bool Central;         // centre within 15 deg of straight ahead
         public bool FollowsHand;     // controller labels: tied to the hands by design (not compared with other elements)
         public bool Modal;           // pause menu: owns the centre while open, the game is paused (not compared with other elements)
+        public bool IgnoreLures;     // the door: lures are transient, one at a time and hover 2+ m in front of it (not compared)
         public string Group = "";    // elements of one group are never visible together (reveal card / sandbox banner, the lures, one chart)
         public string Note = "";
         // measured
@@ -68,6 +69,20 @@ public static class ComboLayoutAudit
         var e = new Element { Name = name, Kind = Kind.Panel };
         Vector3 sum = Vector3.zero;
         for (int i = 0; i < 4; i++) { e.Corners[i] = rig.InverseTransformPoint(w[i]); sum += e.Corners[i]; }
+        e.Center = sum / 4f;
+        return e;
+    }
+
+    // a w x h rectangle centred at a door-local point, facing the same way as the door's front
+    private static Element FromWorld(string name, Transform rig, Transform t, Vector3 localCentre, float w, float h)
+    {
+        var e = new Element { Name = name, Kind = Kind.Panel };
+        Vector3[] c =
+        {
+            new Vector3(-w / 2f, -h / 2f, 0f), new Vector3(w / 2f, -h / 2f, 0f), new Vector3(w / 2f, h / 2f, 0f), new Vector3(-w / 2f, h / 2f, 0f)
+        };
+        Vector3 sum = Vector3.zero;
+        for (int i = 0; i < 4; i++) { e.Corners[i] = rig.InverseTransformPoint(t.TransformPoint(localCentre + c[i])); sum += e.Corners[i]; }
         e.Center = sum / 4f;
         return e;
     }
@@ -130,6 +145,27 @@ public static class ComboLayoutAudit
             Element e = MakePanel("World readout (F1)", trainer.readoutLocalPosition, Quaternion.identity, 1.4f * trainer.readoutScale, 1.2f * trainer.readoutScale);
             e.MustRead = true; e.IsHud = true;
             list.Add(e);
+        }
+
+        // level scenes: intro / "LEVEL COMPLETE" banner (same place as the reveal card) and the door
+        ComboLevelController level = Object.FindAnyObjectByType<ComboLevelController>();
+        if (level != null)
+        {
+            Vector3 bp = new SerializedObject(level).FindProperty("bannerLocalPosition").vector3Value;
+            Element e = MakePanel("Level intro / complete banner", bp, Quaternion.identity, 1.1f, 0.42f);
+            e.MustRead = true; e.Central = true; e.Group = "stage"; e.Note = "1.1 x 0.42 m, shown only while no reveal / sandbox is";
+            list.Add(e);
+        }
+        ComboDoor door = Object.FindAnyObjectByType<ComboDoor>();
+        if (door != null)
+        {
+            Transform dt = door.transform;
+            Element e = FromWorld("Door (frame + sign)", rig, dt, new Vector3(0f, 1.35f, -0.19f), 1.4f, 2.7f);
+            e.Note = "1.4 x 2.7 m; lure slots not compared (transient, 2+ m in front)"; e.IgnoreLures = true;
+            list.Add(e);
+            Element h = FromWorld("Door hint (hover)", rig, dt, new Vector3(0f, 2.95f, -0.19f), 1.9f, 0.3f);
+            h.Note = "text above the open door, only while hovered"; h.IgnoreLures = true;
+            list.Add(h);
         }
 
         // controller hint labels at the simulator's rest pose: hand (+-0.1, head-0.05, 0.3), label 0.11 m to the side
@@ -263,6 +299,7 @@ public static class ComboLayoutAudit
                 if (o == e) continue;
                 if (e.Kind == Kind.Target && o.Kind == Kind.Target) continue;        // targets never compete with each other
                 if (e.FollowsHand || o.FollowsHand || e.Modal || o.Modal) continue;            // by design, see Note
+                if ((e.IgnoreLures && o.Group == "lure") || (o.IgnoreLures && e.Group == "lure")) continue;
                 if (e.Group.Length > 0 && e.Group == o.Group) continue;                      // never visible together
                 Rect ob = Box(o);
                 float inter = OverlapArea(b, ob);

@@ -187,6 +187,7 @@ public class ComboPauseMenu : MonoBehaviour
         SyncSliders();
         if (showResourcesToggle != null && trainer != null) showResourcesToggle.SetValueWithoutNotify(trainer.showDebug);
         if (hintsToggle != null) hintsToggle.SetValueWithoutNotify(ComboHints.ShowControllerHints);
+        UpdateLevelFooter();
         ResetQuit();
         SetFooter("", FooterInfo, 0f);
 
@@ -256,6 +257,13 @@ public class ComboPauseMenu : MonoBehaviour
 
     private void DoRestart()
     {
+        if (ComboLevelController.Instance != null)
+        {
+            // level scenes: reload this level from its starting state (settings are saved by Close and kept)
+            Close();
+            ComboLevelController.Instance.RestartLevel();
+            return;
+        }
         // settings (tolerance, volumes, height) are deliberately left alone
         if (resources != null) resources.ResetAll();    // tracker, meter, judge stats, runner state, score, charges
         else if (tracker != null)
@@ -417,6 +425,28 @@ public class ComboPauseMenu : MonoBehaviour
         toastText.alignment = TextAnchor.MiddleCenter;
         toastText.color = new Color(1f, 0.82f, 0.2f);
         toast.SetActive(false);
+    }
+
+    // Level scenes: an extra line under the footer, "Level 2/3 - Tides".
+    private Text levelFooter;
+
+    private void UpdateLevelFooter()
+    {
+        ComboLevelController lc = ComboLevelController.Instance;
+        if (lc == null || footerText == null) { if (levelFooter != null) levelFooter.gameObject.SetActive(false); return; }
+        if (levelFooter == null)
+        {
+            levelFooter = Instantiate(footerText, footerText.transform.parent);
+            levelFooter.name = "LevelFooter";
+            var r = (RectTransform)levelFooter.transform;
+            r.anchoredPosition = new Vector2(r.anchoredPosition.x, -690f);   // the menu is 720 px tall
+            r.sizeDelta = new Vector2(r.sizeDelta.x, 30f);
+            levelFooter.fontSize = 24;
+            levelFooter.alignment = TextAnchor.MiddleRight;
+            levelFooter.color = new Color(0.35f, 0.9f, 1f);
+        }
+        levelFooter.gameObject.SetActive(true);
+        levelFooter.text = lc.FooterText;
     }
 
     private void Update()
