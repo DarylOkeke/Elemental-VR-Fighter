@@ -10,7 +10,8 @@ public sealed class PracticeRange : MonoBehaviour
     enum Station { Bell, Rail, Tether, Core, Feeder }
 
     const float MinStrikeSpeed = .60f;
-    const float FullBellSpeed = 3.8f;
+    const float FullBellSpeed = 5f;
+    const float MaxBellKick = 5.2f;
 
     sealed class Target
     {
@@ -18,14 +19,13 @@ public sealed class PracticeRange : MonoBehaviour
         public GameObject Object;
         public Rigidbody Body;
         public Collider Collider;
-        public Text Label;
         public Vector3 Start;
         public PracticeStationState Stats;
         public Material Outline;
         public float NextHit;
         public bool Touching;
         public float TipSpeed;
-        public float BellImpulse;
+        public float BellKick;
         public float PeakSwing;
     }
 
@@ -48,7 +48,8 @@ public sealed class PracticeRange : MonoBehaviour
     Vector3 rackAt;
     GameObject lastOrb;
     Text rackLabel;
-    Text bayLabel;
+    Text bayBoard;
+    float tipSampleSeconds;
 
     public void Initialize(Transform trackingFrame, Transform viewer, Action<string> report, Action<Vector3> cue, bool useStockGrab = false)
     {
@@ -60,16 +61,20 @@ public sealed class PracticeRange : MonoBehaviour
         bay = root.transform;
         bay.SetParent(transform, false);
 
-        AddTarget(Station.Bell, PrimitiveType.Capsule, -2.0f, "Bell  |  swing the baton", new Color(.94f, .68f, .2f));
-        AddTarget(Station.Rail, PrimitiveType.Cube, -1.15f, "Rail  |  .00 m", new Color(.15f, .62f, .9f));
-        AddTarget(Station.Tether, PrimitiveType.Sphere, -.30f, "Tether  |  .00 m", new Color(.26f, .8f, .66f));
-        AddTarget(Station.Core, PrimitiveType.Cube, .55f, "Core  |  3 integrity", new Color(.73f, .23f, .23f));
-        AddTarget(Station.Feeder, PrimitiveType.Cube, 1.4f, "Orb feeder  |  0", new Color(.63f, .36f, .83f));
+        AddTarget(Station.Bell, PrimitiveType.Capsule, -2.0f, new Color(.94f, .68f, .2f));
+        AddTarget(Station.Rail, PrimitiveType.Cube, -1.15f, new Color(.15f, .62f, .9f));
+        AddTarget(Station.Tether, PrimitiveType.Sphere, -.30f, new Color(.26f, .8f, .66f));
+        AddTarget(Station.Core, PrimitiveType.Cube, .55f, new Color(.73f, .23f, .23f));
+        AddTarget(Station.Feeder, PrimitiveType.Cube, 1.4f, new Color(.63f, .36f, .83f));
 
         Support("Target bench", new Vector3(-3.15f, .95f, -.32f), new Vector3(.68f, .10f, 4.02f));
         Support("Bench leg", new Vector3(-3.18f, .46f, -2.07f), new Vector3(.13f, .92f, .13f));
         Support("Bench leg", new Vector3(-3.18f, .46f, 1.43f), new Vector3(.13f, .92f, .13f));
-        bayLabel = Label("TARGET BENCH", new Vector3(-3.06f, 1.90f, -2.55f), .0022f);
+        Support("Target stats board", new Vector3(-3.46f, 1.63f, -.28f), new Vector3(.06f, .66f, 1.48f));
+        bayBoard = Label("", new Vector3(-3.422f, 1.63f, -.28f), .00285f);
+        bayBoard.transform.parent.rotation = Quaternion.LookRotation(Vector3.left);
+        bayBoard.transform.parent.GetComponent<RectTransform>().sizeDelta = new Vector2(490, 210);
+        bayBoard.fontSize = 23;
         rackAt = new Vector3(-2.78f, 1.13f, -2.8f);
         Support("Baton stand", new Vector3(-2.78f, .51f, -2.8f), new Vector3(.25f, 1.02f, .35f));
         baton = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -141,6 +146,7 @@ public sealed class PracticeRange : MonoBehaviour
         {
             held = true;
             lastTip = intended;
+            tipSampleSeconds = 0f;
             hint("Baton held. Strike a target once, then pull back.");
         }
         gripWasHeld = pressed;
@@ -171,6 +177,7 @@ public sealed class PracticeRange : MonoBehaviour
         {
             held = true;
             lastTip = point;
+            tipSampleSeconds = 0f;
             hint("Baton held. Strike a target once, then pull back.");
             return;
         }
@@ -179,11 +186,24 @@ public sealed class PracticeRange : MonoBehaviour
         lastTip = point;
     }
 
-    public static float BellImpulseForSpeed(float tipSpeed)
+    public static float BellKickForSpeed(float tipSpeed)
     {
         if (float.IsNaN(tipSpeed) || float.IsInfinity(tipSpeed) || tipSpeed < MinStrikeSpeed) return 0f;
-        return Mathf.Lerp(.3f, 1.55f, Mathf.InverseLerp(MinStrikeSpeed, FullBellSpeed, tipSpeed));
+        float amount = Mathf.InverseLerp(MinStrikeSpeed, FullBellSpeed, tipSpeed);
+        return Mathf.Lerp(.45f, MaxBellKick, amount * amount);
     }
+
+    public static float SampleBellSpeed(float distance, float deltaTime, ref float elapsed)
+    {
+        if (!(deltaTime > 0f) || float.IsInfinity(deltaTime)) return 0f;
+        // a kinematic grab may repeat the same pose for several render frames
+        elapsed = Mathf.Min(.05f, elapsed + deltaTime);
+        if (!(distance > .001f) || float.IsInfinity(distance)) return 0f;
+        float speed = distance / Mathf.Max(.001f, elapsed);
+        elapsed = 0f;
+        return speed;
+    }
+
 
     void CheckHits(Vector3 previousTip, Vector3 currentTip, float deltaTime)
     {
@@ -192,9 +212,10 @@ public sealed class PracticeRange : MonoBehaviour
         float distance = travel.magnitude;
         Vector3 velocity = travel / Mathf.Max(.001f, deltaTime);
         float speed = velocity.magnitude;
+        float bellSpeed = SampleBellSpeed(distance, deltaTime, ref tipSampleSeconds);
         foreach (Target target in targets)
         {
-            if (target.Object == null) continue;
+            if (target.Object == null || !target.Object.activeSelf) continue;
             bool inside = Physics.ComputePenetration(
                 tip, tip.transform.position, tip.transform.rotation,
                 target.Collider, target.Collider.transform.position, target.Collider.transform.rotation,
@@ -204,7 +225,8 @@ public sealed class PracticeRange : MonoBehaviour
                 target.Collider.Raycast(new Ray(previousTip, travel / distance), out _, distance);
             bool entered = (inside || sweptBell) && !target.Touching;
             target.Touching = inside;
-            if (!entered || !(speed >= MinStrikeSpeed) || float.IsInfinity(speed) || Time.time < target.NextHit) continue;
+            float strikeSpeed = target.Type == Station.Bell ? bellSpeed : speed;
+            if (!entered || !(strikeSpeed >= MinStrikeSpeed) || float.IsInfinity(strikeSpeed) || Time.time < target.NextHit) continue;
             target.NextHit = Time.time + .50f;
             if (target.Type == Station.Feeder && !target.Stats.TryFeed())
             {
@@ -221,11 +243,13 @@ public sealed class PracticeRange : MonoBehaviour
             {
                 case Station.Bell:
                     target.Stats.Ring();
-                    target.TipSpeed = speed;
-                    target.BellImpulse = BellImpulseForSpeed(speed);
+                    target.TipSpeed = strikeSpeed;
+                    target.BellKick = BellKickForSpeed(strikeSpeed);
                     target.PeakSwing = 0f;
-                    target.Body.AddForce(Vector3.right * target.BellImpulse * Mathf.Sign(velocity.x == 0 ? 1f : velocity.x), ForceMode.Impulse);
-                    hint($"Bell strike: {speed:0.0} m/s applied {target.BellImpulse:0.00} N·s.");
+                    // kick the real hinge directly so soft and fast strikes don't immediately hit the same stop
+                    target.Body.angularVelocity = Vector3.zero;
+                    target.Body.AddTorque(Vector3.forward * target.BellKick * (velocity.x < 0f ? -1f : 1f),
+                        ForceMode.VelocityChange);
                     break;
                 case Station.Rail:
                     target.Body.AddForce(Vector3.right * .85f * (target.Body.position.x > target.Start.x + .08f ? -1 : 1),
@@ -239,9 +263,7 @@ public sealed class PracticeRange : MonoBehaviour
                 case Station.Core:
                     if (target.Stats.TakeStrike())
                     {
-                        target.Label.text = "Core  |  0 integrity";
                         target.Object.SetActive(false);
-                        Destroy(target.Object);
                         hint("Core integrity reached zero. Target shattered.");
                     }
                     else hint("Core loses one integrity.");
@@ -258,37 +280,26 @@ public sealed class PracticeRange : MonoBehaviour
     void UpdateTargets()
     {
         FaceViewer(rackLabel);
-        FaceViewer(bayLabel);
-        foreach (Target target in targets)
-        {
-            if (target.Label == null) continue;
-            FaceViewer(target.Label);
-            if (target.Object == null) continue;
-            switch (target.Type)
-            {
-                case Station.Bell:
-                    target.Stats.TrackSwing(target.Body.rotation.eulerAngles.z);
-                    target.PeakSwing = Mathf.Max(target.PeakSwing, target.Stats.Swing);
-                    string lastStrike = target.Stats.Rings == 0
-                        ? "Try a gentle tap, then a faster one"
-                        : $"{target.TipSpeed:0.0} m/s  →  {target.BellImpulse:0.00} N·s";
-                    target.Label.text = $"Bell | Rings {target.Stats.Rings}  Peak {target.PeakSwing:0}°\n{lastStrike}\nResonance {target.Stats.Resonance:0.00}";
-                    break;
-                case Station.Rail:
-                    target.Stats.TrackRail(target.Body.position.x - target.Start.x);
-                    target.Label.text = $"Rail | Travel {target.Stats.RailTravel:0.00} m   Trips {target.Stats.RailTrips}\nDrive {target.Stats.DriveRecovery:0.0}s";
-                    break;
-                case Station.Tether:
-                    target.Stats.TrackTether(Vector3.Distance(target.Body.position, target.Start));
-                    target.Label.text = $"Tether | Offset {target.Stats.TetherOffset:0.00} m";
-                    break;
-                case Station.Core: target.Label.text = $"Core | Integrity {target.Stats.Integrity}"; break;
-                case Station.Feeder:
-                    target.Label.text = $"Feeder | Orbs {target.Stats.OrbsLaunched}   Refill {target.Stats.Refill:0.0}s";
-                    break;
-            }
-        }
+        var bell = targets[(int)Station.Bell];
+        var rail = targets[(int)Station.Rail];
+        var tether = targets[(int)Station.Tether];
+        var core = targets[(int)Station.Core].Stats;
+        var feeder = targets[(int)Station.Feeder].Stats;
+
+        bell.Stats.TrackSwing(bell.Body.rotation.eulerAngles.z);
+        bell.PeakSwing = Mathf.Max(bell.PeakSwing, bell.Stats.Swing);
+        rail.Stats.TrackRail(rail.Body.position.x - rail.Start.x);
+        tether.Stats.TrackTether(Vector3.Distance(tether.Body.position, tether.Start));
+
+        string strike = bell.Stats.Rings == 0 ? "" : $"  •  Tip {bell.TipSpeed:0.0} m/s";
+        bayBoard.text = $"<b>TARGET BENCH</b>\n" +
+            $"Bell  |  Rings {bell.Stats.Rings}  •  Peak {bell.PeakSwing:0}°{strike}\n" +
+            $"          Resonance {bell.Stats.Resonance:0.00}\n" +
+            $"Rail | Travel {rail.Stats.RailTravel:0.00} m  •  Trips {rail.Stats.RailTrips}  •  Drive {rail.Stats.DriveRecovery:0.0}s\n" +
+            $"Tether | Offset {tether.Stats.TetherOffset:0.00} m      Core | Integrity {core.Integrity}/3\n" +
+            $"Feeder  |  Orbs {feeder.OrbsLaunched}  •  Refill {feeder.Refill:0.0}s";
     }
+
 
     void FaceViewer(Text label)
     {
@@ -307,7 +318,7 @@ public sealed class PracticeRange : MonoBehaviour
         Paint(block, new Color(.14f, .22f, .29f));
     }
 
-    void AddTarget(Station kind, PrimitiveType shape, float z, string label, Color tint)
+    void AddTarget(Station kind, PrimitiveType shape, float z, Color tint)
     {
         var prefab = Resources.Load<GameObject>("PracticeStations/" + kind);
         var item = prefab != null ? Instantiate(prefab, bay) : new GameObject(kind.ToString());
@@ -326,8 +337,7 @@ public sealed class PracticeRange : MonoBehaviour
         if (stats == null) stats = item.AddComponent<PracticeStationState>();
         var target = new Target
         {
-            Type = kind, Object = item, Collider = collider, Start = start, Stats = stats,
-            Label = Label(label, start + Vector3.up * .36f, .0016f)
+            Type = kind, Object = item, Collider = collider, Start = start, Stats = stats
         };
         targets[(int)kind] = target;
         if (kind == Station.Core) target.Outline = AddOutline(visual);
@@ -441,6 +451,7 @@ public sealed class PracticeRange : MonoBehaviour
         if (held)
             foreach (Target target in targets) target.Touching = false;
         held = false;
+        tipSampleSeconds = 0f;
         gripWasHeld = grip != null && grip.IsPressed();
         baton.transform.SetPositionAndRotation(rackAt, Quaternion.identity);
     }

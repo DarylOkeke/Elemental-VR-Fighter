@@ -3,24 +3,38 @@ using NUnit.Framework;
 public class PracticeBellVelocityTests
 {
     [Test]
-    public void GentleAndFastHeldStrikesMapToDifferentImpulses()
+    public void GentleAndFastHeldStrikesHaveClearlyDifferentKicks()
     {
-        Assert.That(PracticeRange.BellImpulseForSpeed(.6f), Is.EqualTo(.3f).Within(.001f));
-        Assert.That(PracticeRange.BellImpulseForSpeed(1.0f), Is.LessThan(PracticeRange.BellImpulseForSpeed(2.5f)));
-        Assert.That(PracticeRange.BellImpulseForSpeed(3.8f), Is.EqualTo(1.55f).Within(.001f));
+        Assert.That(PracticeRange.BellKickForSpeed(.6f), Is.EqualTo(.45f).Within(.001f));
+        float gentle = PracticeRange.BellKickForSpeed(1.5f);
+        float fast = PracticeRange.BellKickForSpeed(4f);
+        Assert.That(gentle, Is.LessThan(.7f));
+        Assert.That(fast, Is.GreaterThan(gentle * 5f));
+        Assert.That(PracticeRange.BellKickForSpeed(5f), Is.EqualTo(5.2f).Within(.001f));
     }
 
     [Test]
     public void SlowTouchesAndInvalidSamplesDoNotRing()
     {
-        Assert.That(PracticeRange.BellImpulseForSpeed(.59f), Is.Zero);
-        Assert.That(PracticeRange.BellImpulseForSpeed(float.NaN), Is.Zero);
-        Assert.That(PracticeRange.BellImpulseForSpeed(float.PositiveInfinity), Is.Zero);
+        Assert.That(PracticeRange.BellKickForSpeed(.59f), Is.Zero);
+        Assert.That(PracticeRange.BellKickForSpeed(float.NaN), Is.Zero);
+        Assert.That(PracticeRange.BellKickForSpeed(float.PositiveInfinity), Is.Zero);
     }
 
     [Test]
-    public void SpeedSpikesCannotIncreaseTheImpulsePastTheCap()
+    public void SpeedSpikesCannotIncreaseTheKickPastTheCap()
     {
-        Assert.That(PracticeRange.BellImpulseForSpeed(30f), Is.EqualTo(PracticeRange.BellImpulseForSpeed(3.8f)));
+        Assert.That(PracticeRange.BellKickForSpeed(30f), Is.EqualTo(PracticeRange.BellKickForSpeed(5f)));
+    }
+
+    [Test]
+    public void RepeatedKinematicPoseDoesNotInflateTheNextMeasuredSpeed()
+    {
+        float elapsed = 0f;
+        Assert.That(PracticeRange.SampleBellSpeed(0f, .01f, ref elapsed), Is.Zero);
+        Assert.That(PracticeRange.SampleBellSpeed(0f, .01f, ref elapsed), Is.Zero);
+        Assert.That(PracticeRange.SampleBellSpeed(.06f, .01f, ref elapsed), Is.EqualTo(2f).Within(.001f));
+        Assert.That(elapsed, Is.Zero);
+        Assert.That(PracticeRange.SampleBellSpeed(.03f, .01f, ref elapsed), Is.EqualTo(3f).Within(.001f));
     }
 }
