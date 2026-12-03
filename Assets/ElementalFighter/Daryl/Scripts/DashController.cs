@@ -14,6 +14,7 @@ public class DashController : MonoBehaviour
     private float cooldownLeft;
     private bool dashing;
     private InputAction activeDashAction;
+    public bool UseBoundInput { get; set; } = true;
     public float CooldownRemaining => cooldownLeft;
     public bool IsDashing => dashing;
     public System.Func<Vector3> DirectionOverride { private get; set; }
@@ -51,7 +52,10 @@ public class DashController : MonoBehaviour
     }
 
     private void Update() { cooldownLeft = Mathf.Max(0f, cooldownLeft - Time.deltaTime); }
-    private void OnDashPressed(InputAction.CallbackContext context) { TryDash(); }
+    private void OnDashPressed(InputAction.CallbackContext context)
+    {
+        if (UseBoundInput) TryDash();
+    }
     public void TryDash()
     {
         if (!isActiveAndEnabled || playerRoot == null) return;

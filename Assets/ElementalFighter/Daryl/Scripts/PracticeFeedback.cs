@@ -7,6 +7,7 @@ public sealed class PracticeFeedback
     readonly AudioClip confirm;
     readonly AudioClip warning;
     readonly AudioClip hit;
+    readonly AudioClip heal;
     readonly Material particleMaterial;
     readonly Transform cueGem;
     readonly Transform room;
@@ -52,11 +53,14 @@ public sealed class PracticeFeedback
         confirm = Tone("Practice confirm", 580, 820, .12f);
         warning = Tone("Practice warning", 310, 430, .23f);
         hit = Tone("Practice hit", 190, 90, .18f);
+        heal = Tone("Practice heal", 450, 940, .32f);
     }
 
     public void Confirm(Vector3 point) => Play(confirm, point, new Color(.25f, .92f, .77f));
     public void Warn(Vector3 point) => Play(warning, point, new Color(1f, .63f, .22f));
     public void Hit(Vector3 point) => Play(hit, point, new Color(1f, .34f, .3f));
+
+    public void Heal(Vector3 point) => Play(heal, point, new Color(.35f, 1f, .62f));
 
     void Play(AudioClip clip, Vector3 point, Color color)
     {
@@ -119,6 +123,7 @@ public sealed class PracticeFeedback
         Object.Destroy(confirm);
         Object.Destroy(warning);
         Object.Destroy(hit);
+        Object.Destroy(heal);
         if (particleMaterial != null) Object.Destroy(particleMaterial);
         Object.Destroy(burst.gameObject);
         Object.Destroy(cueGem.gameObject);

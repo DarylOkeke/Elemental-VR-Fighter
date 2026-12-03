@@ -21,6 +21,7 @@ public sealed class PracticeComfort : MonoBehaviour
     private float opacity;
     private bool leftClickWasHeld;
 
+    public bool AdjustingHeight { get; private set; }
     public bool VignetteEnabled { get; set; }
     public float HeightOffset { get; private set; }
     public string HeightLabel => $"Height {HeightOffset:+0.00;-0.00;0.00} m";
@@ -42,7 +43,9 @@ public sealed class PracticeComfort : MonoBehaviour
             bool leftClick = left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxisClick, out bool held) && held;
             if (leftClick && !leftClickWasHeld) VignetteEnabled = !VignetteEnabled;
             leftClickWasHeld = leftClick;
-            if (right.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out Vector2 stick))
+            AdjustingHeight = VignetteEnabled &&
+                left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.trigger, out float trigger) && trigger > .5f;
+            if (AdjustingHeight && right.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out Vector2 stick))
                 heightInput = stick.y;
         }
         else

@@ -27,12 +27,17 @@ public sealed class PracticeRecords : MonoBehaviour
 
         display = new GameObject("Practice trophy shelf").transform;
         display.SetParent(room, false);
-        display.localPosition = new Vector3(-2.18f, -.02f, 1.05f);
+        display.localPosition = new Vector3(2.73f, -.02f, -.90f);
         CreateDisplay(0, "Ward trophy", new Color(.25f, .86f, .96f));
         CreateDisplay(1, "Focus trophy", new Color(.73f, .50f, .98f));
         CreateDisplay(2, "Survival trophy", new Color(.97f, .72f, .24f));
         RefreshTrophies();
         StorageStatus = PlayerPrefs.HasKey(SaveKey) ? "Saved record available" : "No saved record";
+    }
+
+    public void SetVisible(bool visible)
+    {
+        if (display != null && display.gameObject.activeSelf != visible) display.gameObject.SetActive(visible);
     }
 
     public void Observe(bool blocked, bool traded, bool cleared, int dodges)

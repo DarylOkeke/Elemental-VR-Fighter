@@ -39,6 +39,8 @@ public sealed class PracticeRange : MonoBehaviour
     Vector3 lastTip;
     Vector3 rackAt;
     GameObject lastOrb;
+    Text rackLabel;
+    Text bayLabel;
 
     public void Initialize(Transform trackingFrame, Transform viewer, Action<string> report, Action<Vector3> cue)
     {
@@ -50,13 +52,18 @@ public sealed class PracticeRange : MonoBehaviour
         bay = root.transform;
         bay.SetParent(transform, false);
 
-        AddTarget(Station.Bell, PrimitiveType.Capsule, -1.6f, "Bell  |  0 strikes", new Color(.94f, .68f, .2f));
-        AddTarget(Station.Rail, PrimitiveType.Cube, -.8f, "Rail  |  .00 m", new Color(.15f, .62f, .9f));
-        AddTarget(Station.Tether, PrimitiveType.Sphere, 0f, "Tether  |  .00 m", new Color(.26f, .8f, .66f));
-        AddTarget(Station.Core, PrimitiveType.Cube, .8f, "Core  |  3 integrity", new Color(.73f, .23f, .23f));
-        AddTarget(Station.Feeder, PrimitiveType.Cube, 1.6f, "Orb feeder  |  0", new Color(.63f, .36f, .83f));
+        AddTarget(Station.Bell, PrimitiveType.Capsule, -2.0f, "Bell  |  0 strikes", new Color(.94f, .68f, .2f));
+        AddTarget(Station.Rail, PrimitiveType.Cube, -1.15f, "Rail  |  .00 m", new Color(.15f, .62f, .9f));
+        AddTarget(Station.Tether, PrimitiveType.Sphere, -.30f, "Tether  |  .00 m", new Color(.26f, .8f, .66f));
+        AddTarget(Station.Core, PrimitiveType.Cube, .55f, "Core  |  3 integrity", new Color(.73f, .23f, .23f));
+        AddTarget(Station.Feeder, PrimitiveType.Cube, 1.4f, "Orb feeder  |  0", new Color(.63f, .36f, .83f));
 
-        rackAt = new Vector3(-1.5f, 1.1f, .82f);
+        Support("Target bench", new Vector3(-3.15f, .95f, -.32f), new Vector3(.68f, .10f, 4.02f));
+        Support("Bench leg", new Vector3(-3.18f, .46f, -2.07f), new Vector3(.13f, .92f, .13f));
+        Support("Bench leg", new Vector3(-3.18f, .46f, 1.43f), new Vector3(.13f, .92f, .13f));
+        bayLabel = Label("TARGET BENCH", new Vector3(-3.06f, 1.90f, -2.55f), .0022f);
+        rackAt = new Vector3(-2.78f, 1.13f, -2.8f);
+        Support("Baton stand", new Vector3(-2.78f, .51f, -2.8f), new Vector3(.25f, 1.02f, .35f));
         baton = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         baton.name = "Training baton tip";
         baton.transform.SetParent(bay, false);
@@ -73,7 +80,7 @@ public sealed class PracticeRange : MonoBehaviour
         shaft.transform.localScale = new Vector3(.36f, 1.1f, .36f);
         shaft.GetComponent<Collider>().enabled = false;
         Paint(shaft, new Color(.45f, .68f, .72f));
-        Label("Baton rack\nHold right trigger nearby", rackAt + Vector3.up * .2f, .0017f);
+        rackLabel = Label("Baton rack\nHold right trigger nearby", rackAt + Vector3.up * .27f, .00165f);
 
         position = Bind("<XRController>{RightHand}/devicePosition", InputActionType.Value);
         rotation = Bind("<XRController>{RightHand}/deviceRotation", InputActionType.Value);
@@ -82,11 +89,12 @@ public sealed class PracticeRange : MonoBehaviour
         root.SetActive(false);
     }
 
-    public void Tick(bool allowed, float deltaTime)
+    public void Tick(bool show, bool canUse, float deltaTime)
     {
         if (bay == null) return;
-        if (bay.gameObject.activeSelf != allowed) bay.gameObject.SetActive(allowed);
-        if (!allowed || !tracked.IsPressed())
+        if (bay.gameObject.activeSelf != show) bay.gameObject.SetActive(show);
+        if (show) UpdateTargets();
+        if (!show || !canUse || !tracked.IsPressed())
         {
             ReturnBaton();
             return;
@@ -115,7 +123,6 @@ public sealed class PracticeRange : MonoBehaviour
             CheckHits(speed);
         }
 
-        UpdateTargets();
     }
 
     void CheckHits(Vector3 velocity)
@@ -179,12 +186,12 @@ public sealed class PracticeRange : MonoBehaviour
 
     void UpdateTargets()
     {
+        FaceViewer(rackLabel);
+        FaceViewer(bayLabel);
         foreach (Target target in targets)
         {
             if (target.Label == null) continue;
-            Vector3 away = Vector3.ProjectOnPlane(target.Label.transform.position - view.position, Vector3.up);
-            if (away.sqrMagnitude > .01f)
-                target.Label.transform.parent.rotation = Quaternion.LookRotation(away);
+            FaceViewer(target.Label);
             if (target.Object == null) continue;
             switch (target.Type)
             {
@@ -208,13 +215,30 @@ public sealed class PracticeRange : MonoBehaviour
         }
     }
 
-    void AddTarget(Station kind, PrimitiveType shape, float x, string label, Color tint)
+    void FaceViewer(Text label)
+    {
+        Vector3 away = Vector3.ProjectOnPlane(label.transform.position - view.position, Vector3.up);
+        if (away.sqrMagnitude > .01f) label.transform.parent.rotation = Quaternion.LookRotation(away);
+    }
+
+    void Support(string title, Vector3 position, Vector3 scale)
+    {
+        var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        block.name = title;
+        block.transform.SetParent(bay, false);
+        block.transform.position = position;
+        block.transform.localScale = scale;
+        block.GetComponent<Collider>().enabled = false;
+        Paint(block, new Color(.14f, .22f, .29f));
+    }
+
+    void AddTarget(Station kind, PrimitiveType shape, float z, string label, Color tint)
     {
         var prefab = Resources.Load<GameObject>("PracticeStations/" + kind);
         var item = prefab != null ? Instantiate(prefab, bay) : new GameObject(kind.ToString());
         item.name = kind.ToString();
         item.transform.SetParent(bay, false);
-        var start = new Vector3(x, 1.19f, 1.78f);
+        var start = new Vector3(-2.90f, 1.17f, z);
         item.transform.position = start;
         var visual = GameObject.CreatePrimitive(shape);
         visual.name = kind + " visual";
@@ -232,6 +256,11 @@ public sealed class PracticeRange : MonoBehaviour
         };
         targets[(int)kind] = target;
         if (kind == Station.Core) target.Outline = AddOutline(visual);
+        if (kind == Station.Bell || kind == Station.Tether)
+        {
+            Support("Stand", start + new Vector3(-.31f, .06f, 0), new Vector3(.05f, .46f, .05f));
+            Support("Overhead mount", start + new Vector3(-.15f, .28f, 0), new Vector3(.34f, .045f, .05f));
+        }
 
         if (kind == Station.Bell)
         {

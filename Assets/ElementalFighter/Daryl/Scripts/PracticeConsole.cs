@@ -29,13 +29,14 @@ public sealed class PracticeConsole : MonoBehaviour
 
         panel = new GameObject("Practice console");
         panel.transform.SetParent(transform, false);
-        panel.transform.position = new Vector3(-.65f, 1.14f, -2.45f);
+        panel.transform.position = new Vector3(1.95f, 1.17f, -2.45f);
         panel.SetActive(false);
-        AddButton(manager, "Shot", -.22f, new Color(.88f, .47f, .17f), shot);
-        AddButton(manager, "Trial", 0, new Color(.19f, .67f, .64f), trial);
-        AddButton(manager, "Reset", .22f, new Color(.28f, .44f, .78f), reset);
-        AddButton(manager, "Save", 1.12f, new Color(.28f, .50f, .52f), save);
-        AddButton(manager, "Load", 1.34f, new Color(.34f, .42f, .68f), load);
+        CreateStand();
+        AddButton(manager, "Shot", -.52f, new Color(.88f, .47f, .17f), shot);
+        AddButton(manager, "Trial", -.26f, new Color(.19f, .67f, .64f), trial);
+        AddButton(manager, "Reset", 0f, new Color(.28f, .44f, .78f), reset);
+        AddButton(manager, "Save", .26f, new Color(.28f, .50f, .52f), save);
+        AddButton(manager, "Load", .52f, new Color(.34f, .42f, .68f), load);
 
         var trackedHand = new GameObject("Practice left hand");
         trackedHand.transform.SetParent(trackingSpace, false);
@@ -79,6 +80,25 @@ public sealed class PracticeConsole : MonoBehaviour
         hand.localPosition = positionAction.ReadValue<Vector3>();
         hand.localRotation = rotationAction.ReadValue<Quaternion>();
         if (!hand.gameObject.activeSelf) hand.gameObject.SetActive(true);
+    }
+
+    void CreateStand()
+    {
+        StandPart("Console face", new Vector3(0f, 0f, .055f), new Vector3(1.28f, .26f, .07f));
+        StandPart("Console base", new Vector3(0f, -.56f, .10f), new Vector3(.95f, 1.12f, .12f));
+    }
+
+    void StandPart(string title, Vector3 position, Vector3 scale)
+    {
+        var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        part.name = title;
+        part.transform.SetParent(panel.transform, false);
+        part.transform.localPosition = position;
+        part.transform.localScale = scale;
+        part.GetComponent<Collider>().enabled = false;
+        var tint = new MaterialPropertyBlock();
+        tint.SetColor("_BaseColor", new Color(.14f, .22f, .29f));
+        part.GetComponent<Renderer>().SetPropertyBlock(tint);
     }
 
     void AddButton(XRInteractionManager manager, string title, float x, Color color, Action invoke)

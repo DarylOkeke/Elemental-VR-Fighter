@@ -8,27 +8,30 @@ public sealed class PracticeTeleport : MonoBehaviour
     private const float AimDistance = 9f;
     private const float RingRadius = .25f;
     private const float EdgeMargin = RingRadius + .08f;
-    private const float StartTrigger = .65f;
-    private const float ReleaseTrigger = .25f;
+    private const float StartStick = .65f;
+    private const float ReleaseStick = .25f;
 
     private Camera view;
     private Transform trackingSpace;
     private Transform rig;
     private Collider floor;
     private ArenaBounds arenaBounds;
-    private InputAction trigger;
+    private InputAction stickAction;
     private InputAction aimTracked;
     private InputAction aimState;
     private InputAction aimPosition;
     private InputAction aimRotation;
     private InputAction headTracked;
     private GameObject marker;
+    private LineRenderer aimLine;
     private Texture2D ringTexture;
     private bool waitForRelease = true;
     private bool aiming;
     private bool previewValid;
     private Vector3 lastPreview;
     private readonly Collider[] nearby = new Collider[12];
+
+    public bool IsAiming => aiming;
 
     public void Initialize(Camera playerView, Transform playerRig, Collider practiceFloor)
     {
@@ -37,10 +40,10 @@ public sealed class PracticeTeleport : MonoBehaviour
         rig = playerRig;
         floor = practiceFloor;
         arenaBounds = rig != null ? rig.GetComponent<ArenaBounds>() : null;
-        if (trigger != null) return;
+        if (stickAction != null) return;
 
-        trigger = new InputAction(binding: "<XRController>{LeftHand}/trigger");
-        const string aim = "<XRController>{LeftHand}/pointer/";
+        stickAction = new InputAction(binding: "<XRController>{RightHand}/thumbstick");
+        const string aim = "<XRController>{RightHand}/pointer/";
         aimTracked = new InputAction(binding: aim + "isTracked");
         aimState = new InputAction(binding: aim + "trackingState");
         aimPosition = new InputAction(binding: aim + "position");
@@ -51,45 +54,54 @@ public sealed class PracticeTeleport : MonoBehaviour
 
     public void Tick(bool allowed)
     {
-        if (!allowed || trigger == null || view == null || rig == null ||
+        if (!allowed || stickAction == null || view == null || rig == null ||
             floor == null || !floor.enabled || !floor.gameObject.activeInHierarchy)
         {
             Cancel();
             return;
         }
 
-        const InputTrackingState required = InputTrackingState.Position | InputTrackingState.Rotation;
-        var tracking = (InputTrackingState)aimState.ReadValue<int>();
-        if (!headTracked.IsPressed() || !aimTracked.IsPressed() || (tracking & required) != required)
-        {
-            Cancel();
-            return;
-        }
-
-        float pressure = trigger.ReadValue<float>();
+        var controller = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+        Vector2 stick = stickAction.ReadValue<Vector2>();
+        if (stickAction.controls.Count == 0 &&
+            controller.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out Vector2 fallbackStick))
+            stick = fallbackStick;
+        bool released = stick.sqrMagnitude <= ReleaseStick * ReleaseStick;
         if (waitForRelease)
         {
-            if (pressure <= ReleaseTrigger) waitForRelease = false;
+            if (released) waitForRelease = false;
             return;
         }
 
         if (!aiming)
         {
-            if (pressure < StartTrigger) return;
+            if (stick.y < StartStick) return;
             aiming = true;
         }
 
-        bool valid = TryLanding(aimPosition.ReadValue<Vector3>(), aimRotation.ReadValue<Quaternion>(), out Vector3 landing, out Vector3 rigTarget);
-        if (pressure <= ReleaseTrigger)
+        if (!HasHeadTracking() || !TryAim(controller, out Vector3 aimPoint, out Quaternion aimOrientation))
         {
-            // use only a destination the player could already see before releasing
-            if (valid && previewValid && (landing - lastPreview).sqrMagnitude < .04f)
-                rig.position = rigTarget;
             Cancel();
             return;
         }
 
+        if (released)
+        {
+            // confirm the last visible destination even if releasing the stick moves the wrist
+            if (previewValid && TryRigTarget(lastPreview, out Vector3 rigTarget))
+                rig.position = rigTarget;
+            Cancel();
+            return;
+        }
+        if (stick.y < -ReleaseStick)
+        {
+            Cancel();
+            return;
+        }
+
+        bool valid = TryLanding(aimPoint, aimOrientation, out Vector3 landing);
         previewValid = valid;
+        ShowAimLine(aimPoint, aimOrientation, valid, landing);
         if (!valid)
         {
             HideMarker();
@@ -102,10 +114,38 @@ public sealed class PracticeTeleport : MonoBehaviour
         marker.SetActive(true);
     }
 
-    private bool TryLanding(Vector3 aimPoint, Quaternion aimOrientation, out Vector3 landing, out Vector3 rigTarget)
+    private bool HasHeadTracking()
+    {
+        if (headTracked.IsPressed()) return true;
+        var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+        return head.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) && tracked;
+    }
+
+    private bool TryAim(UnityEngine.XR.InputDevice controller, out Vector3 point, out Quaternion rotation)
+    {
+        const InputTrackingState required = InputTrackingState.Position | InputTrackingState.Rotation;
+        var trackedBits = (InputTrackingState)aimState.ReadValue<int>();
+        if (aimTracked.IsPressed() && (trackedBits & required) == required)
+        {
+            point = aimPosition.ReadValue<Vector3>();
+            rotation = aimRotation.ReadValue<Quaternion>();
+            return true;
+        }
+
+        point = default;
+        rotation = default;
+        if (!controller.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) || !tracked)
+            return false;
+        if (controller.TryGetFeatureValue(UnityEngine.XR.CommonUsages.trackingState, out InputTrackingState state) &&
+            (state & required) != required)
+            return false;
+        return controller.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition, out point) &&
+            controller.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation, out rotation);
+    }
+
+    private bool TryLanding(Vector3 aimPoint, Quaternion aimOrientation, out Vector3 landing)
     {
         landing = default;
-        rigTarget = default;
         if (trackingSpace == null || !view.transform.IsChildOf(rig)) return false;
 
         var origin = trackingSpace.TransformPoint(aimPoint);
@@ -115,12 +155,19 @@ public sealed class PracticeTeleport : MonoBehaviour
             hit.collider != floor || hit.normal.y < .95f)
             return false;
 
+        landing = hit.point;
+        return TryRigTarget(landing, out _);
+    }
+
+    private bool TryRigTarget(Vector3 landing, out Vector3 rigTarget)
+    {
+        rigTarget = default;
         var bounds = floor.bounds;
-        if (hit.point.x < bounds.min.x + EdgeMargin || hit.point.x > bounds.max.x - EdgeMargin ||
-            hit.point.z < bounds.min.z + EdgeMargin || hit.point.z > bounds.max.z - EdgeMargin)
+        if (!view.transform.IsChildOf(rig) ||
+            landing.x < bounds.min.x + EdgeMargin || landing.x > bounds.max.x - EdgeMargin ||
+            landing.z < bounds.min.z + EdgeMargin || landing.z > bounds.max.z - EdgeMargin)
             return false;
 
-        landing = hit.point;
         // move the rig, not the tracked camera; keep the physical head offset and orientation
         Vector3 shift = landing - view.transform.position;
         shift.y = 0f;
@@ -139,6 +186,29 @@ public sealed class PracticeTeleport : MonoBehaviour
         for (int i = 0; i < count; i++)
             if (nearby[i] != floor && !nearby[i].transform.IsChildOf(rig)) return false;
         return true;
+    }
+
+    private void ShowAimLine(Vector3 aimPoint, Quaternion aimRotation, bool valid, Vector3 landing)
+    {
+        if (trackingSpace == null) return;
+        if (aimLine == null)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) return;
+            var root = new GameObject("Practice teleport preview");
+            root.transform.SetParent(transform, false);
+            aimLine = root.AddComponent<LineRenderer>();
+            aimLine.sharedMaterial = new Material(shader);
+            aimLine.positionCount = 2;
+            aimLine.startWidth = .012f;
+            aimLine.endWidth = .006f;
+        }
+        Vector3 origin = trackingSpace.TransformPoint(aimPoint);
+        Vector3 forward = trackingSpace.TransformDirection(aimRotation * Vector3.forward);
+        aimLine.SetPosition(0, origin + forward * .06f);
+        aimLine.SetPosition(1, valid ? landing + Vector3.up * .02f : origin + forward * 2.2f);
+        aimLine.sharedMaterial.color = valid ? new Color(.26f, .98f, .72f) : new Color(.93f, .65f, .29f);
+        aimLine.enabled = true;
     }
 
     private void CreateMarker()
@@ -192,6 +262,7 @@ public sealed class PracticeTeleport : MonoBehaviour
         aiming = false;
         previewValid = false;
         waitForRelease = true;
+        if (aimLine != null) aimLine.enabled = false;
         HideMarker();
     }
 
@@ -202,12 +273,12 @@ public sealed class PracticeTeleport : MonoBehaviour
 
     private void OnEnable()
     {
-        if (trigger != null) EnableInputs();
+        if (stickAction != null) EnableInputs();
     }
 
     private void EnableInputs()
     {
-        trigger.Enable();
+        stickAction.Enable();
         aimTracked.Enable();
         aimState.Enable();
         aimPosition.Enable();
@@ -218,7 +289,7 @@ public sealed class PracticeTeleport : MonoBehaviour
     private void OnDisable()
     {
         Cancel();
-        trigger?.Disable();
+        stickAction?.Disable();
         aimTracked?.Disable();
         aimState?.Disable();
         aimPosition?.Disable();
@@ -228,7 +299,7 @@ public sealed class PracticeTeleport : MonoBehaviour
 
     private void OnDestroy()
     {
-        trigger?.Dispose();
+        stickAction?.Dispose();
         aimTracked?.Dispose();
         aimState?.Dispose();
         aimPosition?.Dispose();
@@ -236,5 +307,6 @@ public sealed class PracticeTeleport : MonoBehaviour
         headTracked?.Dispose();
         if (ringTexture != null) Destroy(ringTexture);
         if (marker != null) Destroy(marker);
+        if (aimLine != null) Destroy(aimLine.sharedMaterial);
     }
 }
