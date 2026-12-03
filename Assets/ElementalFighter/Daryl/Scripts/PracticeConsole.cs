@@ -17,8 +17,19 @@ public sealed class PracticeConsole : MonoBehaviour
     InputAction trackedAction;
     bool allowed;
     bool stockPoke;
+    bool hardSelected;
+    Transform face;
+    Text modeDetails;
+    Renderer standardKey;
+    Renderer hardKey;
+    Material kioskMaterial;
 
-    public void Initialize(Transform trackingSpace, Action shot, Action trial, Action reset, Action save, Action load, bool useStockPoke = false)
+    static readonly Color Ink = new Color(.025f, .055f, .075f);
+    static readonly Color Trim = new Color(.22f, .34f, .40f);
+    static readonly Color Teal = new Color(.25f, .91f, .76f);
+    static readonly Color Amber = new Color(1f, .70f, .37f);
+
+    public void Initialize(Transform trackingSpace, Action shot, Action trial, Action reset, Action save, Action load, bool useStockPoke = false, Action<bool> startSurvival = null)
     {
         var manager = FindAnyObjectByType<XRInteractionManager>();
         if (manager == null)
@@ -30,15 +41,30 @@ public sealed class PracticeConsole : MonoBehaviour
 
         panel = new GameObject("Practice console");
         panel.transform.SetParent(transform, false);
-        panel.transform.position = new Vector3(1.95f, 1.17f, -2.45f);
+        panel.transform.SetPositionAndRotation(new Vector3(1.95f, 1.18f, -2.45f), Quaternion.Euler(0, 18, 0));
         panel.SetActive(false);
+        var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        if (shader != null) kioskMaterial = new Material(shader);
         CreateStand();
-        CreateHeader();
-        AddButton(manager, "Shot", -.52f, new Color(.88f, .47f, .17f), shot);
-        AddButton(manager, "Start Survival", -.26f, new Color(.08f, .52f, .48f), trial, "START\nSURVIVAL");
-        AddButton(manager, "Reset", 0f, new Color(.28f, .44f, .78f), reset);
-        AddButton(manager, "Save", .26f, new Color(.28f, .50f, .52f), save);
-        AddButton(manager, "Load", .52f, new Color(.34f, .42f, .68f), load);
+        BuildScreen();
+
+        standardKey = AddButton(manager, "Standard", new Vector2(-.33f, -.025f), new Vector2(.30f, .125f),
+            Trim, () => SelectMode(false));
+        hardKey = AddButton(manager, "Hard", new Vector2(.005f, -.025f), new Vector2(.30f, .125f),
+            Trim, () => SelectMode(true));
+        AddButton(manager, "Start Survival", new Vector2(.35f, -.025f), new Vector2(.32f, .125f),
+            new Color(.08f, .51f, .43f), () =>
+            {
+                if (startSurvival != null) startSurvival(hardSelected);
+                else trial?.Invoke();
+            }, "START");
+        SelectMode(false);
+
+        var toolsTint = new Color(.16f, .26f, .33f);
+        AddButton(manager, "Shot", new Vector2(-.387f, -.29f), new Vector2(.205f, .115f), toolsTint, shot);
+        AddButton(manager, "Reset", new Vector2(-.129f, -.29f), new Vector2(.205f, .115f), toolsTint, reset);
+        AddButton(manager, "Save", new Vector2(.129f, -.29f), new Vector2(.205f, .115f), toolsTint, save);
+        AddButton(manager, "Load", new Vector2(.387f, -.29f), new Vector2(.205f, .115f), toolsTint, load);
 
         stockPoke = useStockPoke;
         if (stockPoke) return;
@@ -93,84 +119,120 @@ public sealed class PracticeConsole : MonoBehaviour
         return panel != null && (panel.transform.position - point).sqrMagnitude <= 2.25f;
     }
 
-    void CreateHeader()
+    void SelectMode(bool hard)
     {
-        var header = new GameObject("Console sign", typeof(RectTransform), typeof(Canvas));
-        var rect = (RectTransform)header.transform;
-        rect.SetParent(panel.transform, false);
-        rect.localPosition = new Vector3(0f, .23f, -.047f);
-        rect.localScale = Vector3.one * .002f;
-        rect.sizeDelta = new Vector2(490f, 78f);
-        header.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        hardSelected = hard;
+        Tint(standardKey, hard ? Trim : new Color(.07f, .45f, .40f));
+        Tint(hardKey, hard ? new Color(.55f, .29f, .10f) : Trim);
+        modeDetails.text = hard ? "HARD  /  faster shots" : "STANDARD  /  clean dodges";
+        modeDetails.color = hard ? Amber : Teal;
+    }
 
-        var label = new GameObject("Console instructions", typeof(RectTransform)).AddComponent<Text>();
+    void CreateStand()
+    {
+        var root = panel.transform;
+        Shape(root, "Console foot", new Vector3(0, -1.11f, .10f), new Vector3(.78f, .10f, .54f), Ink);
+        Shape(root, "Console pedestal", new Vector3(0, -.63f, .14f), new Vector3(.37f, .92f, .21f), Trim);
+        Shape(root, "Pedestal insert", new Vector3(0, -.64f, .025f), new Vector3(.21f, .60f, .025f), Ink);
+        Shape(root, "Pedestal light", new Vector3(0, -.56f, .009f), new Vector3(.027f, .34f, .007f), Teal);
+
+        face = new GameObject("Angled controls").transform;
+        face.SetParent(root, false);
+        face.localRotation = Quaternion.Euler(14, 0, 0);
+        Shape(face, "Console housing", new Vector3(0, -.027f, .087f), new Vector3(1.18f, .78f, .19f), Ink);
+        Shape(face, "Outer bezel", new Vector3(0, -.027f, .012f), new Vector3(1.12f, .72f, .058f), Trim);
+        Shape(face, "Screen recess", new Vector3(0, .13f, -.025f), new Vector3(1.055f, .355f, .028f), Ink);
+        Shape(face, "Utility recess", new Vector3(0, -.252f, -.024f), new Vector3(1.055f, .231f, .027f), Ink);
+        Shape(face, "Left accent", new Vector3(-.526f, .246f, -.040f), new Vector3(.012f, .108f, .009f), Teal);
+        Shape(face, "Right accent", new Vector3(.526f, .246f, -.040f), new Vector3(.012f, .108f, .009f), Amber);
+    }
+
+    void BuildScreen()
+    {
+        Label("Header", new Vector3(-.014f, .252f, -.045f), new Vector2(.93f, .065f),
+            "SURVIVAL", 35, Color.white, FontStyle.Bold);
+        modeDetails = Label("Selected mode", new Vector3(0, .158f, -.045f), new Vector2(.93f, .046f),
+            "", 27, Teal, FontStyle.Bold);
+        Label("Start hint", new Vector3(0, .101f, -.045f), new Vector2(.91f, .038f),
+            "Pick a mode, then press Start.", 24, new Color(.77f, .85f, .88f));
+        Label("Utility heading", new Vector3(0, -.174f, -.046f), new Vector2(.92f, .041f),
+            "PRACTICE TOOLS", 23, new Color(.67f, .78f, .82f), FontStyle.Bold);
+    }
+
+    Renderer AddButton(XRInteractionManager manager, string title, Vector2 point, Vector2 size, Color color,
+        Action invoke, string caption = null)
+    {
+        Vector3 center = new Vector3(point.x, point.y, -.071f);
+        Shape(face, title + " well", center + Vector3.forward * .024f,
+            new Vector3(size.x + .025f, size.y + .018f, .021f), Ink);
+        var button = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        button.name = title + " poke button";
+        button.SetActive(false);
+        button.transform.SetParent(face, false);
+        button.transform.localPosition = center;
+        button.transform.localScale = new Vector3(size.x, size.y, .053f);
+        var renderer = button.GetComponent<Renderer>();
+        if (kioskMaterial != null) renderer.sharedMaterial = kioskMaterial;
+        Tint(renderer, color);
+
+        var interactable = button.AddComponent<XRSimpleInteractable>();
+        interactable.interactionManager = manager;
+        interactable.colliders.Add(button.GetComponent<Collider>());
+        interactable.selectEntered.AddListener(_ => { if (allowed) invoke?.Invoke(); });
+
+        Label(title + " caption", center - Vector3.forward * .030f, size,
+            caption ?? title, 28, Color.white, FontStyle.Bold);
+        button.SetActive(true);
+        return renderer;
+    }
+
+    Text Label(string name, Vector3 position, Vector2 size, string caption, int fontSize, Color color,
+        FontStyle style = FontStyle.Normal)
+    {
+        const float scale = .0014f;
+        var canvas = new GameObject(name, typeof(RectTransform), typeof(Canvas));
+        var rect = (RectTransform)canvas.transform;
+        rect.SetParent(face, false);
+        rect.localPosition = position;
+        rect.localScale = Vector3.one * scale;
+        rect.sizeDelta = size / scale;
+        canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+
+        var label = new GameObject("Text", typeof(RectTransform)).AddComponent<Text>();
         label.transform.SetParent(rect, false);
         label.rectTransform.anchorMin = Vector2.zero;
         label.rectTransform.anchorMax = Vector2.one;
         label.rectTransform.offsetMin = Vector2.zero;
         label.rectTransform.offsetMax = Vector2.zero;
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.fontStyle = FontStyle.Bold;
-        label.fontSize = 25;
+        label.fontStyle = style;
+        label.fontSize = fontSize;
         label.alignment = TextAnchor.MiddleCenter;
-        label.color = Color.white;
+        label.color = color;
         label.raycastTarget = false;
-        label.text = "PRACTICE CONSOLE\nDodge 4 shots in 30 seconds";
-        label.gameObject.AddComponent<Outline>().effectColor = Color.black;
+        label.text = caption;
+        return label;
     }
 
-    void CreateStand()
-    {
-        StandPart("Console face", new Vector3(0f, 0f, .055f), new Vector3(1.28f, .26f, .07f));
-        StandPart("Console base", new Vector3(0f, -.56f, .10f), new Vector3(.95f, 1.12f, .12f));
-    }
-
-    void StandPart(string title, Vector3 position, Vector3 scale)
+    void Shape(Transform parent, string name, Vector3 position, Vector3 size, Color color)
     {
         var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        part.name = title;
-        part.transform.SetParent(panel.transform, false);
+        part.name = name;
+        part.transform.SetParent(parent, false);
         part.transform.localPosition = position;
-        part.transform.localScale = scale;
+        part.transform.localScale = size;
         part.GetComponent<Collider>().enabled = false;
-        var tint = new MaterialPropertyBlock();
-        tint.SetColor("_BaseColor", new Color(.14f, .22f, .29f));
-        part.GetComponent<Renderer>().SetPropertyBlock(tint);
+        var renderer = part.GetComponent<Renderer>();
+        if (kioskMaterial != null) renderer.sharedMaterial = kioskMaterial;
+        Tint(renderer, color);
     }
 
-    void AddButton(XRInteractionManager manager, string title, float x, Color color, Action invoke, string caption = null)
+    static void Tint(Renderer renderer, Color color)
     {
-        var button = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        button.name = title + " poke button";
-        button.SetActive(false);
-        button.transform.SetParent(panel.transform, false);
-        button.transform.localPosition = new Vector3(x, 0, 0);
-        button.transform.localScale = new Vector3(caption == null ? .18f : .22f, .13f, .06f);
-        var renderer = button.GetComponent<Renderer>();
-        var props = new MaterialPropertyBlock();
-        props.SetColor("_BaseColor", color);
-        renderer.SetPropertyBlock(props);
-
-        var interactable = button.AddComponent<XRSimpleInteractable>();
-        interactable.interactionManager = manager;
-        interactable.colliders.Add(button.GetComponent<Collider>());
-        interactable.selectEntered.AddListener(_ => { if (allowed) invoke(); });
-
-        var label = new GameObject(title, typeof(RectTransform));
-        label.transform.SetParent(panel.transform, false);
-        label.transform.localPosition = new Vector3(x, .002f, -.039f);
-        label.transform.localScale = Vector3.one * .0014f;
-        label.GetComponent<RectTransform>().sizeDelta = new Vector2(caption == null ? 125 : 152, 80);
-        label.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-        var text = label.AddComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = caption == null ? 29 : 24;
-        text.fontStyle = caption == null ? FontStyle.Normal : FontStyle.Bold;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.color = Color.white;
-        text.text = caption ?? title;
-        text.raycastTarget = false;
-        button.SetActive(true);
+        var tint = new MaterialPropertyBlock();
+        tint.SetColor("_BaseColor", color);
+        tint.SetColor("_Color", color);
+        renderer.SetPropertyBlock(tint);
     }
 
     void OnDestroy()
@@ -178,6 +240,7 @@ public sealed class PracticeConsole : MonoBehaviour
         positionAction?.Dispose();
         rotationAction?.Dispose();
         trackedAction?.Dispose();
+        if (kioskMaterial != null) Destroy(kioskMaterial);
         if (hand != null) Destroy(hand.gameObject);
     }
 }

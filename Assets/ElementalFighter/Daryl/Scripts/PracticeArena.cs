@@ -58,7 +58,7 @@ public class PracticeArena : MonoBehaviour
     InputAction dashStick;
     InputAction tradeAction;
     bool recordsMenuOpen;
-    Renderer wardVisual;
+    PracticeSurvival survival;
     PracticeFeedback feedback;
     PracticeComfort comfort;
     PracticeConsole console;
@@ -218,7 +218,7 @@ public class PracticeArena : MonoBehaviour
         dash.UseBoundInput = !headset;
         lessonSign = CreateLessonSign();
         feedback = new PracticeFeedback(transform);
-        wardVisual = CreateWard();
+        survival = new PracticeSurvival(transform, dummyTarget.transform, view);
         records = gameObject.AddComponent<PracticeRecords>();
         records.Initialize(transform);
         comfort = gameObject.AddComponent<PracticeComfort>();
@@ -238,7 +238,7 @@ public class PracticeArena : MonoBehaviour
             }
 
             console = gameObject.AddComponent<PracticeConsole>();
-            console.Initialize(trackingSpace, UseShot, StartTrial, UseReset, SaveRecord, LoadRecord, standardRig != null);
+            console.Initialize(trackingSpace, UseShot, StartTrial, UseReset, SaveRecord, LoadRecord, standardRig != null, StartSurvival);
             range = gameObject.AddComponent<PracticeRange>();
             range.Initialize(trackingSpace, view.transform, message => Explain(message), feedback.Confirm, standardRig != null);
             tips = gameObject.AddComponent<PracticeTips>();
@@ -279,7 +279,7 @@ public class PracticeArena : MonoBehaviour
         }
         if (tips != null) tips.Tick(lesson == Lesson.Free && trial.Result == PracticeTrialResult.Ready);
         records.SetVisible(lesson == Lesson.Free && !trial.IsRunning && view.transform.position.x > .2f);
-        wardVisual.enabled = trial.IsRunning && GuardHeld() && trial.Ward >= PracticeTrialStats.BlockCost;
+        survival.ShowWard(trial.IsRunning && GuardHeld(), trial.Ward >= PracticeTrialStats.BlockCost);
         if (dash.IsDashing && !wasDashing)
             feedback.Confirm(rig.position + Vector3.up * .4f);
         bool cooling = dash.CooldownRemaining > 0f;
@@ -393,6 +393,7 @@ public class PracticeArena : MonoBehaviour
     {
         StopAllCoroutines();
         trial.Reset();
+        survival?.Reset();
         attacking = false;
         watchingDash = false;
         sandboxShot = false;
@@ -557,15 +558,18 @@ public class PracticeArena : MonoBehaviour
         feedback.Confirm(rig.position + Vector3.up * .5f);
     }
 
-    void StartTrial()
+    void StartTrial() => StartSurvival(false);
+
+    void StartSurvival(bool hard)
     {
         if (lesson != Lesson.Free) { Explain("Finish training or skip it before the trial."); return; }
         if (trial.IsRunning) { Explain("Finish this trial or reset to leave it."); return; }
         Restart();
         trial.StartRun();
+        survival.Begin(hard, bodyCollider.bounds.center);
         trialIntroUntil = Time.time + 4f;
         fighterCueUntil = 0f;
-        nextTrialShot = Time.time + 1f;
+        nextTrialShot = Time.time + survival.NextDelay(true);
         feedback.Confirm(rig.position + Vector3.up * .5f);
         Explain("Survival trial. Dodge four shots before time runs out.");
     }
@@ -578,14 +582,23 @@ public class PracticeArena : MonoBehaviour
         {
             StopAllCoroutines();
             shot.gameObject.SetActive(false);
+            survival.StopEffects();
             shotInFlight = attacking = false;
             dummyStatus = "Time expired";
             feedback.Warn(dummy.transform.position);
+            return;
         }
-        else if (!attacking && Time.time >= nextTrialShot)
+
+        Vector3 target = bodyCollider.bounds.center;
+        survival.Tick(target, Time.deltaTime, shotInFlight);
+        if (attacking || Time.time < nextTrialShot) return;
+        if (!survival.CanCast(target))
         {
-            StartCoroutine(FireShot());
+            survival.StepAway(target);
+            nextTrialShot = Time.time + .4f;
+            return;
         }
+        StartCoroutine(FireShot());
     }
 
     bool TrialEnded()
@@ -597,7 +610,7 @@ public class PracticeArena : MonoBehaviour
     {
         if (trial.Result == PracticeTrialResult.Ready) return "Survival trial  |  T: start";
         string counters = $"Stamina {trial.Stamina:0}   Ward {trial.Ward:0}   Kits {trial.RepairKits}   Focus {trial.Focus}";
-        string outcome = trial.IsRunning ? "Survive" : trial.Result == PracticeTrialResult.Cleared
+        string outcome = trial.IsRunning ? survival.Name : trial.Result == PracticeTrialResult.Cleared
             ? "Cleared" : trial.Result == PracticeTrialResult.KnockedOut ? "Knocked out" : "Time expired";
         return $"{outcome}  {trial.TimeLeft:0}s  |  Dodges {trial.Dodges}/{PracticeTrialStats.DodgeGoal}\n{counters}";
     }
@@ -641,20 +654,6 @@ public class PracticeArena : MonoBehaviour
         Explain("Traded one Focus for a repair kit.");
         FighterCue("REPAIR KIT +1");
         records.Observe(false, true, false, trial.Dodges);
-    }
-
-    Renderer CreateWard()
-    {
-        var ward = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        ward.name = "Ward marker";
-        ward.transform.SetParent(view.transform, false);
-        ward.transform.localPosition = new Vector3(0, -.32f, .72f);
-        ward.transform.localScale = new Vector3(.42f, .035f, .045f);
-        Destroy(ward.GetComponent<Collider>());
-        var renderer = ward.GetComponent<Renderer>();
-        renderer.material = MakeMaterial(new Color(.15f, .66f, .96f));
-        renderer.enabled = false;
-        return renderer;
     }
 
     bool PollRecordsMenu()
@@ -849,13 +848,31 @@ public class PracticeArena : MonoBehaviour
 
     IEnumerator FireShot()
     {
+        bool scored = trial.IsRunning;
         attacking = true;
         dummyStatus = "Winding up";
-        feedback.Warn(dummy.transform.position);
-        dummy.material.color = new Color(1, .75f, .3f);
-        yield return new WaitForSeconds(warningTime);
-        shot.position = dummyMuzzle != null ? dummyMuzzle.position : dummy.transform.position;
-        Vector3 toBody = bodyCollider.bounds.center - shot.position;
+        feedback.Warn(scored ? survival.Hand : dummy.transform.position);
+        float tell = scored ? survival.BeginCast() : warningTime;
+        if (!scored) dummy.material.color = new Color(1, .75f, .3f);
+        yield return new WaitForSeconds(tell);
+        Physics.SyncTransforms();
+        Vector3 target = bodyCollider.bounds.center;
+        if (scored)
+        {
+            survival.FinishCast();
+            if (!survival.CanCast(target))
+            {
+                attacking = false;
+                survival.StepAway(target);
+                nextTrialShot = Time.time + .35f;
+                yield break;
+            }
+            shot.position = survival.Hand;
+            target = survival.LeadTarget(target, dash.IsDashing);
+        }
+        else
+            shot.position = dummyMuzzle != null ? dummyMuzzle.position : dummy.transform.position;
+        Vector3 toBody = target - shot.position;
         if (toBody.sqrMagnitude < .16f)
         {
             attacking = false;
@@ -869,7 +886,8 @@ public class PracticeArena : MonoBehaviour
         Vector3 shotOrigin = shot.position;
         shotSideways = Vector3.Cross(Vector3.up, direction).normalized;
         shot.rotation = importedRound ? Quaternion.LookRotation(-direction) : Quaternion.FromToRotation(Vector3.up, direction);
-        shot.gameObject.SetActive(true);
+        if (scored) survival.ShowShot(shot.position, direction, 0f);
+        else shot.gameObject.SetActive(true);
         shotInFlight = true;
         dodgedAfterLaunch = false;
         watchingDodge = false;
@@ -878,18 +896,30 @@ public class PracticeArena : MonoBehaviour
         bool landed = false;
         bool blocked = false;
         float distance = 0;
-        while (distance < 12)
+        float range = scored ? toBody.magnitude + .95f : 12f;
+        float speed = scored ? survival.Speed : shotSpeed;
+        while (distance < range)
         {
-            float step = shotSpeed * Time.deltaTime;
-            // check the real hurtbox before advancing the test shot
+            float step = Mathf.Min(speed * Time.deltaTime, range - distance);
             Physics.SyncTransforms();
-            bool startedInside = (bodyCollider.ClosestPoint(shot.position) - shot.position).sqrMagnitude < .000001f;
-            if (bodyCollider.Raycast(new Ray(shot.position, direction), out RaycastHit hit, step) || startedInside)
+            bool hitPlayer;
+            Vector3 impact;
+            if (scored)
             {
-                Vector3 impact = startedInside ? shot.position : hit.point;
+                hitPlayer = survival.Hits(bodyCollider, shot.position, direction, step, out impact);
+            }
+            else
+            {
+                bool inside = (bodyCollider.ClosestPoint(shot.position) - shot.position).sqrMagnitude < .000001f;
+                hitPlayer = bodyCollider.Raycast(new Ray(shot.position, direction), out RaycastHit hit, step) || inside;
+                impact = inside ? shot.position : hit.point;
+            }
+            if (hitPlayer)
+            {
                 if (GuardHeld() && trial.TryBlock())
                 {
                     blocked = true;
+                    survival.FlashWard();
                     feedback.Confirm(impact);
                     Explain("Ward blocked the shot. No HP lost and no dodge scored.");
                     FighterCue("BLOCKED");
@@ -906,10 +936,15 @@ public class PracticeArena : MonoBehaviour
             }
             shot.position += direction * step;
             distance += step;
+            if (scored) survival.ShowShot(shot.position, direction, distance);
             yield return null;
         }
-        shot.gameObject.SetActive(false);
-        dummy.material.color = new Color(.95f, .48f, .14f);
+        if (scored) survival.EndShot();
+        else
+        {
+            shot.gameObject.SetActive(false);
+            dummy.material.color = new Color(.95f, .48f, .14f);
+        }
         dummyStatus = blocked ? "Shot blocked" : landed ? "Hit connected" : "Shot missed";
         attacking = false;
         shotInFlight = false;
@@ -917,8 +952,9 @@ public class PracticeArena : MonoBehaviour
         TrackDodgeDistance();
         watchingDodge = false;
         float sideClearance = Mathf.Abs(Vector3.Dot(bodyCollider.bounds.center - shotOrigin, shotSideways));
+        float clearance = bodyCollider.radius + (scored ? PracticeSurvival.FireballRadius : .15f);
         bool clearedShot = !blocked && !landed && dodgedAfterLaunch &&
-            dodgeTravel >= .65f && sideClearance >= bodyCollider.radius + .15f;
+            dodgeTravel >= .65f && sideClearance >= clearance;
         if (trial.IsRunning)
         {
             if (clearedShot)
@@ -929,7 +965,11 @@ public class PracticeArena : MonoBehaviour
                 feedback.Confirm(dummy.transform.position);
             }
             else if (!landed && !blocked) Explain("A miss only counts after you dash away from the live shot.");
-            nextTrialShot = Time.time + 1.1f;
+            if (trial.IsRunning)
+            {
+                survival.StepAway(bodyCollider.bounds.center);
+                nextTrialShot = Time.time + survival.NextDelay();
+            }
         }
         if (sandboxShot && lesson == Lesson.Dodge)
         {
@@ -1080,12 +1120,10 @@ public class PracticeArena : MonoBehaviour
         switch (trial.Result)
         {
             case PracticeTrialResult.Running:
-                mode = $"SURVIVAL  /  {Mathf.CeilToInt(trial.TimeLeft)}s  /  {trial.Dodges}/{PracticeTrialStats.DodgeGoal} DODGES";
+                mode = $"{survival.Name}  /  {Mathf.CeilToInt(trial.TimeLeft)}s  /  {trial.Dodges}/{PracticeTrialStats.DodgeGoal} DODGES";
                 if (Time.time < fighterCueUntil) tip = fighterCue;
-                else if (shotInFlight) tip = "DODGE NOW";
-                else if (attacking) tip = "GET READY";
-                else if (Time.time < trialIntroUntil)
-                    tip = "Side-dash after launch  /  L grip blocks";
+                else if (!attacking && Time.time < trialIntroUntil)
+                    tip = "Watch for the fire ring  /  L grip blocks";
                 break;
             case PracticeTrialResult.Cleared:
                 mode = "TRIAL CLEARED";
@@ -1277,6 +1315,7 @@ public class PracticeArena : MonoBehaviour
         healAction?.Dispose();
         dashStick?.Dispose();
         tradeAction?.Dispose();
+        survival?.Dispose();
         feedback?.Dispose();
         fighterHud?.Dispose();
         if (health != null) health.OnHealthChanged.RemoveListener(OnHealthChanged);
