@@ -102,13 +102,17 @@ public sealed class PracticeFighterHud
             focusPips[i].color = i < trial.Focus ? Violet : Rail;
         for (int i = 0; i < kitPips.Length; i++)
             kitPips[i].color = i < trial.RepairKits ? Mint : Rail;
+        bool hasMode = !string.IsNullOrEmpty(modeText);
         bool hasTip = !string.IsNullOrEmpty(helpText);
         bool hasDetail = !string.IsNullOrEmpty(detailText);
-        float height = hasDetail ? 57f : hasTip ? 39f : 21f;
+        int lines = (hasMode ? 1 : 0) + (hasTip ? 1 : 0) + (hasDetail ? 1 : 0);
+        helpShell.enabled = lines > 0;
+        float height = 3f + 18f * lines;
         helpShell.rectTransform.sizeDelta = new Vector2(445f, height);
         helpShell.rectTransform.anchoredPosition = new Vector2(-222f, -29f - height);
         mode.text = modeText;
         tip.text = helpText;
+        tip.rectTransform.anchoredPosition = new Vector2(-211f, hasMode ? -65f : -47f);
         detail.text = detailText;
     }
 

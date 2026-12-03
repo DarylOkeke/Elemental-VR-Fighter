@@ -35,6 +35,8 @@ public class PracticeArena : MonoBehaviour
     bool initialized;
     float resetHeldSince = -1f;
     bool resetHoldHandled;
+    float survivalHeldSince = -1f;
+    bool survivalHoldHandled;
     InputAction shotAction;
     InputAction arenaDash;
     Text healCue;
@@ -242,7 +244,6 @@ public class PracticeArena : MonoBehaviour
             tips = gameObject.AddComponent<PracticeTips>();
             tips.Initialize(view.transform);
             tips.Add(new Vector3(.4f, 1.45f, -1.82f), 1.7f, "Teleport\nPush the right stick up, point at the floor, then release.");
-            tips.Add(new Vector3(1.95f, 1.44f, -2.47f), 1.35f, "Practice console\nTouch a panel button with the left controller tip.");
             tips.Add(new Vector3(-2.78f, 1.40f, -2.8f), 1.4f, standardRig != null ? "Baton\nHold grip to grab. Release to rack it." : "Baton\nHold right trigger near the grip. Release to rack it.");
             tips.Add(new Vector3(-2.90f, 1.73f, -1.15f), 1.35f, "Rail plate\nStrike it sideways, then watch the travel gauge.");
             tips.Add(new Vector3(-2.90f, 1.73f, 1.4f), 1.35f, "Orb feeder\nStrike it to launch an orb. Let the feeder refill between launches.");
@@ -310,7 +311,7 @@ public class PracticeArena : MonoBehaviour
             if (arenaDash.WasPressedThisFrame()) dash.TryDash();
             if (resetAction.WasPressedThisFrame()) UseReset();
             PollSkipHold();
-            if (trialAction.WasPressedThisFrame()) StartTrial();
+            PollSurvivalShortcut();
             if (healAction.WasPressedThisFrame()) UseKit();
             if (tradeAction.WasPressedThisFrame()) TradeFocus();
             WalkWithStick();
@@ -427,6 +428,28 @@ public class PracticeArena : MonoBehaviour
             resetHoldHandled = true;
             SkipTraining();
         }
+    }
+
+    void PollSurvivalShortcut()
+    {
+        if (!trialAction.IsPressed())
+        {
+            survivalHeldSince = -1f;
+            survivalHoldHandled = false;
+            return;
+        }
+
+        if (lesson != Lesson.Free || trial.IsRunning || dash.IsDashing ||
+            console == null || !console.IsNear(view.transform.position))
+        {
+            survivalHeldSince = -1f;
+            return;
+        }
+
+        if (survivalHeldSince < 0f) survivalHeldSince = Time.unscaledTime;
+        if (survivalHoldHandled || Time.unscaledTime - survivalHeldSince < 1f) return;
+        survivalHoldHandled = true;
+        StartTrial();
     }
 
     void SkipTraining()
@@ -572,7 +595,7 @@ public class PracticeArena : MonoBehaviour
 
     string TrialLine()
     {
-        if (trial.Result == PracticeTrialResult.Ready) return "Survival trial  |  " + (headset ? "Y: start" : "T: start");
+        if (trial.Result == PracticeTrialResult.Ready) return "Survival trial  |  T: start";
         string counters = $"Stamina {trial.Stamina:0}   Ward {trial.Ward:0}   Kits {trial.RepairKits}   Focus {trial.Focus}";
         string outcome = trial.IsRunning ? "Survive" : trial.Result == PracticeTrialResult.Cleared
             ? "Cleared" : trial.Result == PracticeTrialResult.KnockedOut ? "Knocked out" : "Time expired";
@@ -696,7 +719,7 @@ public class PracticeArena : MonoBehaviour
                 if (attacking) return "Get ready\nWait for the shot to leave the dummy.";
                 return $"Dodge\nPress {start} to start another shot.";
             case Lesson.Complete: return $"Training complete\nPress {start} to return to the practice entrance.";
-            case Lesson.Free: return headset ? "Practice room\nTargets left · Console right · Y Survival" : "";
+            case Lesson.Free: return "";
             default: return string.Empty;
         }
     }
@@ -718,7 +741,7 @@ public class PracticeArena : MonoBehaviour
         if (healthHud != null) healthHud.SetActive(hasDummy && lesson != Lesson.Free);
         fighterHud?.SetVisible(lesson == Lesson.Free);
         if (stationCues != null) stationCues.SetActive(lesson == Lesson.Free);
-        roomIntroUntil = lesson == Lesson.Free && headset ? Time.time + 9f : 0f;
+        roomIntroUntil = lesson == Lesson.Free && headset ? Time.time + 3f : 0f;
         lessonSign.transform.parent.gameObject.SetActive(lesson != Lesson.Free);
         lessonSign.text = LessonHelp();
         if (!headset) lessonSign.transform.parent.position = new Vector3(0, 2.3f, -.5f);
@@ -1048,7 +1071,7 @@ public class PracticeArena : MonoBehaviour
     {
         if (fighterHud == null) return;
         bool damaged = Time.time < hitUntil;
-        string delta = damaged ? hitText : Time.time < healUntil ? $"+{healthRestored:0} HP" : "";
+        string delta = Time.time < healUntil && !damaged ? $"+{healthRestored:0} HP" : "";
         string dashText = dash.IsDashing ? "DASH" : dash.CooldownRemaining > 0f
             ? $"{dash.CooldownRemaining:0.0}s" : trial.IsRunning && !trial.CanAffordDash ? "LOW" : "READY";
         string mode;
@@ -1066,26 +1089,20 @@ public class PracticeArena : MonoBehaviour
                 break;
             case PracticeTrialResult.Cleared:
                 mode = "TRIAL CLEARED";
-                tip = Time.time < fighterCueUntil ? fighterCue : "Y Retry  /  B Practice";
+                tip = Time.time < fighterCueUntil ? fighterCue : "B: return to practice";
                 break;
             case PracticeTrialResult.KnockedOut:
                 mode = "KNOCKED OUT";
-                tip = "Y Retry  /  B Practice";
+                tip = "B: return to practice";
                 break;
             case PracticeTrialResult.TimedOut:
                 mode = "TIME UP";
-                tip = "Y Retry  /  B Practice";
+                tip = "B: return to practice";
                 break;
             default:
-                mode = "PRACTICE  /  Y SURVIVAL";
+                mode = "";
                 if (Time.time < guidanceUntil) tip = guidance;
-                else if (Time.time < roomIntroUntil)
-                {
-                    float remaining = roomIntroUntil - Time.time;
-                    tip = remaining > 6f ? "Targets left  /  Console right"
-                        : remaining > 3f ? "Hold L grip: block spends 35 Ward"
-                        : "Dodge: +1 Focus  /  R click: 1 Focus = 1 kit";
-                }
+                else if (Time.time < roomIntroUntil) tip = "Targets left  /  Console right";
                 break;
         }
 
@@ -1134,8 +1151,9 @@ public class PracticeArena : MonoBehaviour
     {
         Panel(24, 24, 354, 112);
         Label(40, 32, "PLAYER  /  HEALTH", 14, Teal);
-        Label(40, 56, health.CurrentHealth.ToString("0") + " / " + health.MaxHealth.ToString("0"), 28, Color.white);
-        if (Time.time < hitUntil)
+        Label(40, 56, health.CurrentHealth.ToString("0") + " / " + health.MaxHealth.ToString("0"), 28,
+            Time.time < hitUntil ? Impact : Color.white);
+        if (lesson != Lesson.Free && Time.time < hitUntil)
             Label(236, 60, hitText, 20, Impact);
         else if (!health.IsAlive)
             Label(236, 60, "DOWN", 20, Impact);
@@ -1150,11 +1168,12 @@ public class PracticeArena : MonoBehaviour
     {
         Panel(x, 24, 294, 86);
         Label(x + 16, 31, "PRACTICE DUMMY", 14, Muted);
+        string status = lesson == Lesson.Free && dummyStatus == "Hit connected" ? "Ready" : dummyStatus;
         Color statusColor = Color.white;
         if (attacking) statusColor = Amber;
-        else if (dummyStatus == "Shot missed") statusColor = Teal;
-        else if (dummyStatus == "Hit connected") statusColor = Impact;
-        Label(x + 16, 56, dummyStatus, 22, statusColor);
+        else if (status == "Shot missed") statusColor = Teal;
+        else if (status == "Hit connected") statusColor = Impact;
+        Label(x + 16, 56, status, 22, statusColor);
     }
 
     void DrawControls(float width, float height)

@@ -33,8 +33,9 @@ public sealed class PracticeConsole : MonoBehaviour
         panel.transform.position = new Vector3(1.95f, 1.17f, -2.45f);
         panel.SetActive(false);
         CreateStand();
+        CreateHeader();
         AddButton(manager, "Shot", -.52f, new Color(.88f, .47f, .17f), shot);
-        AddButton(manager, "Trial", -.26f, new Color(.19f, .67f, .64f), trial);
+        AddButton(manager, "Start Survival", -.26f, new Color(.08f, .52f, .48f), trial, "START\nSURVIVAL");
         AddButton(manager, "Reset", 0f, new Color(.28f, .44f, .78f), reset);
         AddButton(manager, "Save", .26f, new Color(.28f, .50f, .52f), save);
         AddButton(manager, "Load", .52f, new Color(.34f, .42f, .68f), load);
@@ -87,6 +88,37 @@ public sealed class PracticeConsole : MonoBehaviour
         if (!hand.gameObject.activeSelf) hand.gameObject.SetActive(true);
     }
 
+    public bool IsNear(Vector3 point)
+    {
+        return panel != null && (panel.transform.position - point).sqrMagnitude <= 2.25f;
+    }
+
+    void CreateHeader()
+    {
+        var header = new GameObject("Console sign", typeof(RectTransform), typeof(Canvas));
+        var rect = (RectTransform)header.transform;
+        rect.SetParent(panel.transform, false);
+        rect.localPosition = new Vector3(0f, .23f, -.047f);
+        rect.localScale = Vector3.one * .002f;
+        rect.sizeDelta = new Vector2(490f, 78f);
+        header.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+
+        var label = new GameObject("Console instructions", typeof(RectTransform)).AddComponent<Text>();
+        label.transform.SetParent(rect, false);
+        label.rectTransform.anchorMin = Vector2.zero;
+        label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = Vector2.zero;
+        label.rectTransform.offsetMax = Vector2.zero;
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontStyle = FontStyle.Bold;
+        label.fontSize = 25;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = Color.white;
+        label.raycastTarget = false;
+        label.text = "PRACTICE CONSOLE\nDodge 4 shots in 30 seconds";
+        label.gameObject.AddComponent<Outline>().effectColor = Color.black;
+    }
+
     void CreateStand()
     {
         StandPart("Console face", new Vector3(0f, 0f, .055f), new Vector3(1.28f, .26f, .07f));
@@ -106,14 +138,14 @@ public sealed class PracticeConsole : MonoBehaviour
         part.GetComponent<Renderer>().SetPropertyBlock(tint);
     }
 
-    void AddButton(XRInteractionManager manager, string title, float x, Color color, Action invoke)
+    void AddButton(XRInteractionManager manager, string title, float x, Color color, Action invoke, string caption = null)
     {
         var button = GameObject.CreatePrimitive(PrimitiveType.Cube);
         button.name = title + " poke button";
         button.SetActive(false);
         button.transform.SetParent(panel.transform, false);
         button.transform.localPosition = new Vector3(x, 0, 0);
-        button.transform.localScale = new Vector3(.18f, .13f, .06f);
+        button.transform.localScale = new Vector3(caption == null ? .18f : .22f, .13f, .06f);
         var renderer = button.GetComponent<Renderer>();
         var props = new MaterialPropertyBlock();
         props.SetColor("_BaseColor", color);
@@ -128,14 +160,15 @@ public sealed class PracticeConsole : MonoBehaviour
         label.transform.SetParent(panel.transform, false);
         label.transform.localPosition = new Vector3(x, .002f, -.039f);
         label.transform.localScale = Vector3.one * .0014f;
-        label.GetComponent<RectTransform>().sizeDelta = new Vector2(125, 80);
+        label.GetComponent<RectTransform>().sizeDelta = new Vector2(caption == null ? 125 : 152, 80);
         label.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
         var text = label.AddComponent<Text>();
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = 29;
+        text.fontSize = caption == null ? 29 : 24;
+        text.fontStyle = caption == null ? FontStyle.Normal : FontStyle.Bold;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = Color.white;
-        text.text = title;
+        text.text = caption ?? title;
         text.raycastTarget = false;
         button.SetActive(true);
     }
