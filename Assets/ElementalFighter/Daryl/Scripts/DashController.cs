@@ -16,6 +16,7 @@ public class DashController : MonoBehaviour
     private InputAction activeDashAction;
     public float CooldownRemaining => cooldownLeft;
     public bool IsDashing => dashing;
+    public System.Func<Vector3> DirectionOverride { private get; set; }
     public System.Func<bool> AllowDash { private get; set; }
     public System.Func<Vector3, Vector3> AdjustDestination { private get; set; }
     private void OnEnable()
@@ -57,7 +58,8 @@ public class DashController : MonoBehaviour
         if (AllowDash != null && !AllowDash()) return;
         if (dashing || cooldownLeft > 0f) return;
         var view = viewTransform != null ? viewTransform : Camera.main != null ? Camera.main.transform : playerRoot;
-        var direction = Vector3.ProjectOnPlane(view.forward, Vector3.up);
+        var direction = DirectionOverride != null ? DirectionOverride() : Vector3.zero;
+        if (direction.sqrMagnitude < 0.01f) direction = Vector3.ProjectOnPlane(view.forward, Vector3.up);
         if (direction.sqrMagnitude < 0.01f) direction = Vector3.ProjectOnPlane(playerRoot.forward, Vector3.up);
         if (direction.sqrMagnitude < 0.01f) return;
         StartCoroutine(Dash(direction.normalized));
