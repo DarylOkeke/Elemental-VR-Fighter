@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Water
-  m_Shader: {fileID: 4800000, guid: c5aa6eaed70f141229d2468cb5ad96f2, type: 3}
+  m_Shader: {fileID: 4800000, guid: 2ab66c807918948fea57a0c707502c78, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -88,6 +88,7 @@ Material:
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
+    - _CenterOpacity: 0.18
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -96,10 +97,13 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
+    - _EdgeOpacity: 0.5
     - _EnvironmentReflections: 1
+    - _FresnelPower: 2.4
     - _GlossMapScale: 0
-    - _Glossiness: 0
+    - _Glossiness: 34
     - _GlossyReflections: 0
+    - _InnerOpacity: 0.6
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _OutlineWidth: 0.03
@@ -107,6 +111,9 @@ Material:
     - _QueueOffset: 0
     - _ReceiveShadows: 1
     - _RimPower: 3
+    - _RippleAmount: 0.039
+    - _RippleSpeed: 5.1
+    - _RippleStrength: 0.14
     - _Smoothness: 0.5
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
@@ -119,12 +126,21 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.10980392, g: 0.6392157, b: 0.9254902, a: 1}
+    - _CausticColor: {r: 0.10849059, g: 0.4819172, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _DeepColor: {r: 0, g: 0.07971634, b: 0.4811321, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _GlassColor: {r: 0.14999998, g: 0.68, b: 1, a: 1}
+    - _HorizonColor: {r: 0.13950695, g: 0.3845708, b: 0.5377358, a: 1}
+    - _InnerColor: {r: 0.04, g: 0.35999998, b: 0.78, a: 1}
     - _OutlineColor: {r: 0.019607844, g: 0.08627451, b: 0.16862746, a: 1}
-    - _RimColor: {r: 0.6509804, g: 0.9411765, b: 1, a: 1}
+    - _RimColor: {r: 0, g: 0.8066927, b: 0.9716981, a: 1}
     - _ShadowColor: {r: 0.039215688, g: 0.23137255, b: 0.4, a: 1}
+    - _ShallowColor: {r: 0, g: 0.70408154, b: 1, a: 1}
+    - _SkyColor: {r: 0.78, g: 0.93, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+    - _SpecularColor: {r: 0, g: 0.06102104, b: 0.20152128, a: 1}
+    - _SurfaceColor: {r: 0.15574935, g: 0.5415192, b: 0.9433962, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &7404190456431099030
