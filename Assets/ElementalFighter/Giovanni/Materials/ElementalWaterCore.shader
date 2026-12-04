@@ -2,17 +2,13 @@ Shader "Gio/ElementalWaterCore"
 {
     Properties
     {
-        _DeepColor ("Deep Water Tint", Color) = (0.02, 0.28, 0.58, 1)
-        _ShallowColor ("Shallow Water Tint", Color) = (0.12, 0.65, 0.92, 1)
-        _SkyColor ("Reflected Sky Color", Color) = (0.78, 0.93, 1.0, 1)
-        _HorizonColor ("Reflected Horizon Color", Color) = (0.95, 0.98, 1.0, 1)
-        [HDR] _SpecularColor ("Sun Specular", Color) = (2.8, 3.0, 3.2, 1)
-        _CenterOpacity ("Center Transparency", Range(0.05, 0.6)) = 0.22
-        _EdgeOpacity ("Edge Opacity", Range(0.3, 1.0)) = 0.85
-        _FresnelPower ("Fresnel Sharpness", Range(1.0, 6.0)) = 3.2
-        _Glossiness ("Surface Glossiness", Range(32.0, 256.0)) = 180.0
-        _RippleSpeed ("Ripple Speed", Range(0.0, 15.0)) = 6.0
-        _RippleStrength ("Ripple Depth", Range(0.0, 0.35)) = 0.14
+        _DeepColor ("Deep Water Color", Color) = (0.04, 0.28, 0.58, 0.88)
+        _ShallowColor ("Shallow / Rim Color", Color) = (0.28, 0.78, 0.98, 0.92)
+        _FoamColor ("Specular / Foam Highlight", Color) = (0.85, 0.97, 1.0, 1.0)
+        _WaveSpeed ("Ripple Speed", Range(0.0, 8.0)) = 2.8
+        _WaveScale ("Ripple Scale", Range(1.0, 15.0)) = 6.0
+        _WaveStrength ("Surface Displacement", Range(0.0, 0.08)) = 0.025
+        _FresnelPower ("Fresnel Rim Sharpness", Range(0.5, 6.0)) = 2.4
     }
 
     SubShader
@@ -26,11 +22,11 @@ Shader "Gio/ElementalWaterCore"
 
         Pass
         {
-            Name "RealisticWaterForward"
+            Name "WaterForwardVR"
             Tags { "LightMode"="UniversalForward" }
-            Blend SrcAlpha OneMinusSrcAlpha
-            ZWrite Off
             Cull Back
+            ZWrite On
+            Blend SrcAlpha OneMinusSrcAlpha
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -42,6 +38,7 @@ Shader "Gio/ElementalWaterCore"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -50,35 +47,38 @@ Shader "Gio/ElementalWaterCore"
                 float3 normalWS : TEXCOORD0;
                 float3 viewDirWS : TEXCOORD1;
                 float3 posOS : TEXCOORD2;
+                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _DeepColor;
                 half4 _ShallowColor;
-                half4 _SkyColor;
-                half4 _HorizonColor;
-                half4 _SpecularColor;
-                half _CenterOpacity;
-                half _EdgeOpacity;
-                half _FresnelPower;
-                half _Glossiness;
-                half _RippleSpeed;
-                half _RippleStrength;
+                half4 _FoamColor;
+                float _WaveSpeed;
+                float _WaveScale;
+                float _WaveStrength;
+                float _FresnelPower;
             CBUFFER_END
+
+            float waterWave(float3 p, float t)
+            {
+                float w1 = sin(p.x * _WaveScale + t * _WaveSpeed) * cos(p.z * _WaveScale - t * _WaveSpeed * 0.8);
+                float w2 = sin(p.y * (_WaveScale * 1.3) - t * (_WaveSpeed * 1.2)) * 0.5;
+                return (w1 + w2) * 0.5;
+            }
 
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
 
-                // Subtle organic liquid pulse so the orb feels alive without looking spiky
-                float3 nOS = SafeNormalize(IN.normalOS);
-                float pulse = sin(IN.positionOS.y * 5.0 + _Time.y * _RippleSpeed)
-                            * cos(IN.positionOS.z * 5.0 - _Time.y * (_RippleSpeed * 0.85));
-                float3 displacedOS = IN.positionOS.xyz + nOS * (pulse * 0.018);
+                float wave = waterWave(IN.positionOS.xyz, _Time.y);
+                float3 displacedOS = IN.positionOS.xyz + normalize(IN.normalOS) * (wave * _WaveStrength);
 
                 VertexPositionInputs posInputs = GetVertexPositionInputs(displacedOS);
                 OUT.positionHCS = posInputs.positionCS;
-                OUT.normalWS = TransformObjectToWorldNormal(nOS);
+                OUT.normalWS = TransformObjectToWorldNormal(SafeNormalize(IN.normalOS));
                 OUT.viewDirWS = GetWorldSpaceNormalizeViewDir(posInputs.positionWS);
                 OUT.posOS = displacedOS;
                 return OUT;
@@ -86,45 +86,30 @@ Shader "Gio/ElementalWaterCore"
 
             half4 frag(Varyings IN) : SV_Target
             {
-                float3 normalWS = SafeNormalize(IN.normalWS);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+
+                float t = _Time.y;
+                float ripple = waterWave(IN.posOS * 1.4, t);
+
+                float3 normalWS = SafeNormalize(IN.normalWS + float3(ripple * 0.18, ripple * 0.12, -ripple * 0.18));
                 float3 viewDirWS = SafeNormalize(IN.viewDirWS);
 
-                // Smooth multi-wave normal perturbation for realistic liquid surface
-                float t = _Time.y * _RippleSpeed;
-                float rX = sin(IN.posOS.z * 11.0 - t) * cos(IN.posOS.y * 9.0 + t * 0.7);
-                float rY = cos(IN.posOS.x * 10.0 + t * 0.8) * sin(IN.posOS.z * 8.0 - t * 1.1);
-                float rZ = sin(IN.posOS.x * 9.0 - IN.posOS.y * 10.0 + t * 0.9);
-                float3 rippledNormal = SafeNormalize(normalWS + float3(rX, rY, rZ) * _RippleStrength);
+                // Fresnel rim for glossy liquid edge
+                float fresnel = pow(1.0 - saturate(dot(normalWS, viewDirWS)), _FresnelPower);
 
+                // Main directional light + glossy specular highlight
                 Light mainLight = GetMainLight();
                 float3 lightDir = SafeNormalize(mainLight.direction);
+                float ndotl = saturate(dot(normalWS, lightDir) * 0.5 + 0.5);
 
-                // Fresnel: clear in the middle, reflective at the edges
-                float ndotv = saturate(dot(rippledNormal, viewDirWS));
-                float fresnel = pow(max(0.0001, 1.0 - ndotv), _FresnelPower);
-
-                // Procedural environment reflection (sky above, horizon in middle, deep water below)
-                float3 reflDir = reflect(-viewDirWS, rippledNormal);
-                float skyFactor = saturate(reflDir.y * 0.5 + 0.5);
-                half3 envRefl = lerp(_DeepColor.rgb, _HorizonColor.rgb, smoothstep(0.2, 0.55, skyFactor));
-                envRefl = lerp(envRefl, _SkyColor.rgb, smoothstep(0.55, 0.9, skyFactor));
-
-                // Base water volume tint
-                float lightWrap = saturate(dot(rippledNormal, lightDir) * 0.45 + 0.55);
-                half3 waterBody = lerp(_DeepColor.rgb, _ShallowColor.rgb, lightWrap);
-
-                // Combine clear water body with glossy Fresnel reflection
-                half3 color = lerp(waterBody, envRefl, saturate(fresnel * 0.9 + 0.12));
-
-                // Sharp wet specular highlight
                 float3 halfVec = SafeNormalize(lightDir + viewDirWS);
-                float spec = pow(max(0.0001, saturate(dot(rippledNormal, halfVec))), _Glossiness);
-                color += _SpecularColor.rgb * spec;
+                float spec = pow(max(0.0001, saturate(dot(normalWS, halfVec))), 48.0);
 
-                half alpha = lerp(_CenterOpacity, _EdgeOpacity, fresnel);
-                alpha = saturate(alpha + spec * 0.85);
+                half3 baseCol = lerp(_DeepColor.rgb, _ShallowColor.rgb, saturate(fresnel + ripple * 0.25));
+                half3 litCol = baseCol * (mainLight.color * ndotl + 0.35) + _FoamColor.rgb * (spec * 0.9 + fresnel * 0.35);
 
-                return half4(color, alpha);
+                half alpha = lerp(_DeepColor.a, _ShallowColor.a, fresnel);
+                return half4(litCol, alpha);
             }
             ENDHLSL
         }

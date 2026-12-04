@@ -40,7 +40,6 @@ public class ElementVisuals : MonoBehaviour
 
     private Material cachedSoftParticleMaterial;
     private Texture2D cachedSmokeTexture;
-    private Mesh cachedCubeMesh;
     private Mesh cachedSphereMesh;
     private static Mesh cachedConeMesh;
     private static Mesh cachedRockMesh;
@@ -283,34 +282,91 @@ public class ElementVisuals : MonoBehaviour
 
     private void CreateEarthCrumbs()
     {
-        GameObject vfxObj = new GameObject("VFX_EarthCrumbs");
-        vfxObj.transform.SetParent(transform, false);
+        // 1. Jagged tumbling rock pebbles (no cubes)
+        GameObject pebbleObj = new GameObject("VFX_EarthPebbles");
+        pebbleObj.transform.SetParent(transform, false);
 
-        ParticleSystem ps = vfxObj.AddComponent<ParticleSystem>();
+        ParticleSystem ps = pebbleObj.AddComponent<ParticleSystem>();
         var main = ps.main;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.6f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.18f);
-        main.gravityModifier = 1.5f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.95f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 2.2f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.16f);
+        main.gravityModifier = 1.6f;
         main.startRotation3D = true;
-        main.startColor = new Color(0.52f, 0.36f, 0.22f, 1f);
+        main.startRotationX = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
+        main.startRotationY = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
+        main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
 
         var emission = ps.emission;
-        emission.rateOverTime = 38f;
+        emission.rateOverTime = 8f;
+        emission.rateOverDistance = 6f;
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.35f;
+        shape.radius = 0.32f;
 
         var sizeOverLifetime = ps.sizeOverLifetime;
         sizeOverLifetime.enabled = true;
-        sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.25f));
+        sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.15f));
 
-        ParticleSystemRenderer psr = vfxObj.GetComponent<ParticleSystemRenderer>();
+        var rotOverLifetime = ps.rotationOverLifetime;
+        rotOverLifetime.enabled = true;
+        rotOverLifetime.separateAxes = true;
+        rotOverLifetime.x = new ParticleSystem.MinMaxCurve(-180f * Mathf.Deg2Rad, 180f * Mathf.Deg2Rad);
+        rotOverLifetime.y = new ParticleSystem.MinMaxCurve(-180f * Mathf.Deg2Rad, 180f * Mathf.Deg2Rad);
+        rotOverLifetime.z = new ParticleSystem.MinMaxCurve(-180f * Mathf.Deg2Rad, 180f * Mathf.Deg2Rad);
+
+        ParticleSystemRenderer psr = pebbleObj.GetComponent<ParticleSystemRenderer>();
         psr.renderMode = ParticleSystemRenderMode.Mesh;
-        psr.mesh = GetCubeMesh();
+        psr.mesh = GetBlockyRockMesh();
         psr.material = earthMaterial != null ? earthMaterial : GetSoftParticleMaterial();
+
+        // 2. Soft dirt & dust cloud trailing behind the boulder
+        GameObject dustObj = new GameObject("VFX_EarthDust");
+        dustObj.transform.SetParent(transform, false);
+
+        ParticleSystem dustPs = dustObj.AddComponent<ParticleSystem>();
+        var dustMain = dustPs.main;
+        dustMain.simulationSpace = ParticleSystemSimulationSpace.World;
+        dustMain.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
+        dustMain.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.5f);
+        dustMain.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.65f);
+        dustMain.startRotation = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
+        dustMain.gravityModifier = 0.25f;
+
+        var dustEmission = dustPs.emission;
+        dustEmission.rateOverTime = 12f;
+        dustEmission.rateOverDistance = 8f;
+
+        var dustShape = dustPs.shape;
+        dustShape.shapeType = ParticleSystemShapeType.Sphere;
+        dustShape.radius = 0.28f;
+
+        var dustColor = dustPs.colorOverLifetime;
+        dustColor.enabled = true;
+        Gradient dustGrad = new Gradient();
+        dustGrad.SetKeys(
+            new GradientColorKey[]
+            {
+                new GradientColorKey(new Color(0.52f, 0.44f, 0.35f), 0f),
+                new GradientColorKey(new Color(0.38f, 0.33f, 0.28f), 1f)
+            },
+            new GradientAlphaKey[]
+            {
+                new GradientAlphaKey(0f, 0f),
+                new GradientAlphaKey(0.35f, 0.15f),
+                new GradientAlphaKey(0f, 1f)
+            }
+        );
+        dustColor.color = dustGrad;
+
+        var dustSize = dustPs.sizeOverLifetime;
+        dustSize.enabled = true;
+        dustSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.0f));
+
+        ParticleSystemRenderer dustPsr = dustObj.GetComponent<ParticleSystemRenderer>();
+        dustPsr.material = GetSoftParticleMaterial();
     }
 
     private void CreateWaterTrail()
@@ -688,19 +744,6 @@ public class ElementVisuals : MonoBehaviour
         tex.Apply();
         cachedSmokeTexture = tex;
         return cachedSmokeTexture;
-    }
-
-    private Mesh GetCubeMesh()
-    {
-        if (cachedCubeMesh != null)
-        {
-            return cachedCubeMesh;
-        }
-
-        GameObject tempCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        cachedCubeMesh = tempCube.GetComponent<MeshFilter>().sharedMesh;
-        Destroy(tempCube);
-        return cachedCubeMesh;
     }
 
     private Mesh GetSphereMesh()
