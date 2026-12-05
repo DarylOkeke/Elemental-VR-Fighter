@@ -46,6 +46,7 @@ public class AvatarAppearance : MonoBehaviourPunCallbacks
 
     void Apply()
     {
+        if (variantPrefabs == null || variantPrefabs.Length == 0) return;   // no avatar models registered yet
         AvatarData d = isLocalPreview ? AvatarProfile.Current : AvatarData.FromProps(photonView.Owner?.CustomProperties);
         int idx = Mathf.Clamp(d.avatar, 0, variantPrefabs.Length - 1);
 

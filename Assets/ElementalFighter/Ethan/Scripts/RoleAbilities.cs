@@ -28,6 +28,7 @@ public class RoleAbilities : MonoBehaviourPun
 
     PlayerStats stats;
     NetworkedAvatar avatar;
+    InputAction rightFallback, leftFallback;   // used automatically; works with no setup (trigger or F / G keys)
 
     public static Ability AbilityFor(PlayerRole role)
     {
@@ -40,19 +41,32 @@ public class RoleAbilities : MonoBehaviourPun
         }
     }
 
-    void Awake() { stats = GetComponent<PlayerStats>(); avatar = GetComponent<NetworkedAvatar>(); }
+    void Awake()
+    {
+        stats = GetComponent<PlayerStats>();
+        avatar = GetComponent<NetworkedAvatar>();
+        rightFallback = new InputAction("UseRight", InputActionType.Button);
+        rightFallback.AddBinding("<XRController>{RightHand}/triggerPressed");
+        rightFallback.AddBinding("<Keyboard>/f");
+        leftFallback = new InputAction("UseLeft", InputActionType.Button);
+        leftFallback.AddBinding("<XRController>{LeftHand}/triggerPressed");
+        leftFallback.AddBinding("<Keyboard>/g");
+    }
 
     void OnEnable()
     {
         if (useRightHand.action != null) useRightHand.action.Enable();
         if (useLeftHand.action != null) useLeftHand.action.Enable();
+        rightFallback.Enable(); leftFallback.Enable();
     }
+
+    void OnDisable() { rightFallback.Disable(); leftFallback.Disable(); }
 
     void Update()
     {
         if (!photonView.IsMine) return;
-        if (useRightHand.action != null && useRightHand.action.WasPressedThisFrame()) Use(avatar.rightHand);
-        if (useLeftHand.action != null && useLeftHand.action.WasPressedThisFrame()) Use(avatar.leftHand);
+        if (rightFallback.WasPressedThisFrame() || (useRightHand.action != null && useRightHand.action.WasPressedThisFrame())) Use(avatar.rightHand);
+        if (leftFallback.WasPressedThisFrame() || (useLeftHand.action != null && useLeftHand.action.WasPressedThisFrame())) Use(avatar.leftHand);
     }
 
     /// True only if THIS player's role grants that ability (use it to gate your own bending VFX/gestures too).
