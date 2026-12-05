@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 2410472946088052200}
   - component: {fileID: 4836629234895345465}
   - component: {fileID: 6645406638385307530}
-  - component: {fileID: 5628017238067978297}
+  - component: {fileID: 3250645257972446371}
   m_Layer: 0
   m_Name: Torch
   m_TagString: Untagged
@@ -296,7 +296,7 @@ MonoBehaviour:
   observableSearch: 2
   ObservedComponents:
   - {fileID: 6645406638385307530}
-  - {fileID: 5628017238067978297}
+  - {fileID: 3250645257972446371}
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
@@ -316,7 +316,7 @@ MonoBehaviour:
   m_SynchronizeRotation: 1
   m_SynchronizeScale: 0
   m_UseLocal: 1
---- !u!114 &5628017238067978297
+--- !u!114 &3250645257972446371
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -325,7 +325,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 8674212977571314967}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e3d72ad462a810047817156efe6f80e6, type: 3}
+  m_Script: {fileID: 11500000, guid: d4ca0e01c060f0c4a87edab3f1cd9550, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkedGrabbable
   transformSync: {fileID: 6645406638385307530}

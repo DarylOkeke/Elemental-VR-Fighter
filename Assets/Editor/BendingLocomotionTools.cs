@@ -37,13 +37,13 @@ public static class BendingLocomotionTools
         var lt = FindType("LocalRigReferences");
         if (lt != null)
         {
-            var found = Object.FindObjectsByType(lt, FindObjectsSortMode.None);
+            var found = Object.FindObjectsByType(lt);
             if (found.Length > 0) return ((Component)found[0]).gameObject;
         }
         var ot = FindType("XROrigin");
         if (ot != null)
         {
-            var found = Object.FindObjectsByType(ot, FindObjectsSortMode.None);
+            var found = Object.FindObjectsByType(ot);
             if (found.Length > 0) return ((Component)found[0]).gameObject;
         }
         return null;
@@ -71,7 +71,7 @@ public static class BendingLocomotionTools
         {
             var t = FindType(name);
             if (t == null) continue;
-            var existing = Object.FindObjectsByType(t, FindObjectsSortMode.None);
+            var existing = Object.FindObjectsByType(t);
             if (existing.Length > 0)
                 Warn($"The XR rig already has {existing.Length} '{name}' component(s). You'll get double movement; disable those or SimpleLocomotion.");
         }

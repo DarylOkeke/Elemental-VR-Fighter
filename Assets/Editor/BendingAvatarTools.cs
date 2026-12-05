@@ -227,9 +227,9 @@ public static class BendingAvatarTools
         var vt = FindType("AvatarVariant");
         var variants = avatars.Select(a => (UnityEngine.Object)a.GetComponent(vt)).ToList();
 
-        foreach (var o in Object.FindObjectsByType(FindType("AvatarAppearance"), FindObjectsSortMode.None))
+        foreach (var o in Object.FindObjectsByType(FindType("AvatarAppearance")))
             SetRefArray((Component)o, "variantPrefabs", variants);
-        foreach (var o in Object.FindObjectsByType(FindType("AvatarCustomizationMenu"), FindObjectsSortMode.None))
+        foreach (var o in Object.FindObjectsByType(FindType("AvatarCustomizationMenu")))
         {
             SetInt((Component)o, "avatarCount", avatars.Count);
             SetInt((Component)o, "hatCount", 3);
@@ -313,7 +313,7 @@ public static class BendingAvatarTools
         if (avatars > 0 && File.Exists(BendingSetup.LobbyScenePath))
         {
             var scene = EditorSceneManager.OpenScene(BendingSetup.LobbyScenePath, OpenSceneMode.Single);
-            foreach (var o in Object.FindObjectsByType(FindType("AvatarCustomizationMenu"), FindObjectsSortMode.None))
+            foreach (var o in Object.FindObjectsByType(FindType("AvatarCustomizationMenu")))
                 SetInt((Component)o, countField, count);
             EditorSceneManager.SaveScene(scene);
         }

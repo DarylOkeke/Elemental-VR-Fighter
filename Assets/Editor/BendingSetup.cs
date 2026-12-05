@@ -367,9 +367,10 @@ public static class BendingSetup
         var pvc = Add(vGo, "Photon.Voice.PUN.PunVoiceClient");
         var rec = Add(vGo, "Photon.Voice.Unity.Recorder");
         SetBoolOrProp(rec, "transmitEnabled", "TransmitEnabled", true);
-        SetBoolOrProp(pvc, "usePrimaryRecorder", "UsePrimaryRecorder", true);
+        SetBoolOrProp(pvc, "usePrimaryRecorder", "UsePrimaryRecorder", false);
         SetRefOrProp(pvc, "primaryRecorder", "PrimaryRecorder", rec);
 
+        BendingFixes.FixVoice();
         BendingFixes.AddWristHud();
 
         EnsureFolder("Assets/Scenes");
@@ -408,7 +409,7 @@ public static class BendingSetup
         var originType = FindType("XROrigin");
         if (originType != null)
         {
-            var found = Object.FindObjectsByType(originType, FindObjectsSortMode.None);
+            var found = Object.FindObjectsByType(originType);
             if (found.Length > 0) origin = ((Component)found[0]).gameObject;
         }
         if (origin == null)
@@ -448,7 +449,7 @@ public static class BendingSetup
     {
         var t = FindType("XRInteractionManager");
         if (t == null) { Warn("XRInteractionManager type not found (is XR Interaction Toolkit installed?)."); return; }
-        if (Object.FindObjectsByType(t, FindObjectsSortMode.None).Length == 0)
+        if (Object.FindObjectsByType(t).Length == 0)
         {
             var go = new GameObject("XR Interaction Manager");
             go.AddComponent(t);
@@ -457,7 +458,7 @@ public static class BendingSetup
 
     static void EnsureEventSystem()
     {
-        if (Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None).Length > 0) return;
+        if (Object.FindObjectsByType<EventSystem>().Length > 0) return;
         var go = new GameObject("EventSystem");
         go.AddComponent<EventSystem>();
         foreach (var name in new[] { "XRUIInputModule", "InputSystemUIInputModule" })

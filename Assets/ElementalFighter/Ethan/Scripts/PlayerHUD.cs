@@ -11,6 +11,7 @@ public class PlayerHUD : MonoBehaviour
     PlayerStats mine;
     string lastMessage = "";
     float messageUntil;
+    bool warned;
 
     void OnEnable() { RoleAbilities.Message += OnMessage; }
     void OnDisable() { RoleAbilities.Message -= OnMessage; }
@@ -34,7 +35,12 @@ public class PlayerHUD : MonoBehaviour
         {
             var abilities = mine.GetComponent<RoleAbilities>();
             Set(roleText, $"{role.Value}  (Team {team + 1})");
-            Set(abilityText, "Trigger: " + abilities.Describe(RoleAbilities.AbilityFor(role.Value)));
+            if (abilities != null) Set(abilityText, "Trigger: " + abilities.Describe(RoleAbilities.AbilityFor(role.Value)));
+            else
+            {
+                Set(abilityText, "RoleAbilities script is MISSING on the NetworkedPlayer prefab. Run Bending > 6, then Bending > 1.");
+                if (!warned) { warned = true; Debug.LogError("[PlayerHUD] The NetworkedPlayer prefab has no RoleAbilities component (missing script reference). Run Bending > 6. Check Scripts, then Bending > 1. Build Everything."); }
+            }
         }
 
         Set(healthText, $"Health  {mine.Health:0} / {mine.maxHealth:0}");

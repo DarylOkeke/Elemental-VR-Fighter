@@ -12,8 +12,8 @@ GameObject:
   - component: {fileID: 3169384380133665013}
   - component: {fileID: 5956898145383045840}
   - component: {fileID: 3053575548175905073}
-  - component: {fileID: 6362782847976251210}
-  - component: {fileID: 4975648737566077379}
+  - component: {fileID: 4724740910012212806}
+  - component: {fileID: 132936945063345837}
   - component: {fileID: 1795034991184943688}
   - component: {fileID: 5559891802905490796}
   m_Layer: 0
@@ -98,7 +98,7 @@ MonoBehaviour:
   maxMana: 100
   manaRegenPerSecond: 5
   respawnDelay: 5
---- !u!114 &6362782847976251210
+--- !u!114 &4724740910012212806
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -107,7 +107,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 509848244485750847}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: becca501bdb4b1d4b8db7a4f7d0e2f70, type: 3}
+  m_Script: {fileID: 11500000, guid: 07432cad824051d439e3a29dd5006a52, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RoleAbilities
   useRightHand:
@@ -116,7 +116,7 @@ MonoBehaviour:
       m_Name: 
       m_Type: 0
       m_ExpectedControlType: 
-      m_Id: d204132d-7f97-4ca3-8e30-fc0ff8a1d7b2
+      m_Id: bfbdd175-3ed6-4f41-aedc-9ffb32056ecc
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -129,7 +129,7 @@ MonoBehaviour:
       m_Name: 
       m_Type: 0
       m_ExpectedControlType: 
-      m_Id: ba019e5a-4b6d-438c-b0db-ab7ab7b17b9b
+      m_Id: 933d7398-0f12-4011-912a-72007f0f5945
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -148,7 +148,7 @@ MonoBehaviour:
   gustRadius: 2.5
   gustDistance: 2
   gustForce: 4
---- !u!114 &4975648737566077379
+--- !u!114 &132936945063345837
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -157,10 +157,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 509848244485750847}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c3f4c73cfdb7e544f85bb7233b1dd122, type: 3}
+  m_Script: {fileID: 11500000, guid: 59be324524965b94da9d90db4727bd16, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AvatarAppearance
-  variantPrefabs: []
+  variantPrefabs:
+  - {fileID: 9088472288449501437, guid: e850fa8329e080041bad8d5d8d265488, type: 3}
   modelRoot: {fileID: 8743010145347109376}
   isLocalPreview: 0
 --- !u!114 &1795034991184943688
@@ -239,7 +240,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3431987838708565879}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -419,7 +420,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5151057903898825235}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -534,7 +535,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5514402364422942649}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1

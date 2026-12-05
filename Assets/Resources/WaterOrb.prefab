@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 5087367951431093908}
   - component: {fileID: 643973940908028433}
   - component: {fileID: 2400200110183474843}
-  - component: {fileID: 8869853831173576344}
+  - component: {fileID: 4607299472057632680}
   m_Layer: 0
   m_Name: WaterOrb
   m_TagString: Untagged
@@ -294,7 +294,7 @@ MonoBehaviour:
   observableSearch: 2
   ObservedComponents:
   - {fileID: 2400200110183474843}
-  - {fileID: 8869853831173576344}
+  - {fileID: 4607299472057632680}
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
@@ -314,7 +314,7 @@ MonoBehaviour:
   m_SynchronizeRotation: 1
   m_SynchronizeScale: 0
   m_UseLocal: 1
---- !u!114 &8869853831173576344
+--- !u!114 &4607299472057632680
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -323,7 +323,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 7907313051270418463}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e3d72ad462a810047817156efe6f80e6, type: 3}
+  m_Script: {fileID: 11500000, guid: d4ca0e01c060f0c4a87edab3f1cd9550, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkedGrabbable
   transformSync: {fileID: 2400200110183474843}

@@ -25,6 +25,7 @@ public static class BendingFixes
             var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
             FixFloor();
             FixTracking();
+            FixVoice();
             var rig = BendingLocomotionTools.FindRigRoot();
             if (rig != null) BendingLocomotionTools.AddLocomotion(rig);
             else Warn($"No XR Origin found in {Path.GetFileName(path)}.");
@@ -58,12 +59,20 @@ public static class BendingFixes
     {
         var ot = FindType("XROrigin");
         if (ot == null) { Warn("XROrigin type not found; set Tracking Origin Mode = Floor on your XR Origin by hand."); return; }
-        foreach (var o in UnityEngine.Object.FindObjectsByType(ot, FindObjectsSortMode.None))
+        foreach (var o in UnityEngine.Object.FindObjectsByType(ot))
         {
             var comp = (Component)o;
             var so = new SerializedObject(comp);
             var p = so.FindProperty("m_RequestedTrackingOriginMode");
             if (p != null) { p.enumValueIndex = 2; so.ApplyModifiedPropertiesWithoutUndo(); }      // 0 NotSpecified, 1 Device, 2 Floor
+            // "No Camera Floor Offset GameObject specified": point it at the camera's parent so the height offset never moves the whole rig
+            var fo = so.FindProperty("m_CameraFloorOffsetObject");
+            var cam = comp.GetComponentInChildren<Camera>(true);
+            if (fo != null && fo.objectReferenceValue == null && cam != null && cam.transform.parent != null && cam.transform.parent != comp.transform)
+            {
+                fo.objectReferenceValue = cam.transform.parent.gameObject;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
             else
             {
                 var pi = ot.GetProperty("RequestedTrackingOriginMode");
@@ -71,6 +80,29 @@ public static class BendingFixes
                 else Warn("Could not set the XR Origin's Tracking Origin Mode; set it to Floor by hand.");
             }
             EditorUtility.SetDirty(comp);
+        }
+    }
+
+    // ------------------------------------------------------------------ voice
+    /// PhotonVoiceView already picks up the Primary Recorder; leaving "Use Primary Recorder" on as well causes the
+    /// "recorder already added" error. Also sets the mic to 48 kHz (Quest / PC mics), which removes the resampling warning.
+    public static void FixVoice()
+    {
+        var pt = FindType("Photon.Voice.PUN.PunVoiceClient");
+        if (pt == null) return;
+        foreach (var o in UnityEngine.Object.FindObjectsByType(pt))
+        {
+            var c = (Component)o;
+            SetBoolOrProp(c, "usePrimaryRecorder", "UsePrimaryRecorder", false);
+            var rt = FindType("Photon.Voice.Unity.Recorder");
+            var rec = rt != null ? c.GetComponent(rt) : null;
+            if (rec == null) continue;
+            var pi = rec.GetType().GetProperty("SamplingRate");
+            if (pi != null && pi.CanWrite)
+            {
+                try { pi.SetValue(rec, Enum.Parse(pi.PropertyType, "Sampling48000")); EditorUtility.SetDirty(rec); }
+                catch (Exception) { /* leave the default */ }
+            }
         }
     }
 
@@ -113,7 +145,7 @@ public static class BendingFixes
         Transform left = null;
         if (lrrType != null)
         {
-            var found = UnityEngine.Object.FindObjectsByType(lrrType, FindObjectsSortMode.None);
+            var found = UnityEngine.Object.FindObjectsByType(lrrType);
             if (found.Length > 0) left = new SerializedObject((Component)found[0]).FindProperty("leftHand")?.objectReferenceValue as Transform;
         }
         if (left == null) { Warn("No left controller found for the wrist HUD. Run Bending > 3. Wire Selected XR Rig first."); return; }
