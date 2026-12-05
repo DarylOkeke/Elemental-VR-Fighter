@@ -13,6 +13,11 @@ public class ElementVisuals : MonoBehaviour
     public Material earthMaterial;
     public Material airMaterial;
 
+    [Header("Idle Held Deformation")]
+    public float maxDragStretch = 0.55f;
+    public float dragSensitivity = 0.18f;
+    public float deformSmoothSpeed = 14f;
+
     [Header("Air Dual Spiral Settings")]
     public float spiralRadius = 0.7f;
     public float spiralSpinSpeed = 840f;
@@ -20,18 +25,33 @@ public class ElementVisuals : MonoBehaviour
     [Header("Earth Boulder Settings")]
     public float earthTumbleSpeed = 180f;
 
+    [Header("Water Settings")]
+    public float waterScaleMultiplier = 0.65f;
+
     private Transform spiralPivot;
     private bool tumbleRock = false;
     private Vector3 tumbleAxis;
 
+    private bool isIdleHeld = false;
+    private Vector3 baseScale = Vector3.one;
+    private Vector3 lastWorldPos;
+    private Vector3 smoothedVelocity;
+    private bool vfxSpawned = false;
+
     private Material cachedSoftParticleMaterial;
     private Texture2D cachedSmokeTexture;
-    private Mesh cachedCubeMesh;
+    private Mesh cachedSphereMesh;
     private static Mesh cachedConeMesh;
     private static Mesh cachedRockMesh;
 
     private void Update()
     {
+        if (isIdleHeld)
+        {
+            UpdateIdleDeformation();
+            return;
+        }
+
         if (spiralPivot != null)
         {
             spiralPivot.Rotate(0f, 0f, spiralSpinSpeed * Time.deltaTime, Space.Self);
@@ -43,34 +63,49 @@ public class ElementVisuals : MonoBehaviour
         }
     }
 
+    // Default entry point (used by shields and instant-cast projectiles)
     public void ApplyElement(ElementType element)
     {
-        if (targetRenderer == null)
+        SetLaunchedState(element);
+    }
+
+    // State 1: Held in the player's hand as a deformable sphere
+    public void SetIdleHeldState(ElementType element)
+    {
+        ApplyMaterial(element);
+
+        isIdleHeld = true;
+        tumbleRock = false;
+
+        if (element == ElementType.Water)
         {
-            targetRenderer = GetComponentInChildren<Renderer>();
+            transform.localScale *= waterScaleMultiplier;
         }
 
-        if (targetRenderer != null)
+        baseScale = transform.localScale;
+        lastWorldPos = transform.position;
+        smoothedVelocity = Vector3.zero;
+
+        MeshFilter mf = GetComponentInChildren<MeshFilter>();
+        if (mf != null)
         {
-            Material chosen = fireMaterial;
+            mf.sharedMesh = element == ElementType.Earth ? GetBlockyRockMesh() : GetSphereMesh();
+        }
+    }
 
-            if (element == ElementType.Water)
-            {
-                chosen = waterMaterial;
-            }
-            else if (element == ElementType.Earth)
-            {
-                chosen = earthMaterial;
-            }
-            else if (element == ElementType.Air)
-            {
-                chosen = airMaterial;
-            }
+    // State 2: Released/thrown into its directional projectile form + VFX
+    public void SetLaunchedState(ElementType element)
+    {
+        ApplyMaterial(element);
 
-            if (chosen != null)
-            {
-                targetRenderer.sharedMaterial = chosen;
-            }
+        if (isIdleHeld)
+        {
+            isIdleHeld = false;
+            transform.localScale = baseScale;
+        }
+        else if (element == ElementType.Water)
+        {
+            transform.localScale *= waterScaleMultiplier;
         }
 
         bool isProjectile = GetComponent<ElementalProjectile>() != null;
@@ -85,6 +120,10 @@ public class ElementVisuals : MonoBehaviour
                     tumbleRock = true;
                     tumbleAxis = Random.onUnitSphere;
                 }
+                else if (element == ElementType.Water)
+                {
+                    mf.sharedMesh = GetSphereMesh();
+                }
                 else
                 {
                     mf.sharedMesh = GetAerodynamicConeMesh();
@@ -92,9 +131,71 @@ public class ElementVisuals : MonoBehaviour
             }
         }
 
-        if (spawnTrailVFX)
+        if (spawnTrailVFX && !vfxSpawned)
         {
+            vfxSpawned = true;
             BuildElementVFX(element);
+        }
+    }
+
+    private void UpdateIdleDeformation()
+    {
+        float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+        Vector3 instantVelocity = (transform.position - lastWorldPos) / dt;
+        lastWorldPos = transform.position;
+
+        smoothedVelocity = Vector3.Lerp(smoothedVelocity, instantVelocity, dt * deformSmoothSpeed);
+        float speed = smoothedVelocity.magnitude;
+
+        if (speed > 0.05f)
+        {
+            Quaternion targetRot = Quaternion.LookRotation(smoothedVelocity.normalized, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * deformSmoothSpeed);
+        }
+
+        float stretch = Mathf.Clamp(speed * dragSensitivity, 0f, maxDragStretch);
+        float zScale = 1f + stretch;
+        float xyScale = 1f / Mathf.Sqrt(zScale);
+
+        Vector3 targetScale = new Vector3(
+            baseScale.x * xyScale,
+            baseScale.y * xyScale,
+            baseScale.z * zScale
+        );
+
+        transform.localScale = Vector3.Lerp(transform.localScale, targetScale, dt * deformSmoothSpeed);
+    }
+
+    private void ApplyMaterial(ElementType element)
+    {
+        if (targetRenderer == null)
+        {
+            targetRenderer = GetComponentInChildren<Renderer>();
+        }
+
+        if (targetRenderer == null)
+        {
+            return;
+        }
+
+        Material chosen = fireMaterial;
+
+        if (element == ElementType.Water)
+        {
+            chosen = waterMaterial;
+        }
+        else if (element == ElementType.Earth)
+        {
+            chosen = earthMaterial;
+        }
+        else if (element == ElementType.Air)
+        {
+            chosen = airMaterial;
+        }
+
+        if (chosen != null)
+        {
+            targetRenderer.sharedMaterial = chosen;
         }
     }
 
@@ -110,7 +211,7 @@ public class ElementVisuals : MonoBehaviour
         }
         else if (element == ElementType.Water)
         {
-            CreateWaterDroplets();
+            CreateWaterTrail();
         }
         else if (element == ElementType.Air)
         {
@@ -181,85 +282,172 @@ public class ElementVisuals : MonoBehaviour
 
     private void CreateEarthCrumbs()
     {
-        GameObject vfxObj = new GameObject("VFX_EarthCrumbs");
-        vfxObj.transform.SetParent(transform, false);
+        // 1. Jagged tumbling rock pebbles (no cubes)
+        GameObject pebbleObj = new GameObject("VFX_EarthPebbles");
+        pebbleObj.transform.SetParent(transform, false);
 
-        ParticleSystem ps = vfxObj.AddComponent<ParticleSystem>();
+        ParticleSystem ps = pebbleObj.AddComponent<ParticleSystem>();
         var main = ps.main;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.6f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.18f);
-        main.gravityModifier = 1.5f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.95f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 2.2f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.16f);
+        main.gravityModifier = 1.6f;
         main.startRotation3D = true;
-        main.startColor = new Color(0.52f, 0.36f, 0.22f, 1f);
+        main.startRotationX = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
+        main.startRotationY = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
+        main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
 
         var emission = ps.emission;
-        emission.rateOverTime = 38f;
+        emission.rateOverTime = 8f;
+        emission.rateOverDistance = 6f;
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.35f;
+        shape.radius = 0.32f;
 
         var sizeOverLifetime = ps.sizeOverLifetime;
         sizeOverLifetime.enabled = true;
-        sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.25f));
+        sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.15f));
 
-        ParticleSystemRenderer psr = vfxObj.GetComponent<ParticleSystemRenderer>();
+        var rotOverLifetime = ps.rotationOverLifetime;
+        rotOverLifetime.enabled = true;
+        rotOverLifetime.separateAxes = true;
+        rotOverLifetime.x = new ParticleSystem.MinMaxCurve(-180f * Mathf.Deg2Rad, 180f * Mathf.Deg2Rad);
+        rotOverLifetime.y = new ParticleSystem.MinMaxCurve(-180f * Mathf.Deg2Rad, 180f * Mathf.Deg2Rad);
+        rotOverLifetime.z = new ParticleSystem.MinMaxCurve(-180f * Mathf.Deg2Rad, 180f * Mathf.Deg2Rad);
+
+        ParticleSystemRenderer psr = pebbleObj.GetComponent<ParticleSystemRenderer>();
         psr.renderMode = ParticleSystemRenderMode.Mesh;
-        psr.mesh = GetCubeMesh();
+        psr.mesh = GetBlockyRockMesh();
         psr.material = earthMaterial != null ? earthMaterial : GetSoftParticleMaterial();
-    }
 
-    private void CreateWaterDroplets()
-    {
-        GameObject vfxObj = new GameObject("VFX_WaterDroplets");
-        vfxObj.transform.SetParent(transform, false);
+        // 2. Soft dirt & dust cloud trailing behind the boulder
+        GameObject dustObj = new GameObject("VFX_EarthDust");
+        dustObj.transform.SetParent(transform, false);
 
-        ParticleSystem ps = vfxObj.AddComponent<ParticleSystem>();
-        var main = ps.main;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.4f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
-        main.gravityModifier = 1.1f;
-        main.startColor = new Color(0.3f, 0.85f, 1f, 0.95f);
+        ParticleSystem dustPs = dustObj.AddComponent<ParticleSystem>();
+        var dustMain = dustPs.main;
+        dustMain.simulationSpace = ParticleSystemSimulationSpace.World;
+        dustMain.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
+        dustMain.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.5f);
+        dustMain.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.65f);
+        dustMain.startRotation = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
+        dustMain.gravityModifier = 0.25f;
 
-        var emission = ps.emission;
-        emission.rateOverTime = 85f;
+        var dustEmission = dustPs.emission;
+        dustEmission.rateOverTime = 12f;
+        dustEmission.rateOverDistance = 8f;
 
-        var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.4f;
+        var dustShape = dustPs.shape;
+        dustShape.shapeType = ParticleSystemShapeType.Sphere;
+        dustShape.radius = 0.28f;
 
-        var colorOverLifetime = ps.colorOverLifetime;
-        colorOverLifetime.enabled = true;
-        Gradient grad = new Gradient();
-        grad.SetKeys(
+        var dustColor = dustPs.colorOverLifetime;
+        dustColor.enabled = true;
+        Gradient dustGrad = new Gradient();
+        dustGrad.SetKeys(
             new GradientColorKey[]
             {
-                new GradientColorKey(new Color(0.7f, 0.96f, 1f), 0f),
-                new GradientColorKey(new Color(0.15f, 0.65f, 0.98f), 0.45f),
-                new GradientColorKey(new Color(0.05f, 0.4f, 0.85f), 1f)
+                new GradientColorKey(new Color(0.52f, 0.44f, 0.35f), 0f),
+                new GradientColorKey(new Color(0.38f, 0.33f, 0.28f), 1f)
             },
             new GradientAlphaKey[]
             {
-                new GradientAlphaKey(0.95f, 0f),
-                new GradientAlphaKey(0.75f, 0.5f),
+                new GradientAlphaKey(0f, 0f),
+                new GradientAlphaKey(0.35f, 0.15f),
                 new GradientAlphaKey(0f, 1f)
             }
         );
-        colorOverLifetime.color = grad;
+        dustColor.color = dustGrad;
 
-        var sizeOverLifetime = ps.sizeOverLifetime;
-        sizeOverLifetime.enabled = true;
-        sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+        var dustSize = dustPs.sizeOverLifetime;
+        dustSize.enabled = true;
+        dustSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.0f));
 
-        ParticleSystemRenderer psr = vfxObj.GetComponent<ParticleSystemRenderer>();
-        psr.renderMode = ParticleSystemRenderMode.Stretch;
-        psr.velocityScale = 0.08f;
-        psr.lengthScale = 1.6f;
-        psr.material = GetSoftParticleMaterial();
+        ParticleSystemRenderer dustPsr = dustObj.GetComponent<ParticleSystemRenderer>();
+        dustPsr.material = GetSoftParticleMaterial();
+    }
+
+    private void CreateWaterTrail()
+    {
+        GameObject dropObj = new GameObject("VFX_WaterDroplets3D");
+        dropObj.transform.SetParent(transform, false);
+
+        ParticleSystem dropPs = dropObj.AddComponent<ParticleSystem>();
+        var dropMain = dropPs.main;
+        dropMain.simulationSpace = ParticleSystemSimulationSpace.World;
+        dropMain.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+        dropMain.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 1.8f);
+        dropMain.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.16f);
+        dropMain.gravityModifier = 0.9f;
+
+        var dropEmission = dropPs.emission;
+        dropEmission.rateOverTime = 0f;
+        dropEmission.rateOverDistance = 7f;
+
+        var dropShape = dropPs.shape;
+        dropShape.shapeType = ParticleSystemShapeType.Sphere;
+        dropShape.radius = 0.28f;
+
+        var dropSize = dropPs.sizeOverLifetime;
+        dropSize.enabled = true;
+        dropSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.05f));
+
+        var dropNoise = dropPs.noise;
+        dropNoise.enabled = true;
+        dropNoise.strength = 0.4f;
+        dropNoise.frequency = 1.6f;
+
+        ParticleSystemRenderer dropPsr = dropObj.GetComponent<ParticleSystemRenderer>();
+        dropPsr.renderMode = ParticleSystemRenderMode.Mesh;
+        dropPsr.mesh = GetSphereMesh();
+        dropPsr.material = waterMaterial != null ? waterMaterial : GetSoftParticleMaterial();
+
+        GameObject mistObj = new GameObject("VFX_WaterMist");
+        mistObj.transform.SetParent(transform, false);
+
+        ParticleSystem mistPs = mistObj.AddComponent<ParticleSystem>();
+        var mistMain = mistPs.main;
+        mistMain.simulationSpace = ParticleSystemSimulationSpace.World;
+        mistMain.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.38f);
+        mistMain.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.35f);
+        mistMain.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.52f);
+        mistMain.startRotation = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
+        mistMain.gravityModifier = 0.1f;
+
+        var mistEmission = mistPs.emission;
+        mistEmission.rateOverTime = 0f;
+        mistEmission.rateOverDistance = 12f;
+
+        var mistShape = mistPs.shape;
+        mistShape.shapeType = ParticleSystemShapeType.Sphere;
+        mistShape.radius = 0.2f;
+
+        var mistColor = mistPs.colorOverLifetime;
+        mistColor.enabled = true;
+        Gradient mistGrad = new Gradient();
+        mistGrad.SetKeys(
+            new GradientColorKey[]
+            {
+                new GradientColorKey(new Color(0.85f, 0.96f, 1f), 0f),
+                new GradientColorKey(new Color(0.55f, 0.85f, 0.98f), 1f)
+            },
+            new GradientAlphaKey[]
+            {
+                new GradientAlphaKey(0f, 0f),
+                new GradientAlphaKey(0.24f, 0.15f),
+                new GradientAlphaKey(0f, 1f)
+            }
+        );
+        mistColor.color = mistGrad;
+
+        var mistSize = mistPs.sizeOverLifetime;
+        mistSize.enabled = true;
+        mistSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.7f));
+
+        ParticleSystemRenderer mistPsr = mistObj.GetComponent<ParticleSystemRenderer>();
+        mistPsr.material = GetSoftParticleMaterial();
     }
 
     private void CreateAirDualSpiral()
@@ -360,7 +548,6 @@ public class ElementVisuals : MonoBehaviour
             4,9,5,   2,4,11,  6,2,10,  8,6,7,   9,8,1
         };
 
-        // Subdivide once into 80 chunky facets and split vertices for crisp flat shading
         List<Vector3> flatVerts = new List<Vector3>();
         List<int> flatTris = new List<int>();
 
@@ -405,12 +592,10 @@ public class ElementVisuals : MonoBehaviour
 
     private static Vector3 DisplaceRockVertex(Vector3 dir)
     {
-        // Deterministic jagged displacement so corners stay watertight
         float n1 = Mathf.Sin(dir.x * 4.3f + dir.y * 3.1f) * Mathf.Cos(dir.z * 3.7f);
         float n2 = Mathf.Sin(dir.y * 7.1f - dir.z * 5.3f) * Mathf.Cos(dir.x * 6.2f);
         float radius = 0.58f + n1 * 0.16f + n2 * 0.08f;
 
-        // Slightly flatten one axis for a heavier, blocky slab feel
         Vector3 displaced = dir * radius;
         displaced.y *= 0.88f;
         return displaced;
@@ -435,8 +620,6 @@ public class ElementVisuals : MonoBehaviour
             float z;
             float radius;
 
-            // Front 35%: rounded aerodynamic nose (+Z)
-            // Back 65%: tapered cone tail (-Z)
             if (t <= 0.35f)
             {
                 float angle = (t / 0.35f) * (Mathf.PI * 0.5f);
@@ -563,16 +746,16 @@ public class ElementVisuals : MonoBehaviour
         return cachedSmokeTexture;
     }
 
-    private Mesh GetCubeMesh()
+    private Mesh GetSphereMesh()
     {
-        if (cachedCubeMesh != null)
+        if (cachedSphereMesh != null)
         {
-            return cachedCubeMesh;
+            return cachedSphereMesh;
         }
 
-        GameObject tempCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        cachedCubeMesh = tempCube.GetComponent<MeshFilter>().sharedMesh;
-        Destroy(tempCube);
-        return cachedCubeMesh;
+        GameObject tempSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        cachedSphereMesh = tempSphere.GetComponent<MeshFilter>().sharedMesh;
+        Destroy(tempSphere);
+        return cachedSphereMesh;
     }
 }

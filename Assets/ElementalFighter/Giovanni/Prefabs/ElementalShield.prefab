@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 1611645929747712862}
   - component: {fileID: 7611509128183662506}
   - component: {fileID: -4239698144596422145}
+  - component: {fileID: -3219648436432188729}
   m_Layer: 0
   m_Name: ElementalShield
   m_TagString: Untagged
@@ -139,7 +140,27 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ElementVisuals
   targetRenderer: {fileID: 0}
+  spawnTrailVFX: 1
   fireMaterial: {fileID: 2100000, guid: 769542170765c49bc80010487388776d, type: 2}
   waterMaterial: {fileID: 2100000, guid: e00b96674584f4c6a8cb07289df5b4f4, type: 2}
   earthMaterial: {fileID: 2100000, guid: bc376fdbfdd014a118f5b0e96a834beb, type: 2}
   airMaterial: {fileID: 2100000, guid: d58aac55725ae4dbf97fb85c898e3d3f, type: 2}
+  maxDragStretch: 0.55
+  dragSensitivity: 0.18
+  deformSmoothSpeed: 14
+  spiralRadius: 0.7
+  spiralSpinSpeed: 840
+  earthTumbleSpeed: 180
+  waterScaleMultiplier: 0.65
+--- !u!114 &-3219648436432188729
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5753451579721764948}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7d5cb0f96ba49f0a644fe0f0ae14d98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: meta.xr.mrutilitykit::Meta.XR.MRUtilityKit.MRUKBiRPShaderFallback
