@@ -84,7 +84,7 @@ PlayerSettings:
   androidFullscreenMode: 1
   androidAutoRotationBehavior: 1
   androidPredictiveBackSupport: 1
-  androidApplicationEntry: 1
+  androidApplicationEntry: 2
   defaultIsNativeResolution: 1
   macRetinaSupport: 1
   runInBackground: 1
@@ -273,7 +273,7 @@ PlayerSettings:
   useCustomGradlePropertiesTemplate: 0
   useCustomGradleSettingsTemplate: 0
   useCustomProguardFile: 0
-  AndroidTargetArchitectures: 1
+  AndroidTargetArchitectures: 2
   AndroidSplashScreenScale: 0
   androidSplashScreen: {fileID: 0}
   AndroidKeystoreName: 
@@ -835,7 +835,7 @@ PlayerSettings:
   webWasm2023: 1
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
-    Android: PUN_2_OR_NEWER;PHOTON_UNITY_NETWORKING;CROSS_PLATFORM_INPUT;MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4;USE_STICK_CONTROL_THUMBSTICKS;PHOTON_REALTIME_4
+    Android: PUN_2_OR_NEWER;PHOTON_UNITY_NETWORKING;CROSS_PLATFORM_INPUT;MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4;USE_STICK_CONTROL_THUMBSTICKS;PHOTON_REALTIME_4;USE_INPUT_SYSTEM_POSE_CONTROL
     EmbeddedLinux: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
     GameCoreScarlett: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
     GameCoreXboxOne: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
@@ -846,7 +846,7 @@ PlayerSettings:
     PS4: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
     PS5: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
     QNX: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
-    Standalone: PUN_2_OR_NEWER;PHOTON_UNITY_NETWORKING;PHOTON_REALTIME_4;CROSS_PLATFORM_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4;USE_STICK_CONTROL_THUMBSTICKS
+    Standalone: PUN_2_OR_NEWER;PHOTON_UNITY_NETWORKING;PHOTON_REALTIME_4;CROSS_PLATFORM_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4;USE_STICK_CONTROL_THUMBSTICKS;USE_INPUT_SYSTEM_POSE_CONTROL
     VisionOS: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
     WebGL: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
     Windows Store Apps: MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
@@ -856,7 +856,7 @@ PlayerSettings:
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
-    Android: 0
+    Android: 1
   il2cppCompilerConfiguration: {}
   il2cppCodeGeneration: {}
   il2cppLTOMode: {}

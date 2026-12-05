@@ -56,6 +56,7 @@ public static class BendingLocomotionTools
         var lrrType = FindType("LocalRigReferences");
         if (lrrType == null || origin.GetComponent(lrrType) == null) BendingSetup.WireRig(origin);
         Add(origin, "RigHeightFix");        // removes doubled camera height, logs a rig check
+        if (origin.GetComponent<CharacterController>() != null) Add(origin, "SimpleGravity");   // lands you if the toolkit gravity leaves you hovering
 
         var simpleType = FindType("SimpleLocomotion");
         if (HasXriLocomotion())

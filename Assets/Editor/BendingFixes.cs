@@ -37,6 +37,21 @@ public static class BendingFixes
                "Game: look at your left wrist for role, ability, health and mana.");
     }
 
+    [MenuItem("Bending/8. Add Wrist HUD To Open Scene")]
+    static void AddHudMenu()
+    {
+        Warnings.Clear();
+        AddWristHud();
+        var scene = EditorSceneManager.GetActiveScene();
+        if (!string.IsNullOrEmpty(scene.path))
+        {
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+        Report("Wrist HUD", "The wrist HUD is on your left controller (if one already existed it was left alone). " +
+               "If it sits in the wrong place, select WristHUD in the Hierarchy and adjust its local position.");
+    }
+
     // ------------------------------------------------------------------ floor
     public static void FixFloor()
     {

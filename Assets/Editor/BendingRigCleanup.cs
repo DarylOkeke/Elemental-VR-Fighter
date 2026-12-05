@@ -73,7 +73,8 @@ public static class BendingRigCleanup
 
         // 4) wire it up again
         BendingSetup.WireRig(origin);
-        BendingLocomotionTools.AddLocomotion(origin);     // adds RigHeightFix; skips SimpleLocomotion because the toolkit's locomotion is present
+        BendingLocomotionTools.AddLocomotion(origin);     // adds RigHeightFix + SimpleGravity; skips SimpleLocomotion because the toolkit's locomotion is present
+        if (origin.scene.path == BendingSetup.GameScenePath) BendingFixes.AddWristHud();   // the old rig's HUD was deleted with it
 
         var gt = FindType("GravityProvider");
         if (gt == null || Object.FindObjectsByType(gt).Length == 0)

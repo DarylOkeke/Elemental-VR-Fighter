@@ -14,10 +14,10 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/ElementalFighter/Shared/Scenes/ElementalArena.unity
     guid: 9aacbd988b96ed1449ee8ea402655f29
-  - enabled: 1
+  - enabled: 0
     path: Assets/ElementalFighter/Ethan/LobbyScene.unity
     guid: 2eddd2ee4be037d43b563307fb781293
-  - enabled: 1
+  - enabled: 0
     path: Assets/ElementalFighter/Ethan/GameScene.unity
     guid: 371da8cba30631143b85353f97175d86
   m_configObjects:

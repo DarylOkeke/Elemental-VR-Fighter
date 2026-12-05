@@ -161,7 +161,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AvatarAppearance
   variantPrefabs:
-  - {fileID: 9088472288449501437, guid: e850fa8329e080041bad8d5d8d265488, type: 3}
+  - {fileID: 2905066732118919822, guid: a4e2b73ea76a7c040a09171deb1f681f, type: 3}
+  - {fileID: 2933631942457700121, guid: e850fa8329e080041bad8d5d8d265488, type: 3}
   modelRoot: {fileID: 8743010145347109376}
   isLocalPreview: 0
 --- !u!114 &1795034991184943688
