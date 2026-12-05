@@ -20,6 +20,9 @@ public class AvatarCustomizationMenu : MonoBehaviour
     void Start()
     {
         AvatarProfile.Load();
+        var app = FindAnyObjectByType<AvatarAppearance>();
+        if (app != null && app.VariantCount > 0) avatarCount = app.VariantCount;      // always match the registered avatars
+        Debug.Log($"[Avatar] menu: {avatarCount} avatar(s), {hatCount} hat option(s) (+ none), {glassesCount} glasses option(s) (+ none)");
         var d = AvatarProfile.Current;
         for (int i = 0; i < sliders.Length && i < AvatarData.SliderCount; i++)
         {

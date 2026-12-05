@@ -5867,7 +5867,7 @@ GameObject:
   - component: {fileID: 691990120}
   - component: {fileID: 691990119}
   - component: {fileID: 691990118}
-  - component: {fileID: 691990117}
+  - component: {fileID: 691990123}
   m_Layer: 0
   m_Name: XR Origin (VR)
   m_TagString: Untagged
@@ -5875,33 +5875,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &691990117
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 691990116}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f8c819d6a55ab4743ae663eb3aa8e4a7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SimpleLocomotion
-  origin: {fileID: 691990122}
-  head: {fileID: 1463744654}
-  aimHand: {fileID: 1864806299}
-  moveSpeed: 2
-  snapAngle: 45
-  snapThreshold: 0.7
-  aimThreshold: 0.6
-  maxLandingStep: 0.4
-  arcSpeed: 10
-  arcSteps: 40
-  teleportMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  validColor: {r: 0.3, g: 0.9, b: 1, a: 1}
-  invalidColor: {r: 1, g: 0.3, b: 0.3, a: 1}
 --- !u!114 &691990118
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5981,6 +5954,31 @@ Transform:
   - {fileID: 270981014}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!143 &691990123
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 691990116}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 1.7
+  m_Radius: 0.15
+  m_SlopeLimit: 45
+  m_StepOffset: 0.3
+  m_SkinWidth: 0.08
+  m_MinMoveDistance: 0.001
+  m_Center: {x: 0, y: 0.9, z: 0}
 --- !u!1 &702477684
 GameObject:
   m_ObjectHideFlags: 0

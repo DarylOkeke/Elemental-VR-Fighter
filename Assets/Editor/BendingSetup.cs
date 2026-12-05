@@ -405,7 +405,9 @@ public static class BendingSetup
     static GameObject BuildRig()
     {
         GameObject origin = null;
-        EditorApplication.ExecuteMenuItem("GameObject/XR/XR Origin (VR)");
+        var starter = FindStarterRigPrefab();                        // XRI Starter Assets rig: controllers + locomotion + gravity
+        if (starter != null) PrefabUtility.InstantiatePrefab(starter);
+        else EditorApplication.ExecuteMenuItem("GameObject/XR/XR Origin (VR)");
         var originType = FindType("XROrigin");
         if (originType != null)
         {
@@ -424,6 +426,18 @@ public static class BendingSetup
         BendingLocomotionTools.AddLocomotion(origin);
         BendingFixes.FixTracking();
         return origin;
+    }
+
+    static GameObject FindStarterRigPrefab()
+    {
+        foreach (var name in new[] { "Complete XR Origin Set Up", "XR Origin (XR Rig)" })
+            foreach (var guid in AssetDatabase.FindAssets(name + " t:Prefab"))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.Contains("Starter Assets") && Path.GetFileNameWithoutExtension(path) == name)
+                    return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            }
+        return null;
     }
 
     static GameObject BuildFallbackRig()

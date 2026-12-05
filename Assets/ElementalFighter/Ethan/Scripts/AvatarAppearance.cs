@@ -23,6 +23,8 @@ public class AvatarAppearance : MonoBehaviourPunCallbacks
     NetworkedAvatar net;
     GameObject standIn;
 
+    public int VariantCount => variantPrefabs != null ? variantPrefabs.Length : 0;
+
     void Awake() { net = GetComponent<NetworkedAvatar>(); }
 
     public override void OnEnable()
@@ -83,6 +85,7 @@ public class AvatarAppearance : MonoBehaviourPunCallbacks
             current.transform.localPosition = Vector3.zero;
             current.transform.localRotation = Quaternion.identity;
             currentIndex = idx;
+            if (isLocalPreview) Debug.Log($"[Avatar] preview now shows avatar {idx + 1} of {variantPrefabs.Length}: '{variantPrefabs[idx].name}'");
 
             if (isLocalPreview)
             {

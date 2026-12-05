@@ -49,32 +49,41 @@ public static class BendingLocomotionTools
         return null;
     }
 
-    /// Adds SimpleLocomotion to the given XR Origin and fills in its references.
+    /// Wires the rig and adds RigHeightFix. Adds SimpleLocomotion ONLY if the scene has no XR Interaction Toolkit locomotion
+    /// (and removes it if the toolkit's locomotion is there), so two movement systems never fight each other.
     public static void AddLocomotion(GameObject origin)
     {
         var lrrType = FindType("LocalRigReferences");
         if (lrrType == null || origin.GetComponent(lrrType) == null) BendingSetup.WireRig(origin);
-        var lrr = origin.GetComponent(lrrType);
+        Add(origin, "RigHeightFix");        // removes doubled camera height, logs a rig check
 
+        var simpleType = FindType("SimpleLocomotion");
+        if (HasXriLocomotion())
+        {
+            if (simpleType != null)
+                foreach (var o in Object.FindObjectsByType(simpleType)) Object.DestroyImmediate(o);
+            Debug.Log("[Bending] XR Interaction Toolkit locomotion found, so SimpleLocomotion was not used.");
+            return;
+        }
+
+        var lrr = origin.GetComponent(lrrType);
         var so = new SerializedObject(lrr);
         var head = so.FindProperty("head")?.objectReferenceValue;
         var right = so.FindProperty("rightHand")?.objectReferenceValue;
-
-        Add(origin, "RigHeightFix");        // removes doubled camera height, logs a rig check
         var loco = Add(origin, "SimpleLocomotion");
         SetRef(loco, "origin", origin.transform);
         SetRef(loco, "head", head);
         SetRef(loco, "aimHand", right);
+    }
 
-        // warn if the rig already moves by itself, since both would apply
-        foreach (var name in new[] { "LocomotionProvider", "TeleportationProvider" })
+    static bool HasXriLocomotion()
+    {
+        foreach (var name in new[] { "LocomotionProvider", "LocomotionMediator", "GravityProvider", "TeleportationProvider" })
         {
             var t = FindType(name);
-            if (t == null) continue;
-            var existing = Object.FindObjectsByType(t);
-            if (existing.Length > 0)
-                Warn($"The XR rig already has {existing.Length} '{name}' component(s). You'll get double movement; disable those or SimpleLocomotion.");
+            if (t != null && Object.FindObjectsByType(t).Length > 0) return true;
         }
+        return false;
     }
 
     static void MoveTable()
