@@ -1275,6 +1275,7 @@ GameObject:
   - component: {fileID: 246909143}
   - component: {fileID: 246909142}
   - component: {fileID: 246909147}
+  - component: {fileID: 246909148}
   m_Layer: 0
   m_Name: '[BuildingBlock] Camera Rig'
   m_TagString: Untagged
@@ -1464,6 +1465,34 @@ MonoBehaviour:
   enableSnapTurn: 1
   snapTurnAngle: 45
   turnThreshold: 0.65
+--- !u!114 &246909148
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 246909141}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1febc15337774041b0b36ba8984c004, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ElementMenuSelector
+  menuController: 2
+  holdMenuButton: 32768
+  stickSelectDeadzone: 0.35
+  currentElement: 0
+  headTransform: {fileID: 0}
+  rightHandAnchor: {fileID: 0}
+  locomotion: {fileID: 0}
+  waterBenders: []
+  airBenders: []
+  fireBenders: []
+  earthBenders: []
+  menuRadius: 0.17
+  menuHeightOffset: 0.2
+  menuForwardOffset: 0.26
+  normalNodeScale: 0.045
+  hoveredNodeScale: 0.068
 --- !u!1 &253190767
 GameObject:
   m_ObjectHideFlags: 0
@@ -6994,6 +7023,9 @@ GameObject:
   - component: {fileID: 1341589858}
   - component: {fileID: 1341589857}
   - component: {fileID: 1341589856}
+  - component: {fileID: 1341589859}
+  - component: {fileID: 1341589860}
+  - component: {fileID: 1341589861}
   m_Layer: 0
   m_Name: RightHandAnchor
   m_TagString: PlayerHand
@@ -7123,11 +7155,92 @@ MonoBehaviour:
   highShotUpSlope: 0.45
   lowShotDownSlope: 0.4
   waterOrbPrefab: {fileID: 8303709289293172175, guid: cd9ba2080dce0654d9d354531fc31243, type: 3}
+  waterShieldMaterial: {fileID: 2100000, guid: 1b4b8a8575613e545a85c4fb88fffc41, type: 2}
   iceShieldMaterial: {fileID: 0}
+  shieldPushOutDistance: 0.55
   playerRoot: {fileID: 0}
   satchelTag: WaterSatchel
   chestTag: ChestZone
   requireSnapToThrow: 0
+--- !u!114 &1341589859
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1341589852}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acba1fc6075824543be015d31e027a9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AirHandBender
+  controller: 2
+  grabButton: 16384
+  shieldTriggerButton: 8192
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  airOrbPrefab: {fileID: 4797285849931367548, guid: ea6c5ca3b00044342a088c61fe0aaf5b, type: 3}
+  airShieldMaterial: {fileID: 2100000, guid: d8497c5638aac04468f0ce79d8f18f32, type: 2}
+  cloudShieldMaterial: {fileID: 0}
+  shieldPushOutDistance: 0.55
+  playerRoot: {fileID: 0}
+  requireFullFormToThrow: 0
+--- !u!114 &1341589860
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1341589852}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9907ea73b2d48f141bcd55945196f385, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FireHandBender
+  controller: 2
+  grabButton: 16384
+  shieldTriggerButton: 8192
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  fireOrbPrefab: {fileID: 7027343104459535654, guid: 102c4992d7efd574daaea70b2cda9576, type: 3}
+  fireWallMaterial: {fileID: 2100000, guid: 048a6c3402ee7dd4fa8577760a0c7cc9, type: 2}
+  shieldPushOutDistance: 0.6
+  playerRoot: {fileID: 0}
+--- !u!114 &1341589861
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1341589852}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 205a27faa13043841b8dad456144e054, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EarthHandBender
+  controller: 2
+  grabButton: 16384
+  shieldTriggerButton: 8192
+  maxGroundRadius: 7.5
+  maxRayDistance: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  earthOrbPrefab: {fileID: 1801933070705658867, guid: 9050d612b483f9a4782d438da1e5bd3f, type: 3}
+  earthRockMaterial: {fileID: 2100000, guid: b892d608f48cdb9479f8272d7f80a601, type: 2}
+  fallbackWallDistance: 1.6
+  playerRoot: {fileID: 0}
 --- !u!1 &1345984514
 GameObject:
   m_ObjectHideFlags: 0
@@ -8208,6 +8321,9 @@ GameObject:
   - component: {fileID: 1527403712}
   - component: {fileID: 1527403711}
   - component: {fileID: 1527403710}
+  - component: {fileID: 1527403713}
+  - component: {fileID: 1527403714}
+  - component: {fileID: 1527403715}
   m_Layer: 0
   m_Name: LeftHandAnchor
   m_TagString: PlayerHand
@@ -8337,11 +8453,92 @@ MonoBehaviour:
   highShotUpSlope: 0.45
   lowShotDownSlope: 0.4
   waterOrbPrefab: {fileID: 8303709289293172175, guid: cd9ba2080dce0654d9d354531fc31243, type: 3}
+  waterShieldMaterial: {fileID: 2100000, guid: 1b4b8a8575613e545a85c4fb88fffc41, type: 2}
   iceShieldMaterial: {fileID: 0}
+  shieldPushOutDistance: 0.55
   playerRoot: {fileID: 0}
   satchelTag: WaterSatchel
   chestTag: ChestZone
   requireSnapToThrow: 0
+--- !u!114 &1527403713
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1527403706}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acba1fc6075824543be015d31e027a9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AirHandBender
+  controller: 1
+  grabButton: 16384
+  shieldTriggerButton: 8192
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  airOrbPrefab: {fileID: 4797285849931367548, guid: ea6c5ca3b00044342a088c61fe0aaf5b, type: 3}
+  airShieldMaterial: {fileID: 2100000, guid: d8497c5638aac04468f0ce79d8f18f32, type: 2}
+  cloudShieldMaterial: {fileID: 0}
+  shieldPushOutDistance: 0.55
+  playerRoot: {fileID: 0}
+  requireFullFormToThrow: 0
+--- !u!114 &1527403714
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1527403706}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9907ea73b2d48f141bcd55945196f385, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FireHandBender
+  controller: 1
+  grabButton: 16384
+  shieldTriggerButton: 8192
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  fireOrbPrefab: {fileID: 7027343104459535654, guid: 102c4992d7efd574daaea70b2cda9576, type: 3}
+  fireWallMaterial: {fileID: 2100000, guid: 048a6c3402ee7dd4fa8577760a0c7cc9, type: 2}
+  shieldPushOutDistance: 0.6
+  playerRoot: {fileID: 0}
+--- !u!114 &1527403715
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1527403706}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 205a27faa13043841b8dad456144e054, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EarthHandBender
+  controller: 1
+  grabButton: 16384
+  shieldTriggerButton: 8192
+  maxGroundRadius: 7.5
+  maxRayDistance: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  earthOrbPrefab: {fileID: 1801933070705658867, guid: 9050d612b483f9a4782d438da1e5bd3f, type: 3}
+  earthRockMaterial: {fileID: 2100000, guid: b892d608f48cdb9479f8272d7f80a601, type: 2}
+  fallbackWallDistance: 1.6
+  playerRoot: {fileID: 0}
 --- !u!1 &1530193806
 GameObject:
   m_ObjectHideFlags: 0
@@ -10654,6 +10851,7 @@ GameObject:
   - component: {fileID: 1972388093}
   - component: {fileID: 1972388092}
   - component: {fileID: 1972388091}
+  - component: {fileID: 1972388095}
   m_Layer: 0
   m_Name: DummyTarget
   m_TagString: Untagged
@@ -10748,12 +10946,26 @@ Transform:
   m_GameObject: {fileID: 1972388090}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.2, z: 6}
+  m_LocalPosition: {x: 0, y: 2.06, z: 6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1972388095
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1972388090}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbd7b5647ffcd43b88ecc36b9ab3da38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DummyTarget
+  maxHealth: 100
+  hitFlashColor: {r: 1, g: 0, b: 0, a: 1}
 --- !u!1 &1973216719
 GameObject:
   m_ObjectHideFlags: 0

@@ -5,11 +5,8 @@ using UnityEngine;
 public class WaterShieldWall : MonoBehaviour, IDamageable
 {
     [Header("Rounded Blob Dimensions (Head to Toe)")]
-    [Tooltip("Width of the rounded blob shield covering your body.")]
     public float shieldWidth = 1.45f;
-    [Tooltip("Front-to-back thickness of the rounded blob.")]
     public float shieldThickness = 0.24f;
-    [Tooltip("Extra height above your eyes so the top towers above your rig.")]
     public float headClearance = 0.55f;
     public float fallbackHeight = 2.35f;
 
@@ -18,7 +15,6 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
     [Header("Timing & Durability")]
     public float holdTimeToFreeze = 2f;
-    [Tooltip("How long (seconds) the frost wave takes to sweep from bottom to top.")]
     public float freezeAnimDuration = 0.45f;
     public float iceStayDuration = 7f;
     public float waterHealth = 50f;
@@ -90,7 +86,10 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
         transform.localScale = Vector3.one * orbStartScale;
 
         flatOutwardNormal.y = 0f;
-        if (flatOutwardNormal.sqrMagnitude < 0.001f) flatOutwardNormal = Vector3.forward;
+        if (flatOutwardNormal.sqrMagnitude < 0.001f)
+        {
+            flatOutwardNormal = Vector3.forward;
+        }
         transform.rotation = Quaternion.LookRotation(flatOutwardNormal.normalized, Vector3.up);
 
         BuildVisualAndCollider(waterShieldMat);
@@ -107,7 +106,10 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
         for (int i = 0; i < hits.Length; i++)
         {
-            if (creator != null && hits[i].transform.IsChildOf(creator.transform)) continue;
+            if (creator != null && hits[i].transform.IsChildOf(creator.transform))
+            {
+                continue;
+            }
 
             if (hits[i].distance < closestDist)
             {
@@ -283,7 +285,10 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
                 float normX = ((x + 0.5f) / shardColumns) * 2f - 1f;
                 float normY = ((y + 0.5f) / shardRows) * 2f - 1f;
 
-                if ((normX * normX) + (normY * normY) > 1.05f) continue;
+                if ((normX * normX) + (normY * normY) > 1.05f)
+                {
+                    continue;
+                }
 
                 Vector3 localOffset = new Vector3(
                     normX * (wallScale.x * 0.48f),
