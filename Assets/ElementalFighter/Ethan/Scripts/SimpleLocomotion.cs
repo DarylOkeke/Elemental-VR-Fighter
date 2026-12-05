@@ -21,6 +21,7 @@ public class SimpleLocomotion : MonoBehaviour
 
     [Header("Teleport")]
     public float aimThreshold = 0.6f;
+    public float maxLandingStep = 0.4f;     // can't teleport onto tables / props above this height
     public float arcSpeed = 10f;
     public int arcSteps = 40;
     public LayerMask teleportMask = ~0;
@@ -137,7 +138,7 @@ public class SimpleLocomotion : MonoBehaviour
             if (Physics.Linecast(p, np, out var hit, teleportMask, QueryTriggerInteraction.Ignore))
             {
                 points.Add(hit.point);
-                if (Vector3.Dot(hit.normal, Vector3.up) > 0.7f) { valid = true; target = hit.point; }
+                if (Vector3.Dot(hit.normal, Vector3.up) > 0.7f && hit.point.y <= origin.position.y + maxLandingStep) { valid = true; target = hit.point; }
                 break;
             }
             points.Add(np);

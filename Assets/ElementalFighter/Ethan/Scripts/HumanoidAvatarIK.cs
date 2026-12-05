@@ -3,8 +3,9 @@ using UnityEngine;
 /// Full-body avatar driven only by head + two hand targets, using Unity's built-in humanoid IK (no paid assets).
 ///  - Requires a Humanoid-rigged model and "IK Pass" enabled on the Animator Controller's base layer.
 ///  - Optional Animator float parameter "Speed" (horizontal head speed) drives walk/idle blend trees.
+///  - autoFitHeight: about a second after spawning, the avatar is scaled so its head sits at YOUR head height
+///    (fixes "I'm floating above my avatar" / tiny or giant models). Call RecalibrateHeight() to redo it.
 ///  - Added at runtime by AvatarAppearance; tweak the offsets on your model prefab if hands look rotated.
-/// For production quality you can swap this for Final IK's VRIK; the targets are the same three transforms.
 [RequireComponent(typeof(Animator))]
 public class HumanoidAvatarIK : MonoBehaviour
 {
@@ -14,13 +15,16 @@ public class HumanoidAvatarIK : MonoBehaviour
     public Vector3 headRotOffset;
     public float turnSpeed = 6f;
     public float floorY = 0f;
+    public bool useLocalRigFloor;           // owner / lobby preview: floor = height of the local XR Origin
+    public bool autoFitHeight = true;
+    public float fitDelay = 1f;
     public float elbowOutward = 0.3f;
 
     Animator anim;
-    Transform headBone, lUpper, rUpper;
+    Transform headBone, lUpper, rUpper, fitRoot;
     Vector3 lastHeadPos;
-    float speed;
-    bool hasSpeed, ready;
+    float speed, fitTimer;
+    bool hasSpeed, ready, fitted;
     static readonly int SpeedHash = Animator.StringToHash("Speed");
 
     void Awake()
@@ -37,13 +41,35 @@ public class HumanoidAvatarIK : MonoBehaviour
     {
         headTarget = head; leftHandTarget = left; rightHandTarget = right;
         lastHeadPos = head.position;
+        fitRoot = transform.parent;
+        fitTimer = 0f; fitted = false;
         ready = headBone != null;
+    }
+
+    public void RecalibrateHeight()
+    {
+        if (fitRoot) fitRoot.localScale = Vector3.one;
+        fitted = false; fitTimer = 0f;
+    }
+
+    void TryFitHeight()
+    {
+        if (!autoFitHeight || fitted || fitRoot == null) return;
+        fitTimer += Time.deltaTime;
+        if (fitTimer < fitDelay) return;
+        float eye = headTarget.position.y - floorY - 0.07f;     // head bone sits a little below eye level
+        float cur = headBone.position.y - transform.position.y;
+        if (eye < 0.7f || cur < 0.2f) return;                   // not tracking yet / crouching: wait
+        fitRoot.localScale *= Mathf.Clamp(eye / cur, 0.5f, 2.5f);
+        fitted = true;
     }
 
     // Runs BEFORE the animator evaluates so the IK pass sees the final body position.
     void Update()
     {
         if (!ready) return;
+        if (useLocalRigFloor && LocalRigReferences.Instance) floorY = LocalRigReferences.Instance.transform.position.y;
+        TryFitHeight();
 
         // 1) Body yaw follows head yaw (smoothed)
         Vector3 fwd = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);

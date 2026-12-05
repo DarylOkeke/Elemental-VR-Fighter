@@ -35,6 +35,7 @@ public class SharedResources : MonoBehaviourPunCallbacks
         return startingEssence;
     }
 
+    void Start() { if (PhotonNetwork.InRoom) { InitIfMaster(); RefreshHud(); } }   // scene can load after the room was joined
     public override void OnJoinedRoom() { InitIfMaster(); RefreshHud(); }
     public override void OnMasterClientSwitched(Player newMaster) { InitIfMaster(); }
 

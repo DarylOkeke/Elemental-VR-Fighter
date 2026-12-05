@@ -12,17 +12,23 @@ public class NetworkedAvatar : MonoBehaviourPun, IPunObservable
 
     Vector3 hp, lp, rp;
     Quaternion hr = Quaternion.identity, lr = Quaternion.identity, rr = Quaternion.identity;
-    bool gotData;
+    bool gotData, warned;
 
     void Update()
     {
         if (photonView.IsMine)
         {
             var rig = LocalRigReferences.Instance;
-            if (!rig) return;
+            if (rig == null || rig.head == null)
+            {
+                if (!warned) { warned = true; Debug.LogError("[NetworkedAvatar] No LocalRigReferences with a Head in this scene, so your avatar can't follow you. Select your XR Origin and run Bending > 3. Wire Selected XR Rig."); }
+                return;
+            }
+            var l = rig.leftHand != null ? rig.leftHand : rig.head;
+            var r = rig.rightHand != null ? rig.rightHand : rig.head;
             head.SetPositionAndRotation(rig.head.position, rig.head.rotation);
-            leftHand.SetPositionAndRotation(rig.leftHand.position, rig.leftHand.rotation);
-            rightHand.SetPositionAndRotation(rig.rightHand.position, rig.rightHand.rotation);
+            leftHand.SetPositionAndRotation(l.position, l.rotation);
+            rightHand.SetPositionAndRotation(r.position, r.rotation);
         }
         else if (gotData)
         {
@@ -43,15 +49,15 @@ public class NetworkedAvatar : MonoBehaviourPun, IPunObservable
     {
         if (s.IsWriting)
         {
-            s.SendNext(head.position);      s.SendNext(head.rotation);
-            s.SendNext(leftHand.position);  s.SendNext(leftHand.rotation);
+            s.SendNext(head.position); s.SendNext(head.rotation);
+            s.SendNext(leftHand.position); s.SendNext(leftHand.rotation);
             s.SendNext(rightHand.position); s.SendNext(rightHand.rotation);
         }
         else
         {
-            hp = (Vector3)s.ReceiveNext();  hr = (Quaternion)s.ReceiveNext();
-            lp = (Vector3)s.ReceiveNext();  lr = (Quaternion)s.ReceiveNext();
-            rp = (Vector3)s.ReceiveNext();  rr = (Quaternion)s.ReceiveNext();
+            hp = (Vector3)s.ReceiveNext(); hr = (Quaternion)s.ReceiveNext();
+            lp = (Vector3)s.ReceiveNext(); lr = (Quaternion)s.ReceiveNext();
+            rp = (Vector3)s.ReceiveNext(); rr = (Quaternion)s.ReceiveNext();
             if (!gotData)
             {
                 gotData = true;

@@ -237,4 +237,88 @@ public static class BendingAvatarTools
         }
         EditorSceneManager.SaveScene(scene);
     }
+
+    // ------------------------------------------------------------------ your own hats / glasses
+    [MenuItem("Bending/Avatars/Add Selected Prefabs As Hats")]
+    static void AddHats() { AddAccessories("hats", "HatAnchor", "Hat", "hatCount", new Vector3(0f, 0.12f, 0f)); }
+
+    [MenuItem("Bending/Avatars/Add Selected Prefabs As Glasses")]
+    static void AddGlasses() { AddAccessories("glasses", "GlassesAnchor", "Glasses", "glassesCount", new Vector3(0f, 0.08f, 0.09f)); }
+
+    static Transform FindDeep(Transform t, string name)
+    {
+        if (t.name == name) return t;
+        foreach (Transform c in t) { var f = FindDeep(c, name); if (f != null) return f; }
+        return null;
+    }
+
+    /// Select hat/glasses prefabs (or models) in the Project window, then run. Each one is added to EVERY registered avatar
+    /// under its HatAnchor/GlassesAnchor, put in the avatar's list, and the lobby menu's option count is updated.
+    /// Adjust the position of the new child in the avatar prefab afterwards if it doesn't sit right.
+    static void AddAccessories(string arrayField, string anchorName, string kind, string countField, Vector3 offset)
+    {
+        var picks = Selection.objects.OfType<GameObject>().Where(EditorUtility.IsPersistent).ToList();
+        if (picks.Count == 0)
+        {
+            EditorUtility.DisplayDialog("Add " + kind + "s", "Select one or more " + kind.ToLower() + " prefabs in the Project window first.", "OK");
+            return;
+        }
+        if (!AssetDatabase.IsValidFolder(AvatarDir))
+        {
+            EditorUtility.DisplayDialog("Add " + kind + "s", "No avatars are registered yet. Run Bending > Avatars > Register Selected Avatar Models first.", "OK");
+            return;
+        }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+        Warnings.Clear();
+        var vt = FindType("AvatarVariant");
+        int count = 0, avatars = 0;
+        foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { AvatarDir }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var variant = root.GetComponent(vt);
+                if (variant == null) continue;
+                var anchor = FindDeep(root.transform, anchorName);
+                if (anchor == null) { Warn($"{root.name}: no {anchorName} found (was it registered with this tool?)."); continue; }
+
+                var so = new SerializedObject(variant);
+                var arr = so.FindProperty(arrayField);
+                var head = so.FindProperty("headRenderers");
+                foreach (var pick in picks)
+                {
+                    var inst = (GameObject)PrefabUtility.InstantiatePrefab(pick, anchor);
+                    inst.name = kind + "_" + pick.name;
+                    inst.transform.position = anchor.position + root.transform.TransformDirection(offset);
+                    inst.transform.rotation = root.transform.rotation;
+                    inst.SetActive(false);
+                    arr.arraySize++;
+                    arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = inst;
+                    foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+                    {
+                        head.arraySize++;
+                        head.GetArrayElementAtIndex(head.arraySize - 1).objectReferenceValue = r;
+                    }
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+                count = arr.arraySize;
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                avatars++;
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+
+        if (avatars > 0 && File.Exists(BendingSetup.LobbyScenePath))
+        {
+            var scene = EditorSceneManager.OpenScene(BendingSetup.LobbyScenePath, OpenSceneMode.Single);
+            foreach (var o in Object.FindObjectsByType(FindType("AvatarCustomizationMenu"), FindObjectsSortMode.None))
+                SetInt((Component)o, countField, count);
+            EditorSceneManager.SaveScene(scene);
+        }
+        AssetDatabase.SaveAssets();
+        Report("Added " + kind.ToLower() + "s", $"Added {picks.Count} {kind.ToLower()}(s) to {avatars} avatar(s). The lobby menu now cycles through {count} option(s).\n" +
+               "Running this twice adds the same item twice. Move/scale an item by editing the child under " + anchorName + " in the avatar prefab.");
+    }
 }

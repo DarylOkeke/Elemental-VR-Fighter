@@ -40,6 +40,12 @@ public class AvatarVariant : MonoBehaviour
         if (rightEye) eyeR = rightEye.localScale;
     }
 
+    /// Moves head-ish renderers (head, hair, hats, glasses) to a layer. Used so only the lobby mirror camera sees them.
+    public void SetHeadLayer(int layer)
+    {
+        foreach (var r in headRenderers) if (r) r.gameObject.layer = layer;
+    }
+
     public void HideHeadFromOwner()
     {
         foreach (var r in headRenderers) if (r) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;

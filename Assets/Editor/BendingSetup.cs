@@ -221,6 +221,7 @@ public static class BendingSetup
         Wire(quick, lm, "JoinRandom");
 
         BuildAvatarMenu();
+        BendingFixes.AddMirror();
 
         EnsureFolder("Assets/Scenes");
         EditorSceneManager.SaveScene(scene, LobbyScenePath);
@@ -369,6 +370,8 @@ public static class BendingSetup
         SetBoolOrProp(pvc, "usePrimaryRecorder", "UsePrimaryRecorder", true);
         SetRefOrProp(pvc, "primaryRecorder", "PrimaryRecorder", rec);
 
+        BendingFixes.AddWristHud();
+
         EnsureFolder("Assets/Scenes");
         EditorSceneManager.SaveScene(scene, GameScenePath);
     }
@@ -392,7 +395,9 @@ public static class BendingSetup
 
     static void AddFloor()
     {
-        var f = Prim(PrimitiveType.Plane, "Floor", null, Vector3.zero, Vector3.one * 2f, MakeMaterial("Floor", new Color(0.35f, 0.38f, 0.42f)));
+        // a thick box (top surface at y = 0) so fast-moving objects can't tunnel through it
+        var f = Prim(PrimitiveType.Cube, "Floor", null, new Vector3(0, -0.5f, 0), new Vector3(20f, 1f, 20f),
+                     MakeMaterial("Floor", new Color(0.35f, 0.38f, 0.42f)));
         f.isStatic = true;
     }
 
@@ -416,6 +421,7 @@ public static class BendingSetup
         EnsureEventSystem();
         WireRig(origin);
         BendingLocomotionTools.AddLocomotion(origin);
+        BendingFixes.FixTracking();
         return origin;
     }
 

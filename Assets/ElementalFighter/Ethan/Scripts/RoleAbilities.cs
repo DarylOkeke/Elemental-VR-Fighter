@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Photon.Pun;
 using UnityEngine;
@@ -5,17 +6,20 @@ using UnityEngine.InputSystem;
 
 public enum Ability { Fireball, Heal, EarthWall, AirGust }
 
-/// On the NetworkedPlayer prefab. Each role gets exactly ONE affordance; other roles' abilities are refused:
+/// On the NetworkedPlayer prefab. Each role gets exactly ONE affordance; the trigger on either hand uses it:
 ///   Firebender  -> Fireball  (damages the other team)
 ///   Waterbender -> Heal      (heals a teammate near your hand)
 ///   Earthbender -> EarthWall (spends TEAM essence + mana, spawns a networked wall)
 ///   Airbender   -> AirGust   (shoves networked grabbables, taking ownership of them)
-/// Hook your real bending gesture to Use(hand), or bind the two input actions for quick testing.
+/// Inputs work out of the box: right/left trigger, or the F / G keys in the Editor.
 [RequireComponent(typeof(PlayerStats), typeof(NetworkedAvatar))]
 public class RoleAbilities : MonoBehaviourPun
 {
-    [SerializeField] InputActionProperty useRightHand;      // e.g. right trigger
-    [SerializeField] InputActionProperty useLeftHand;       // e.g. left trigger
+    /// Feedback line for the LOCAL player; PlayerHUD shows it.
+    public static event Action<string> Message;
+
+    [SerializeField] InputActionProperty useRightHand;      // optional extra bindings
+    [SerializeField] InputActionProperty useLeftHand;
 
     [Header("Costs (mana)")]
     public float fireCost = 10, healCost = 20, wallCost = 15, gustCost = 10;
@@ -28,7 +32,7 @@ public class RoleAbilities : MonoBehaviourPun
 
     PlayerStats stats;
     NetworkedAvatar avatar;
-    InputAction rightFallback, leftFallback;   // used automatically; works with no setup (trigger or F / G keys)
+    InputAction rightFallback, leftFallback;
 
     public static Ability AbilityFor(PlayerRole role)
     {
@@ -40,6 +44,19 @@ public class RoleAbilities : MonoBehaviourPun
             default: return Ability.AirGust;
         }
     }
+
+    public string Describe(Ability a)
+    {
+        switch (a)
+        {
+            case Ability.Fireball: return $"Fireball. Shoots forward, hurts the OTHER team ({fireCost:0} mana)";
+            case Ability.Heal: return $"Heal. Point at a teammate within {healRange:0} m ({healCost:0} mana)";
+            case Ability.EarthWall: return $"Earth wall. Costs {wallCost:0} mana + {wallEssenceCost:0} team essence";
+            default: return $"Air gust. Pushes props away from you ({gustCost:0} mana)";
+        }
+    }
+
+    static void Say(string m) { Message?.Invoke(m); }
 
     void Awake()
     {
@@ -69,7 +86,7 @@ public class RoleAbilities : MonoBehaviourPun
         if (leftFallback.WasPressedThisFrame() || (useLeftHand.action != null && useLeftHand.action.WasPressedThisFrame())) Use(avatar.leftHand);
     }
 
-    /// True only if THIS player's role grants that ability (use it to gate your own bending VFX/gestures too).
+    /// True only if THIS player's role grants that ability.
     public bool Can(Ability a)
     {
         var role = RoleManager.GetRole(photonView.Owner);
@@ -80,34 +97,46 @@ public class RoleAbilities : MonoBehaviourPun
     {
         if (!photonView.IsMine) return;
         var role = RoleManager.GetRole(photonView.Owner);
-        if (!role.HasValue) return;                              // not assigned yet
+        if (!role.HasValue) { Say("Your role isn't assigned yet"); return; }
 
         switch (AbilityFor(role.Value))
         {
             case Ability.Fireball:
-                if (stats.TrySpendMana(fireCost))
-                    PhotonNetwork.Instantiate(fireballPrefab, hand.position + hand.forward * 0.2f, hand.rotation);
+            {
+                if (!stats.TrySpendMana(fireCost)) { Say("Not enough mana"); break; }
+                PhotonNetwork.Instantiate(fireballPrefab, hand.position + hand.forward * 0.2f, hand.rotation);
+                Say("Fireball!");
                 break;
-
+            }
             case Ability.Heal:
+            {
                 var ally = FindAlly(hand.position);
-                if (ally != null && stats.TrySpendMana(healCost)) ally.Heal(healAmount);
+                if (ally == null) { Say($"No teammate within {healRange:0} m"); break; }
+                if (!stats.TrySpendMana(healCost)) { Say("Not enough mana"); break; }
+                ally.Heal(healAmount);
+                Say("Healed a teammate");
                 break;
-
+            }
             case Ability.EarthWall:
-                if (stats.Mana < wallCost || SharedResources.Instance == null) break;
-                Vector3 p = hand.position + Vector3.ProjectOnPlane(hand.forward, Vector3.up).normalized * 1.5f;
-                p.y = 0f;
-                Quaternion rot = Quaternion.LookRotation(Vector3.ProjectOnPlane(hand.forward, Vector3.up), Vector3.up);
+            {
+                if (SharedResources.Instance == null) break;
+                if (stats.Mana < wallCost) { Say("Not enough mana"); break; }
+                Vector3 flat = Vector3.ProjectOnPlane(hand.forward, Vector3.up);
+                if (flat.sqrMagnitude < 0.01f) flat = Vector3.forward;
+                Vector3 p = hand.position + flat.normalized * 1.5f;
+                p.y = LocalRigReferences.Instance ? LocalRigReferences.Instance.transform.position.y : 0f;
+                Quaternion rot = Quaternion.LookRotation(flat, Vector3.up);
                 int team = RoleManager.GetTeam(photonView.Owner);
                 SharedResources.Instance.RequestSpend(team, wallEssenceCost, ok =>
                 {
-                    if (ok && stats.TrySpendMana(wallCost)) PhotonNetwork.Instantiate(wallPrefab, p, rot);
+                    if (!ok) { Say("Not enough team essence"); return; }
+                    if (stats.TrySpendMana(wallCost)) { PhotonNetwork.Instantiate(wallPrefab, p, rot); Say("Earth wall!"); }
                 });
                 break;
-
-            case Ability.AirGust:
-                if (!stats.TrySpendMana(gustCost)) break;
+            }
+            default:
+            {
+                if (!stats.TrySpendMana(gustCost)) { Say("Not enough mana"); break; }
                 Vector3 center = hand.position + hand.forward * gustDistance;
                 var seen = new HashSet<NetworkedGrabbable>();
                 foreach (var c in Physics.OverlapSphere(center, gustRadius))
@@ -115,7 +144,9 @@ public class RoleAbilities : MonoBehaviourPun
                     var g = c.GetComponentInParent<NetworkedGrabbable>();
                     if (g != null && seen.Add(g)) g.PushWithOwnership(hand.forward * gustForce);
                 }
+                Say(seen.Count > 0 ? $"Gust pushed {seen.Count} object(s)" : "Gust! (nothing in range)");
                 break;
+            }
         }
     }
 

@@ -19,12 +19,17 @@ public class NetworkedGrabbable : MonoBehaviourPun, IPunObservable, IPunOwnershi
     RigidbodyConstraints originalConstraints;
     bool heldLocally, heldRemotely;
     Vector3? pendingImpulse;
+    Vector3 homePos;
+    Quaternion homeRot;
 
     void Awake()
     {
         grab = GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>();
         rb = GetComponent<Rigidbody>();
         originalConstraints = rb.constraints;
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;   // fast throws no longer tunnel through the floor
+        homePos = transform.position;
+        homeRot = transform.rotation;
         if (!transformSync) transformSync = GetComponent<PhotonTransformView>();
         photonView.OwnershipTransfer = OwnershipOption.Takeover;
     }
@@ -44,6 +49,26 @@ public class NetworkedGrabbable : MonoBehaviourPun, IPunObservable, IPunOwnershi
         grab.selectExited.RemoveListener(OnSelectExited);
         grab.hoverEntered.RemoveListener(OnHoverEntered);
         PhotonNetwork.RemoveCallbackTarget(this);
+    }
+
+    void Update()
+    {
+        // safety net: anything that still falls out of the world goes back to where it spawned
+        if (photonView.IsMine && transform.position.y < -2f) ResetToHome();
+    }
+
+    void ResetToHome()
+    {
+        if (!rb.isKinematic)
+        {
+#if UNITY_6000_0_OR_NEWER
+            rb.linearVelocity = Vector3.zero;
+#else
+            rb.velocity = Vector3.zero;
+#endif
+            rb.angularVelocity = Vector3.zero;
+        }
+        transform.SetPositionAndRotation(homePos, homeRot);
     }
 
     // Hovering with a direct hand pre-fetches ownership so a thrown object keeps its physics.

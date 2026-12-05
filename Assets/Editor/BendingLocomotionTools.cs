@@ -32,7 +32,7 @@ public static class BendingLocomotionTools
                "hold right stick forward = teleport arc, release to teleport.");
     }
 
-    static GameObject FindRigRoot()
+    public static GameObject FindRigRoot()
     {
         var lt = FindType("LocalRigReferences");
         if (lt != null)
@@ -60,6 +60,7 @@ public static class BendingLocomotionTools
         var head = so.FindProperty("head")?.objectReferenceValue;
         var right = so.FindProperty("rightHand")?.objectReferenceValue;
 
+        Add(origin, "RigHeightFix");        // removes doubled camera height, logs a rig check
         var loco = Add(origin, "SimpleLocomotion");
         SetRef(loco, "origin", origin.transform);
         SetRef(loco, "head", head);

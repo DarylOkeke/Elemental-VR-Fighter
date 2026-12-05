@@ -33,6 +33,8 @@ public class LobbyManager : MonoBehaviourPunCallbacks
         else
         {
             PhotonNetwork.GameVersion = gameVersion;
+            if (PhotonNetwork.AuthValues == null || string.IsNullOrEmpty(PhotonNetwork.AuthValues.UserId))
+                PhotonNetwork.AuthValues = new AuthenticationValues(System.Guid.NewGuid().ToString());   // fresh id every run: no 'already joined' clashes
             PhotonNetwork.ConnectUsingSettings();
             SetStatus("Connecting...");
         }
@@ -45,7 +47,9 @@ public class LobbyManager : MonoBehaviourPunCallbacks
         if (!PhotonNetwork.IsConnectedAndReady) { SetStatus("Not connected yet."); return; }
         var opts = new RoomOptions
         {
-            MaxPlayers = maxPlayers, IsOpen = true, IsVisible = true,
+            MaxPlayers = maxPlayers,
+            IsOpen = true,
+            IsVisible = true,
             CustomRoomProperties = new Hashtable { { "host", PhotonNetwork.NickName } },
             CustomRoomPropertiesForLobby = new[] { "host" }      // makes "host" visible in the room list
         };
