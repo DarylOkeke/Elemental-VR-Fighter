@@ -6,8 +6,20 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/LobbyScene.unity
+    guid: 0a0d5f6c3dd5ce342a11da01e208cda3
+  - enabled: 1
+    path: Assets/Scenes/GameScene.unity
+    guid: d12ccbcc808be4b43ad2c29f3adbd13f
+  - enabled: 0
     path: Assets/ElementalFighter/Shared/Scenes/ElementalArena.unity
     guid: 9aacbd988b96ed1449ee8ea402655f29
+  - enabled: 1
+    path: Assets/ElementalFighter/Ethan/LobbyScene.unity
+    guid: 2eddd2ee4be037d43b563307fb781293
+  - enabled: 1
+    path: Assets/ElementalFighter/Ethan/GameScene.unity
+    guid: 371da8cba30631143b85353f97175d86
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 06df38a57ae913a40b2685a1df3d473f, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 1ed680aaf98e1cb4788942b6da5d0fe0, type: 2}
