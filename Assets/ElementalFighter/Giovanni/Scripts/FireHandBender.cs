@@ -1,12 +1,22 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class FireHandBender : MonoBehaviour
 {
+    public static readonly List<FireHandBender> ActiveBenders = new List<FireHandBender>();
+
     [Header("VR Controller")]
     public OVRInput.Controller controller = OVRInput.Controller.RTouch;
     public OVRInput.Button grabButton = OVRInput.Button.PrimaryHandTrigger;
-    public OVRInput.Button shieldTriggerButton = OVRInput.Button.PrimaryIndexTrigger;
+
+    [Header("Forehead-Height Shield")]
+    public float overheadActivateRadius = 0.45f;
+    public float overheadReleaseRadius = 0.62f;
+    public float foreheadHeightOffset = 0.12f;
+    public float foreheadReleaseOffset = 0.02f;
+    public float shieldPushOutDistance = 0.50f;
+    public float horizontalFollowSpeed = 12f;
 
     [Header("Chest-Level Plane & Hand Height Thresholds")]
     public Transform headTransform;
@@ -19,8 +29,11 @@ public class FireHandBender : MonoBehaviour
     [Header("Fire Move & Wall Setup")]
     public GameObject fireOrbPrefab;
     public Material fireWallMaterial;
-    public float shieldPushOutDistance = 0.60f;
+    public Material moltenLavaMaterial;
     public GameObject playerRoot;
+
+    public FireWallShield ActiveWall => activeWall;
+    public bool IsHoldingFaceShield => activeWall != null && !activeWall.IsEnding && IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset);
 
     private FireOrbMove activeOrb;
     private FireWallShield activeWall;
@@ -28,6 +41,23 @@ public class FireHandBender : MonoBehaviour
     private Vector3 lastPosition;
     private readonly float[] speedBuffer = new float[6];
     private int bufferIndex = 0;
+
+    private void OnEnable()
+    {
+        if (!ActiveBenders.Contains(this))
+        {
+            ActiveBenders.Add(this);
+        }
+    }
+
+    private void OnDisable()
+    {
+        ActiveBenders.Remove(this);
+        if (activeWall != null)
+        {
+            ReleaseActiveWall();
+        }
+    }
 
     private void Start()
     {
@@ -42,8 +72,26 @@ public class FireHandBender : MonoBehaviour
         }
     }
 
+    private bool IsHandAboveForehead(float radius, float heightOffset)
+    {
+        if (headTransform == null)
+        {
+            return false;
+        }
+        if (transform.position.y < headTransform.position.y + heightOffset)
+        {
+            return false;
+        }
+        return Vector3.Distance(transform.position, headTransform.position) <= radius;
+    }
+
     private void Update()
     {
+        if (headTransform == null && Camera.main != null)
+        {
+            headTransform = Camera.main.transform;
+        }
+
         Vector3 localOvrVel = OVRInput.GetLocalControllerVelocity(controller);
         float currentSpeed;
 
@@ -76,20 +124,13 @@ public class FireHandBender : MonoBehaviour
             }
         }
 
-        if (OVRInput.GetDown(shieldTriggerButton, controller))
+        if (activeOrb != null && activeWall == null && IsHandAboveForehead(overheadActivateRadius, foreheadHeightOffset))
         {
-            if (activeOrb != null && activeWall == null)
-            {
-                TransformOrbIntoFireWall();
-            }
+            TransformOrbIntoFireWall();
         }
-
-        if (OVRInput.GetUp(shieldTriggerButton, controller))
+        else if (activeWall != null && !IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset))
         {
-            if (activeWall != null)
-            {
-                ReleaseActiveWall();
-            }
+            ReleaseActiveWall();
         }
 
         if (OVRInput.GetUp(grabButton, controller))
@@ -105,42 +146,62 @@ public class FireHandBender : MonoBehaviour
                 activeOrb = null;
             }
         }
+
+        SyncCombinedWalls();
+    }
+
+    private void SyncCombinedWalls()
+    {
+        FireHandBender partner = null;
+        for (int i = 0; i < ActiveBenders.Count; i++)
+        {
+            FireHandBender other = ActiveBenders[i];
+            if (other != null && other != this && other.IsHoldingFaceShield)
+            {
+                partner = other;
+                break;
+            }
+        }
+
+        if (activeWall != null && !activeWall.IsEnding && !activeWall.IsLockedWall)
+        {
+            if (partner != null && partner.activeWall != null && !partner.activeWall.IsEnding && !partner.activeWall.IsLockedWall)
+            {
+                bool isPrimary = controller == OVRInput.Controller.LTouch || (controller != OVRInput.Controller.RTouch && GetEntityId() < partner.GetEntityId());
+                activeWall.SetCombinedState(true, isPrimary, partner.transform);
+            }
+            else
+            {
+                activeWall.SetCombinedState(false, true, null);
+            }
+        }
     }
 
     private void TransformOrbIntoFireWall()
     {
+        Vector3 orbStartPos = activeOrb.transform.position;
         Material fallbackFireMat = activeOrb.fireMaterial;
+
         activeOrb.OnIgnited -= HandleOrbIgnited;
         activeOrb.CancelOrb();
         activeOrb = null;
 
-        if (headTransform == null && Camera.main != null)
+        Vector3 flatForward = headTransform != null ? headTransform.forward : transform.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 0.001f)
         {
-            headTransform = Camera.main.transform;
+            flatForward = Vector3.forward;
         }
+        flatForward.Normalize();
 
-        Vector3 bodyCenter = headTransform != null ? headTransform.position : transform.root.position;
-        Vector3 bodyToHand = transform.position - bodyCenter;
-        bodyToHand.y = 0f;
-
-        if (bodyToHand.sqrMagnitude < 0.005f)
-        {
-            bodyToHand = headTransform != null ? headTransform.forward : transform.forward;
-            bodyToHand.y = 0f;
-            if (bodyToHand.sqrMagnitude < 0.001f)
-            {
-                bodyToHand = Vector3.forward;
-            }
-        }
-        bodyToHand.Normalize();
-
-        Vector3 pushedOutPos = transform.position + bodyToHand * shieldPushOutDistance;
+        Vector3 pushedOutPos = transform.position + (flatForward * shieldPushOutDistance);
         Material wallMat = fireWallMaterial != null ? fireWallMaterial : fallbackFireMat;
 
         GameObject wallObj = new GameObject("FireWallShield");
         activeWall = wallObj.AddComponent<FireWallShield>();
+        activeWall.horizontalFollowSpeed = horizontalFollowSpeed;
         activeWall.OnFireWallLocked += HandleFireWallLocked;
-        activeWall.Initialize(playerRoot, transform, pushedOutPos, bodyToHand, wallMat);
+        activeWall.Initialize(playerRoot, transform, headTransform, orbStartPos, pushedOutPos, flatForward, wallMat, moltenLavaMaterial);
 
         StartCoroutine(TriggerHaptic(0.45f, 0.4f, 0.08f));
     }
@@ -159,11 +220,6 @@ public class FireHandBender : MonoBehaviour
 
     private void LaunchWithChestPlaneLogic(FireOrbMove orb, float peakSpeed)
     {
-        if (headTransform == null && Camera.main != null)
-        {
-            headTransform = Camera.main.transform;
-        }
-
         if (headTransform == null)
         {
             orb.ReleaseAndThrow(transform.forward, peakSpeed, false, transform.position.y);

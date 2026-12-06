@@ -4,34 +4,38 @@ using UnityEngine;
 
 public class WaterShieldWall : MonoBehaviour, IDamageable
 {
-    [Header("Rounded Blob Dimensions (Head to Toe)")]
-    public float shieldWidth = 1.45f;
+    [Header("Wide Water Shield Dimensions")]
+    public float shieldWidth = 2.45f;
     public float shieldThickness = 0.24f;
-    public float headClearance = 0.55f;
-    public float fallbackHeight = 2.35f;
+    public float headClearance = 0.50f;
+    public float fallbackHeight = 2.25f;
+    public float horizontalFollowSpeed = 12f;
 
     [Header("Ball-to-Blob Morph Animation")]
-    public float morphDuration = 0.22f;
+    public float morphDuration = 0.18f;
 
     [Header("Timing & Durability")]
     public float holdTimeToFreeze = 2f;
     public float freezeAnimDuration = 0.45f;
     public float iceStayDuration = 7f;
-    public float waterHealth = 50f;
-    public float iceHealth = 150f;
+    public float waterHealth = 100f;
+    public float iceHealth = 220f;
 
     [Header("Water Collapse (Fast Fall on Release)")]
     public float waterFallDuration = 0.42f;
 
     [Header("Ice Downward Shatter")]
-    public int shardColumns = 4;
+    public int shardColumns = 5;
     public int shardRows = 6;
     public float shardDissolveDuration = 1.6f;
 
     public bool IsFrozen => isFrozen;
+    public bool IsEnding => isEnding;
     public event Action OnFrozenToIce;
 
     private GameObject owner;
+    private Transform handTransform;
+    private Transform headTransform;
     private Material shieldMaterialInstance;
     private Material customIceMaterial;
 
@@ -49,6 +53,11 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
     private Vector3 fullCenterPos;
     private float orbStartScale;
     private float shieldHeight;
+    private float groundY;
+
+    private Vector3 lockedForward;
+    private Vector3 lockedRight;
+    private float lockedForwardDist;
 
     private static Mesh cachedSphereMesh;
     private static Mesh cachedCubeMesh;
@@ -56,6 +65,7 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
     public void Initialize(
         GameObject creator,
         Transform hand,
+        Transform head,
         Vector3 startOrbPos,
         float startOrbScale,
         Vector3 pushedOutPos,
@@ -64,35 +74,74 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
         Material iceMat)
     {
         owner = creator;
+        handTransform = hand;
+        headTransform = head != null ? head : (Camera.main != null ? Camera.main.transform : null);
         orbStartPos = startOrbPos;
         orbStartScale = Mathf.Max(0.05f, startOrbScale);
         customIceMaterial = iceMat;
         currentHealth = waterHealth;
-
-        float groundY = FindGroundY(pushedOutPos, creator);
-
-        float topY = Camera.main != null
-            ? Camera.main.transform.position.y + headClearance
-            : groundY + fallbackHeight;
-
-        shieldHeight = Mathf.Max(1.45f, topY - groundY);
-        fullCenterPos = new Vector3(
-            pushedOutPos.x,
-            groundY + (shieldHeight * 0.5f),
-            pushedOutPos.z
-        );
-
-        transform.position = orbStartPos;
-        transform.localScale = Vector3.one * orbStartScale;
 
         flatOutwardNormal.y = 0f;
         if (flatOutwardNormal.sqrMagnitude < 0.001f)
         {
             flatOutwardNormal = Vector3.forward;
         }
-        transform.rotation = Quaternion.LookRotation(flatOutwardNormal.normalized, Vector3.up);
+        lockedForward = flatOutwardNormal.normalized;
+        lockedRight = Vector3.Cross(Vector3.up, lockedForward).normalized;
+
+        Vector3 headPos = headTransform != null ? headTransform.position : pushedOutPos - lockedForward;
+        Vector3 headToShield = pushedOutPos - headPos;
+        headToShield.y = 0f;
+        lockedForwardDist = Mathf.Clamp(Vector3.Dot(headToShield, lockedForward), 0.35f, 0.70f);
+
+        groundY = FindGroundY(pushedOutPos, creator);
+        float topY = headTransform != null
+            ? headTransform.position.y + headClearance
+            : groundY + fallbackHeight;
+
+        shieldHeight = Mathf.Max(1.45f, topY - groundY);
+        fullCenterPos = ComputeHorizontalTargetPos();
+
+        transform.position = orbStartPos;
+        transform.localScale = Vector3.one * orbStartScale;
+        transform.rotation = Quaternion.LookRotation(lockedForward, Vector3.up);
 
         BuildVisualAndCollider(waterShieldMat);
+    }
+
+    public void SetCombinedState(bool combined, bool primary, Transform otherHand)
+    {
+        if (isFrozen || isEnding)
+        {
+            return;
+        }
+
+        bool visible = !combined || primary;
+        if (shieldRenderer != null)
+        {
+            shieldRenderer.enabled = visible;
+        }
+        if (shieldCollider != null)
+        {
+            shieldCollider.enabled = visible;
+        }
+    }
+
+    private Vector3 ComputeHorizontalTargetPos()
+    {
+        if (headTransform == null || handTransform == null)
+        {
+            return fullCenterPos;
+        }
+
+        Vector3 headPos = headTransform.position;
+        float lateralOffset = Vector3.Dot(handTransform.position - headPos, lockedRight);
+
+        Vector3 targetXZ = new Vector3(headPos.x, 0f, headPos.z)
+            + (lockedForward * lockedForwardDist)
+            + (lockedRight * lateralOffset);
+
+        return new Vector3(targetXZ.x, groundY + (shieldHeight * 0.5f), targetXZ.z);
     }
 
     private float FindGroundY(Vector3 referencePos, GameObject creator)
@@ -102,24 +151,20 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
         float closestDist = float.MaxValue;
         bool foundGround = false;
-        float groundY = creator != null ? creator.transform.position.y : 0f;
+        float foundY = creator != null ? creator.transform.position.y : 0f;
 
         for (int i = 0; i < hits.Length; i++)
         {
-            if (creator != null && hits[i].transform.IsChildOf(creator.transform))
-            {
-                continue;
-            }
-
-            if (hits[i].distance < closestDist)
+            bool isSelf = creator != null && hits[i].transform.IsChildOf(creator.transform);
+            if (!isSelf && hits[i].distance < closestDist)
             {
                 closestDist = hits[i].distance;
-                groundY = hits[i].point.y;
+                foundY = hits[i].point.y;
                 foundGround = true;
             }
         }
 
-        return foundGround ? groundY : (creator != null ? creator.transform.position.y : 0f);
+        return foundGround ? foundY : (creator != null ? creator.transform.position.y : 0f);
     }
 
     private void BuildVisualAndCollider(Material waterShieldMat)
@@ -145,12 +190,26 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
     private void Update()
     {
-        if (isEnding) return;
+        if (isEnding)
+        {
+            return;
+        }
+
+        if (isHeld && !isFrozen)
+        {
+            Vector3 desiredCenter = ComputeHorizontalTargetPos();
+            fullCenterPos = Vector3.Lerp(fullCenterPos, desiredCenter, Time.deltaTime * horizontalFollowSpeed);
+        }
 
         if (morphTimer < morphDuration)
         {
             morphTimer += Time.deltaTime;
             UpdateMorphGeometry();
+        }
+        else if (isHeld && !isFrozen)
+        {
+            transform.position = fullCenterPos;
+            transform.localScale = new Vector3(shieldWidth, shieldHeight, shieldThickness);
         }
 
         if (isHeld && !isFrozen)
@@ -176,6 +235,14 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
     private void StartFreezeAnimation()
     {
         isFrozen = true;
+        if (shieldRenderer != null)
+        {
+            shieldRenderer.enabled = true;
+        }
+        if (shieldCollider != null)
+        {
+            shieldCollider.enabled = true;
+        }
         currentHealth = iceHealth;
         OnFrozenToIce?.Invoke();
         StartCoroutine(FreezeSweepRoutine());
@@ -183,6 +250,9 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
     private IEnumerator FreezeSweepRoutine()
     {
+        Vector3 baseScale = new Vector3(shieldWidth, shieldHeight, shieldThickness);
+        Vector3 frozenScale = new Vector3(shieldWidth * 1.05f, shieldHeight, shieldThickness * 1.15f);
+
         float elapsed = 0f;
         while (elapsed < freezeAnimDuration)
         {
@@ -192,6 +262,11 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
             if (shieldMaterialInstance != null && shieldMaterialInstance.HasProperty("_FreezeProgress"))
             {
                 shieldMaterialInstance.SetFloat("_FreezeProgress", t);
+            }
+
+            if (morphTimer >= morphDuration && !isEnding)
+            {
+                transform.localScale = Vector3.Lerp(baseScale, frozenScale, t * t * (3f - 2f * t));
             }
             yield return null;
         }
@@ -209,10 +284,25 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
     public void ReleaseShield()
     {
-        if (!isHeld) return;
+        if (!isHeld)
+        {
+            return;
+        }
         isHeld = false;
 
-        if (isEnding) return;
+        if (shieldRenderer != null)
+        {
+            shieldRenderer.enabled = true;
+        }
+        if (shieldCollider != null)
+        {
+            shieldCollider.enabled = true;
+        }
+
+        if (isEnding)
+        {
+            return;
+        }
 
         if (isFrozen)
         {
@@ -235,9 +325,15 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
     private IEnumerator WaterCollapseRoutine()
     {
-        if (isEnding) yield break;
+        if (isEnding)
+        {
+            yield break;
+        }
         isEnding = true;
-        if (shieldCollider != null) shieldCollider.enabled = false;
+        if (shieldCollider != null)
+        {
+            shieldCollider.enabled = false;
+        }
 
         Vector3 startScale = transform.localScale;
         float bottomY = transform.position.y - (startScale.y * 0.5f);
@@ -268,7 +364,10 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
     private void ShatterDownwards()
     {
-        if (isEnding) return;
+        if (isEnding)
+        {
+            return;
+        }
         isEnding = true;
 
         Material shardMat = customIceMaterial != null ? customIceMaterial : shieldMaterialInstance;
@@ -285,50 +384,51 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
                 float normX = ((x + 0.5f) / shardColumns) * 2f - 1f;
                 float normY = ((y + 0.5f) / shardRows) * 2f - 1f;
 
-                if ((normX * normX) + (normY * normY) > 1.05f)
+                if ((normX * normX) + (normY * normY) <= 1.05f)
                 {
-                    continue;
+                    Vector3 localOffset = new Vector3(
+                        normX * (wallScale.x * 0.48f),
+                        normY * (wallScale.y * 0.48f),
+                        0f
+                    );
+                    Vector3 worldPos = transform.position + (transform.rotation * localOffset);
+
+                    GameObject shard = new GameObject("IceShard");
+                    shard.transform.position = worldPos;
+                    shard.transform.rotation = transform.rotation * Quaternion.Euler(
+                        UnityEngine.Random.Range(-15f, 15f),
+                        UnityEngine.Random.Range(-15f, 15f),
+                        UnityEngine.Random.Range(-15f, 15f)
+                    );
+
+                    shard.transform.localScale = new Vector3(
+                        cellW * UnityEngine.Random.Range(0.5f, 0.85f),
+                        cellH * UnityEngine.Random.Range(0.5f, 0.85f),
+                        wallScale.z * UnityEngine.Random.Range(0.35f, 0.65f)
+                    );
+
+                    MeshFilter mf = shard.AddComponent<MeshFilter>();
+                    mf.sharedMesh = cubeMesh;
+
+                    MeshRenderer mr = shard.AddComponent<MeshRenderer>();
+                    if (shardMat != null)
+                    {
+                        mr.sharedMaterial = shardMat;
+                    }
+
+                    Rigidbody rb = shard.AddComponent<Rigidbody>();
+                    rb.mass = 0.3f;
+                    rb.useGravity = true;
+
+                    Vector3 downwardDrop = Vector3.down * UnityEngine.Random.Range(0.4f, 1.3f)
+                        + transform.right * UnityEngine.Random.Range(-0.15f, 0.15f)
+                        + transform.forward * UnityEngine.Random.Range(-0.15f, 0.15f);
+                    rb.AddForce(downwardDrop, ForceMode.Impulse);
+                    rb.AddTorque(UnityEngine.Random.insideUnitSphere * 1.5f, ForceMode.Impulse);
+
+                    IceShardDissolve dissolver = shard.AddComponent<IceShardDissolve>();
+                    dissolver.dissolveDuration = shardDissolveDuration * UnityEngine.Random.Range(0.8f, 1.2f);
                 }
-
-                Vector3 localOffset = new Vector3(
-                    normX * (wallScale.x * 0.48f),
-                    normY * (wallScale.y * 0.48f),
-                    0f
-                );
-                Vector3 worldPos = transform.position + (transform.rotation * localOffset);
-
-                GameObject shard = new GameObject("IceShard");
-                shard.transform.position = worldPos;
-                shard.transform.rotation = transform.rotation * Quaternion.Euler(
-                    UnityEngine.Random.Range(-15f, 15f),
-                    UnityEngine.Random.Range(-15f, 15f),
-                    UnityEngine.Random.Range(-15f, 15f)
-                );
-
-                shard.transform.localScale = new Vector3(
-                    cellW * UnityEngine.Random.Range(0.5f, 0.85f),
-                    cellH * UnityEngine.Random.Range(0.5f, 0.85f),
-                    wallScale.z * UnityEngine.Random.Range(0.35f, 0.65f)
-                );
-
-                MeshFilter mf = shard.AddComponent<MeshFilter>();
-                mf.sharedMesh = cubeMesh;
-
-                MeshRenderer mr = shard.AddComponent<MeshRenderer>();
-                if (shardMat != null) mr.sharedMaterial = shardMat;
-
-                Rigidbody rb = shard.AddComponent<Rigidbody>();
-                rb.mass = 0.3f;
-                rb.useGravity = true;
-
-                Vector3 downwardDrop = Vector3.down * UnityEngine.Random.Range(0.4f, 1.3f)
-                    + transform.right * UnityEngine.Random.Range(-0.15f, 0.15f)
-                    + transform.forward * UnityEngine.Random.Range(-0.15f, 0.15f);
-                rb.AddForce(downwardDrop, ForceMode.Impulse);
-                rb.AddTorque(UnityEngine.Random.insideUnitSphere * 1.5f, ForceMode.Impulse);
-
-                IceShardDissolve dissolver = shard.AddComponent<IceShardDissolve>();
-                dissolver.dissolveDuration = shardDissolveDuration * UnityEngine.Random.Range(0.8f, 1.2f);
             }
         }
 
@@ -337,7 +437,10 @@ public class WaterShieldWall : MonoBehaviour, IDamageable
 
     public void TakeDamage(float damage, ElementType element, GameObject attacker)
     {
-        if (attacker == owner || isEnding) return;
+        if (attacker == owner || isEnding)
+        {
+            return;
+        }
 
         currentHealth -= damage;
         if (currentHealth <= 0f)

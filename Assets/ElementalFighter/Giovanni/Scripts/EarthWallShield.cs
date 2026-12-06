@@ -4,31 +4,34 @@ using UnityEngine;
 
 public class EarthWallShield : MonoBehaviour, IDamageable
 {
-    [Header("Drag-Up Earth Wall Dimensions")]
-    public float wallWidth = 1.75f;
-    public float wallThickness = 0.38f;
-    public float initialHeight = 0.20f;
-    public float headClearance = 0.48f;
+    [Header("Wide Stationary Earth Wall")]
+    public float wallWidth = 2.65f;
+    public float wallThickness = 0.56f;
+    public float wallArcDepth = 0.36f;
+    public int columnCount = 9;
+    public int rowCount = 4;
+    public float initialHeight = 0.25f;
+    public float headClearance = 0.50f;
     public float fallbackMaxHeight = 2.35f;
-    public float upwardDragMultiplier = 3.2f;
+    public float riseDuration = 0.24f;
 
     [Header("Timing & Durability")]
     public float holdTimeToHarden = 2f;
     public float hardenAnimDuration = 0.42f;
     public float hardenedStayDuration = 7f;
     public float unhardenedDropDuration = 0.28f;
-    public float softRockHealth = 80f;
-    public float hardRockHealth = 220f;
+    public float softRockHealth = 140f;
+    public float hardRockHealth = 320f;
 
     [Header("Crumble Fall Pieces")]
-    public int crumbleColumns = 4;
+    public int crumbleColumns = 6;
     public int crumbleRows = 5;
 
     public bool IsHardened => isHardened;
+    public bool IsEnding => isEnding;
     public event Action OnWallHardened;
 
     private GameObject owner;
-    private Transform handTransform;
     private Material wallMaterialInstance;
     private BoxCollider wallCollider;
 
@@ -38,44 +41,74 @@ public class EarthWallShield : MonoBehaviour, IDamageable
     private float holdTimer = 0f;
     private float currentHealth;
 
+    private float riseTimer = 0f;
     private float groundY = 0f;
-    private float lastHandY = 0f;
-    private float currentHeight = 0.20f;
     private float targetMaxHeight = 2.35f;
+    private float currentHeight = 0.25f;
     private Vector3 wallBasePos;
+    private Vector3 lockedForward;
 
     public void Initialize(
         GameObject creator,
         Transform hand,
+        Transform head,
         Vector3 groundHitPos,
         Vector3 flatOutwardNormal,
         Material rockMat)
     {
         owner = creator;
-        handTransform = hand;
+        Transform activeHead = head != null ? head : (Camera.main != null ? Camera.main.transform : null);
         currentHealth = softRockHealth;
         groundY = groundHitPos.y;
-        wallBasePos = new Vector3(groundHitPos.x, groundY, groundHitPos.z);
-        lastHandY = hand != null ? hand.position.y : groundY + 1.0f;
         currentHeight = initialHeight;
-
-        float topY = Camera.main != null
-            ? Camera.main.transform.position.y + headClearance
-            : groundY + fallbackMaxHeight;
-        targetMaxHeight = Mathf.Max(1.85f, topY - groundY);
 
         flatOutwardNormal.y = 0f;
         if (flatOutwardNormal.sqrMagnitude < 0.001f)
         {
             flatOutwardNormal = Vector3.forward;
         }
-        transform.rotation = Quaternion.LookRotation(flatOutwardNormal.normalized, Vector3.up);
+        lockedForward = flatOutwardNormal.normalized;
+        wallBasePos = new Vector3(groundHitPos.x, groundY, groundHitPos.z);
 
-        BuildCraggyWallVisual(rockMat);
+        float topY = activeHead != null
+            ? activeHead.position.y + headClearance
+            : groundY + fallbackMaxHeight;
+        targetMaxHeight = Mathf.Max(1.90f, topY - groundY);
+
+        transform.rotation = Quaternion.LookRotation(lockedForward, Vector3.up);
+
+        BuildSporadicWall(rockMat);
         UpdateWallTransform();
     }
 
-    private void BuildCraggyWallVisual(Material rockMat)
+    public void SetCombinedState(bool combined, bool primary, Transform otherHand)
+    {
+        if (isHardened || isEnding)
+        {
+            return;
+        }
+
+        bool visible = !combined || primary;
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            renderers[i].enabled = visible;
+        }
+        if (wallCollider != null)
+        {
+            wallCollider.enabled = visible;
+        }
+    }
+
+    private static float Hash01(int seed)
+    {
+        uint x = (uint)(seed * 747796405 + 2891336453);
+        x = ((x >> (int)((x >> 28) + 4)) ^ x) * 277803737;
+        x = (x >> 22) ^ x;
+        return (x & 0x00FFFFFFu) / 16777216f;
+    }
+
+    private void BuildSporadicWall(Material rockMat)
     {
         if (rockMat != null)
         {
@@ -96,31 +129,53 @@ public class EarthWallShield : MonoBehaviour, IDamageable
         }
 
         Mesh rockMesh = EarthOrbMove.GetJaggedRockMesh();
+        int cols = Mathf.Max(3, columnCount);
+        int rows = Mathf.Max(2, rowCount);
+        float baseBlockW = 1.0f / cols;
+        float baseBlockH = 1.0f / rows;
 
-        int pillars = 5;
-        for (int i = 0; i < pillars; i++)
+        int idx = 0;
+        for (int r = 0; r < rows; r++)
         {
-            float normX = ((float)i / (pillars - 1)) - 0.5f;
-            GameObject pillar = new GameObject("EarthPillar_" + i);
-            pillar.transform.SetParent(transform, false);
+            float rowNorm = ((float)r / (rows - 1)) - 0.5f;
+            float stagger = (r % 2 == 1) ? (baseBlockW * 0.42f) : 0f;
 
-            float heightJitter = (i == 0 || i == pillars - 1) ? 0.88f : UnityEngine.Random.Range(0.96f, 1.05f);
-            pillar.transform.localPosition = new Vector3(normX * 0.82f, (heightJitter - 1f) * 0.5f, UnityEngine.Random.Range(-0.08f, 0.08f));
-            pillar.transform.localScale = new Vector3(0.34f, heightJitter, UnityEngine.Random.Range(0.88f, 1.15f));
-            pillar.transform.localRotation = Quaternion.Euler(0f, UnityEngine.Random.Range(-12f, 12f), UnityEngine.Random.Range(-3f, 3f));
-
-            MeshFilter mf = pillar.AddComponent<MeshFilter>();
-            mf.sharedMesh = rockMesh;
-
-            MeshRenderer mr = pillar.AddComponent<MeshRenderer>();
-            if (wallMaterialInstance != null)
+            for (int c = 0; c < cols; c++)
             {
-                mr.sharedMaterial = wallMaterialInstance;
+                idx++;
+                float colNorm = ((float)c / (cols - 1)) * 2f - 1f;
+
+                float jitterX = (Hash01(idx * 13 + 1) - 0.5f) * baseBlockW * 0.55f;
+                float jitterY = (Hash01(idx * 17 + 2) - 0.5f) * baseBlockH * 0.45f;
+                float arcZ = ((1f - (colNorm * colNorm)) * (wallArcDepth / Mathf.Max(0.1f, wallThickness)))
+                    + ((Hash01(idx * 23 + 3) - 0.5f) * 0.55f);
+
+                float scaleW = baseBlockW * Mathf.Lerp(0.82f, 1.55f, Hash01(idx * 29 + 4));
+                float scaleH = baseBlockH * Mathf.Lerp(0.85f, 1.50f, Hash01(idx * 31 + 5));
+                float scaleD = Mathf.Lerp(0.75f, 1.45f, Hash01(idx * 37 + 6));
+
+                float posX = Mathf.Clamp((colNorm * 0.44f) + stagger + jitterX, -0.49f, 0.49f);
+                float posY = Mathf.Clamp(rowNorm * (1f - baseBlockH * 0.65f) + jitterY, -0.48f, 0.48f);
+
+                GameObject block = new GameObject("EarthSporadicRock_" + r + "_" + c);
+                block.transform.SetParent(transform, false);
+                block.transform.localPosition = new Vector3(posX, posY, arcZ);
+                block.transform.localScale = new Vector3(scaleW, scaleH, scaleD);
+                block.transform.localRotation = Quaternion.identity;
+
+                MeshFilter mf = block.AddComponent<MeshFilter>();
+                mf.sharedMesh = rockMesh;
+
+                MeshRenderer mr = block.AddComponent<MeshRenderer>();
+                if (wallMaterialInstance != null)
+                {
+                    mr.sharedMaterial = wallMaterialInstance;
+                }
             }
         }
 
         wallCollider = gameObject.AddComponent<BoxCollider>();
-        wallCollider.size = new Vector3(1.0f, 1.0f, 1.0f);
+        wallCollider.size = new Vector3(1.0f, 1.0f, 1.15f);
         wallCollider.isTrigger = false;
     }
 
@@ -131,28 +186,24 @@ public class EarthWallShield : MonoBehaviour, IDamageable
             return;
         }
 
-        if (isHeld)
+        transform.rotation = Quaternion.LookRotation(lockedForward, Vector3.up);
+
+        if (riseTimer < riseDuration)
         {
-            if (handTransform != null)
-            {
-                float currentHandY = handTransform.position.y;
-                float deltaHandY = currentHandY - lastHandY;
-                lastHandY = currentHandY;
+            riseTimer += Time.deltaTime;
+            float t = Mathf.Clamp01(riseTimer / Mathf.Max(0.02f, riseDuration));
+            float easedT = 1f - Mathf.Pow(1f - t, 3f);
+            currentHeight = Mathf.Lerp(initialHeight, targetMaxHeight, easedT);
+        }
 
-                if (deltaHandY > 0f && currentHeight < targetMaxHeight)
-                {
-                    currentHeight = Mathf.Min(targetMaxHeight, currentHeight + (deltaHandY * upwardDragMultiplier));
-                    UpdateWallTransform();
-                }
-            }
+        UpdateWallTransform();
 
-            if (!isHardened)
+        if (isHeld && !isHardened)
+        {
+            holdTimer += Time.deltaTime;
+            if (holdTimer >= holdTimeToHarden)
             {
-                holdTimer += Time.deltaTime;
-                if (holdTimer >= holdTimeToHarden)
-                {
-                    StartHardenAnimation();
-                }
+                StartHardenAnimation();
             }
         }
     }
@@ -167,6 +218,17 @@ public class EarthWallShield : MonoBehaviour, IDamageable
     {
         isHardened = true;
         currentHealth = hardRockHealth;
+
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            renderers[i].enabled = true;
+        }
+        if (wallCollider != null)
+        {
+            wallCollider.enabled = true;
+        }
+
         OnWallHardened?.Invoke();
         StartCoroutine(HardenSweepRoutine());
     }
@@ -200,6 +262,16 @@ public class EarthWallShield : MonoBehaviour, IDamageable
         }
 
         isHeld = false;
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            renderers[i].enabled = true;
+        }
+        if (wallCollider != null)
+        {
+            wallCollider.enabled = true;
+        }
+
         if (isEnding)
         {
             return;
@@ -271,15 +343,15 @@ public class EarthWallShield : MonoBehaviour, IDamageable
         {
             for (int y = 0; y < crumbleRows; y++)
             {
-                float normX = ((x + 0.5f) / crumbleColumns) - 0.5f;
-                float normY = ((y + 0.5f) / crumbleRows) - 0.5f;
+                float normX = ((x + 0.5f) / crumbleColumns) * 2f - 1f;
+                float normY = ((y + 0.5f) / crumbleRows) * 2f - 1f;
 
                 Vector3 localOffset = new Vector3(normX * wallScale.x, normY * wallScale.y, 0f);
                 Vector3 worldPos = transform.position + (transform.rotation * localOffset);
 
                 GameObject piece = new GameObject("EarthWallChunk");
                 piece.transform.position = worldPos;
-                piece.transform.rotation = UnityEngine.Random.rotation;
+                piece.transform.rotation = Quaternion.identity;
                 piece.transform.localScale = new Vector3(
                     cellW * UnityEngine.Random.Range(0.55f, 0.90f),
                     cellH * UnityEngine.Random.Range(0.55f, 0.90f),

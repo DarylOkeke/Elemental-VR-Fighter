@@ -1,15 +1,24 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class EarthHandBender : MonoBehaviour
 {
+    public static readonly List<EarthHandBender> ActiveBenders = new List<EarthHandBender>();
+
     [Header("VR Controller")]
     public OVRInput.Controller controller = OVRInput.Controller.RTouch;
     public OVRInput.Button grabButton = OVRInput.Button.PrimaryHandTrigger;
-    public OVRInput.Button shieldTriggerButton = OVRInput.Button.PrimaryIndexTrigger;
+
+    [Header("Forehead-Height Shield")]
+    public float overheadActivateRadius = 0.45f;
+    public float overheadReleaseRadius = 0.62f;
+    public float foreheadHeightOffset = 0.12f;
+    public float foreheadReleaseOffset = 0.02f;
+    public float shieldPushOutDistance = 0.55f;
+    public float horizontalFollowSpeed = 12f;
 
     [Header("Ground Pointing Radius")]
-    [Tooltip("Maximum horizontal radius around you from which you can pull a rock or plant a wall.")]
     public float maxGroundRadius = 7.5f;
     public float maxRayDistance = 12.0f;
 
@@ -24,16 +33,34 @@ public class EarthHandBender : MonoBehaviour
     [Header("Earth Move & Shield Setup")]
     public GameObject earthOrbPrefab;
     public Material earthRockMaterial;
-    public float fallbackWallDistance = 1.6f;
     public GameObject playerRoot;
+
+    public EarthWallShield ActiveWall => activeWall;
+    public bool IsHoldingFaceShield => activeWall != null && !activeWall.IsEnding && IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset);
 
     private EarthOrbMove activeOrb;
     private EarthWallShield activeWall;
-    private bool pendingWallRelease = false;
 
     private Vector3 lastPosition;
     private readonly float[] speedBuffer = new float[6];
     private int bufferIndex = 0;
+
+    private void OnEnable()
+    {
+        if (!ActiveBenders.Contains(this))
+        {
+            ActiveBenders.Add(this);
+        }
+    }
+
+    private void OnDisable()
+    {
+        ActiveBenders.Remove(this);
+        if (activeWall != null)
+        {
+            ReleaseActiveWall();
+        }
+    }
 
     private void Start()
     {
@@ -48,8 +75,26 @@ public class EarthHandBender : MonoBehaviour
         }
     }
 
+    private bool IsHandAboveForehead(float radius, float heightOffset)
+    {
+        if (headTransform == null)
+        {
+            return false;
+        }
+        if (transform.position.y < headTransform.position.y + heightOffset)
+        {
+            return false;
+        }
+        return Vector3.Distance(transform.position, headTransform.position) <= radius;
+    }
+
     private void Update()
     {
+        if (headTransform == null && Camera.main != null)
+        {
+            headTransform = Camera.main.transform;
+        }
+
         Vector3 localOvrVel = OVRInput.GetLocalControllerVelocity(controller);
         float currentSpeed;
 
@@ -67,7 +112,6 @@ public class EarthHandBender : MonoBehaviour
         speedBuffer[bufferIndex] = currentSpeed;
         bufferIndex = (bufferIndex + 1) % speedBuffer.Length;
 
-        // 1. Point at the ground within radius and squeeze Grip -> pull rock from ground
         if (OVRInput.GetDown(grabButton, controller))
         {
             if (activeOrb == null && activeWall == null && earthOrbPrefab != null)
@@ -87,29 +131,15 @@ public class EarthHandBender : MonoBehaviour
             }
         }
 
-        // 2. Press Trigger while holding/pulling orb -> shoot orb into pointed ground spot to raise wall
-        if (OVRInput.GetDown(shieldTriggerButton, controller))
+        if (activeOrb != null && activeWall == null && IsHandAboveForehead(overheadActivateRadius, foreheadHeightOffset))
         {
-            if (activeOrb != null && activeWall == null)
-            {
-                ShootOrbIntoGroundForWall();
-            }
+            TransformOrbIntoEarthWall();
+        }
+        else if (activeWall != null && !IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset))
+        {
+            ReleaseActiveWall();
         }
 
-        // 3. Release Trigger -> release wall (drops immediately if < 2s, stays 7s if hardened)
-        if (OVRInput.GetUp(shieldTriggerButton, controller))
-        {
-            if (activeWall != null)
-            {
-                ReleaseActiveWall();
-            }
-            else
-            {
-                pendingWallRelease = true;
-            }
-        }
-
-        // 4. Release Grip -> release wall OR launch/drop rock at any point
         if (OVRInput.GetUp(grabButton, controller))
         {
             if (activeWall != null)
@@ -122,9 +152,34 @@ public class EarthHandBender : MonoBehaviour
                 LaunchWithChestPlaneLogic(activeOrb, GetPeakHandSpeed());
                 activeOrb = null;
             }
+        }
+
+        SyncCombinedWalls();
+    }
+
+    private void SyncCombinedWalls()
+    {
+        EarthHandBender partner = null;
+        for (int i = 0; i < ActiveBenders.Count; i++)
+        {
+            EarthHandBender other = ActiveBenders[i];
+            if (other != null && other != this && other.IsHoldingFaceShield)
+            {
+                partner = other;
+                break;
+            }
+        }
+
+        if (activeWall != null && !activeWall.IsEnding && !activeWall.IsHardened)
+        {
+            if (partner != null && partner.activeWall != null && !partner.activeWall.IsEnding && !partner.activeWall.IsHardened)
+            {
+                bool isPrimary = controller == OVRInput.Controller.LTouch || (controller != OVRInput.Controller.RTouch && GetEntityId() < partner.GetEntityId());
+                activeWall.SetCombinedState(true, isPrimary, partner.transform);
+            }
             else
             {
-                pendingWallRelease = true;
+                activeWall.SetCombinedState(false, true, null);
             }
         }
     }
@@ -160,63 +215,32 @@ public class EarthHandBender : MonoBehaviour
         return found;
     }
 
-    private void ShootOrbIntoGroundForWall()
+    private void TransformOrbIntoEarthWall()
     {
-        EarthOrbMove orbToShoot = activeOrb;
+        Material matToUse = earthRockMaterial != null ? earthRockMaterial : activeOrb.rockMaterial;
         activeOrb.OnHardenedAtHand -= HandleOrbHardened;
+        Destroy(activeOrb.gameObject);
         activeOrb = null;
-        pendingWallRelease = false;
 
-        Vector3 targetGround;
-        if (!TryFindPointedGround(out targetGround))
+        Vector3 flatForward = headTransform != null ? headTransform.forward : transform.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 0.001f)
         {
-            Vector3 bodyPos = headTransform != null ? headTransform.position : transform.root.position;
-            Vector3 bodyToHand = transform.position - bodyPos;
-            bodyToHand.y = 0f;
-            if (bodyToHand.sqrMagnitude < 0.005f)
-            {
-                bodyToHand = headTransform != null ? headTransform.forward : transform.forward;
-                bodyToHand.y = 0f;
-            }
-            bodyToHand.Normalize();
-
-            Vector3 samplePos = bodyPos + (bodyToHand * fallbackWallDistance);
-            targetGround = FindGroundDirectlyBelow(samplePos);
+            flatForward = Vector3.forward;
         }
+        flatForward.Normalize();
 
-        Vector3 bodyCenter = headTransform != null ? headTransform.position : transform.root.position;
-        Vector3 outwardNormal = targetGround - bodyCenter;
-        outwardNormal.y = 0f;
-        if (outwardNormal.sqrMagnitude < 0.005f)
-        {
-            outwardNormal = transform.forward;
-            outwardNormal.y = 0f;
-        }
-        outwardNormal.Normalize();
+        Vector3 pushedOutPos = transform.position + (flatForward * shieldPushOutDistance);
+        Vector3 groundPos = FindGroundDirectlyBelow(pushedOutPos);
 
-        Material matToUse = earthRockMaterial != null ? earthRockMaterial : orbToShoot.rockMaterial;
+        EarthOrbMove.SpawnGroundHole(groundPos, 0.95f, 4.0f, matToUse);
 
-        StartCoroutine(TriggerHaptic(0.45f, 0.40f, 0.08f));
-        orbToShoot.ShootIntoGround(targetGround, () =>
-        {
-            SpawnEarthWall(targetGround, outwardNormal, matToUse);
-        });
-    }
-
-    private void SpawnEarthWall(Vector3 groundPos, Vector3 outwardNormal, Material rockMat)
-    {
         GameObject wallObj = new GameObject("EarthWallShield");
         activeWall = wallObj.AddComponent<EarthWallShield>();
         activeWall.OnWallHardened += HandleWallHardened;
-        activeWall.Initialize(playerRoot, transform, groundPos, outwardNormal, rockMat);
+        activeWall.Initialize(playerRoot, transform, headTransform, groundPos, flatForward, matToUse);
 
         StartCoroutine(TriggerHaptic(0.55f, 0.45f, 0.09f));
-
-        if (pendingWallRelease)
-        {
-            pendingWallRelease = false;
-            ReleaseActiveWall();
-        }
     }
 
     private Vector3 FindGroundDirectlyBelow(Vector3 pos)
@@ -254,11 +278,6 @@ public class EarthHandBender : MonoBehaviour
 
     private void LaunchWithChestPlaneLogic(EarthOrbMove orb, float peakSpeed)
     {
-        if (headTransform == null && Camera.main != null)
-        {
-            headTransform = Camera.main.transform;
-        }
-
         if (headTransform == null)
         {
             orb.ReleaseAndThrow(transform.forward, peakSpeed, false, transform.position.y);

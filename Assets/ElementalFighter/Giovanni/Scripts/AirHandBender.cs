@@ -1,17 +1,25 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class AirHandBender : MonoBehaviour
 {
+    public static readonly List<AirHandBender> ActiveBenders = new List<AirHandBender>();
+
     [Header("VR Controller")]
     public OVRInput.Controller controller = OVRInput.Controller.RTouch;
     public OVRInput.Button grabButton = OVRInput.Button.PrimaryHandTrigger;
-    public OVRInput.Button shieldTriggerButton = OVRInput.Button.PrimaryIndexTrigger;
+
+    [Header("Forehead-Height Shield")]
+    public float overheadActivateRadius = 0.45f;
+    public float overheadReleaseRadius = 0.62f;
+    public float foreheadHeightOffset = 0.12f;
+    public float foreheadReleaseOffset = 0.02f;
+    public float shieldPushOutDistance = 0.50f;
+    public float horizontalFollowSpeed = 12f;
 
     [Header("Chest-Level Plane & Hand Height Thresholds")]
-    [Tooltip("Optional: Drag CenterEyeAnchor here. Auto-finds Camera.main if left empty.")]
     public Transform headTransform;
-    [Tooltip("Offset from head height for the flat flight plane (-0.30 = chest height).")]
     public float planeHeightOffset = -0.30f;
     public float highHandThreshold = 0.08f;
     public float lowHandThreshold = -0.60f;
@@ -20,16 +28,13 @@ public class AirHandBender : MonoBehaviour
 
     [Header("Air Move & Shield Setup")]
     public GameObject airOrbPrefab;
-    [Tooltip("Assign Mat_AirShield (using Gio/AirShield) here.")]
     public Material airShieldMaterial;
-    [Tooltip("Optional override material for the 2-second hardened cloud shield.")]
     public Material cloudShieldMaterial;
-    [Tooltip("How far (meters) past your hand the shield pushes out along the body-to-hand ray.")]
-    public float shieldPushOutDistance = 0.55f;
     public GameObject playerRoot;
-
-    [Tooltip("If checked, releasing before the air orb finishes forming cancels it.")]
     public bool requireFullFormToThrow = false;
+
+    public AirShieldWall ActiveShield => activeShield;
+    public bool IsHoldingFaceShield => activeShield != null && !activeShield.IsEnding && IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset);
 
     private AirOrbMove activeOrb;
     private AirShieldWall activeShield;
@@ -38,15 +43,56 @@ public class AirHandBender : MonoBehaviour
     private readonly float[] speedBuffer = new float[6];
     private int bufferIndex = 0;
 
+    private void OnEnable()
+    {
+        if (!ActiveBenders.Contains(this))
+        {
+            ActiveBenders.Add(this);
+        }
+    }
+
+    private void OnDisable()
+    {
+        ActiveBenders.Remove(this);
+        if (activeShield != null)
+        {
+            ReleaseActiveShield();
+        }
+    }
+
     private void Start()
     {
         lastPosition = transform.position;
-        if (playerRoot == null) playerRoot = transform.root.gameObject;
-        if (headTransform == null && Camera.main != null) headTransform = Camera.main.transform;
+        if (playerRoot == null)
+        {
+            playerRoot = transform.root.gameObject;
+        }
+        if (headTransform == null && Camera.main != null)
+        {
+            headTransform = Camera.main.transform;
+        }
+    }
+
+    private bool IsHandAboveForehead(float radius, float heightOffset)
+    {
+        if (headTransform == null)
+        {
+            return false;
+        }
+        if (transform.position.y < headTransform.position.y + heightOffset)
+        {
+            return false;
+        }
+        return Vector3.Distance(transform.position, headTransform.position) <= radius;
     }
 
     private void Update()
     {
+        if (headTransform == null && Camera.main != null)
+        {
+            headTransform = Camera.main.transform;
+        }
+
         Vector3 localOvrVel = OVRInput.GetLocalControllerVelocity(controller);
         float currentSpeed;
 
@@ -64,7 +110,6 @@ public class AirHandBender : MonoBehaviour
         speedBuffer[bufferIndex] = currentSpeed;
         bufferIndex = (bufferIndex + 1) % speedBuffer.Length;
 
-        // 1. Squeeze Grip anywhere -> slowly form an air orb in your hand
         if (OVRInput.GetDown(grabButton, controller))
         {
             if (activeOrb == null && activeShield == null && airOrbPrefab != null)
@@ -79,25 +124,15 @@ public class AirHandBender : MonoBehaviour
             }
         }
 
-        // 2. Press Index Trigger while holding an air orb -> morph into pushed-out air shield
-        if (OVRInput.GetDown(shieldTriggerButton, controller))
+        if (activeOrb != null && activeShield == null && IsHandAboveForehead(overheadActivateRadius, foreheadHeightOffset))
         {
-            if (activeOrb != null && activeShield == null)
-            {
-                TransformOrbIntoShield();
-            }
+            TransformOrbIntoShield();
+        }
+        else if (activeShield != null && !IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset))
+        {
+            ReleaseActiveShield();
         }
 
-        // 3. Release Trigger -> fade air shield OR leave hardened cloud shield for 7 seconds
-        if (OVRInput.GetUp(shieldTriggerButton, controller))
-        {
-            if (activeShield != null)
-            {
-                ReleaseActiveShield();
-            }
-        }
-
-        // 4. Release Grip -> release shield OR launch air orb along chest-level plane
         if (OVRInput.GetUp(grabButton, controller))
         {
             if (activeShield != null)
@@ -119,6 +154,35 @@ public class AirHandBender : MonoBehaviour
                 activeOrb = null;
             }
         }
+
+        SyncCombinedShields();
+    }
+
+    private void SyncCombinedShields()
+    {
+        AirHandBender partner = null;
+        for (int i = 0; i < ActiveBenders.Count; i++)
+        {
+            AirHandBender other = ActiveBenders[i];
+            if (other != null && other != this && other.IsHoldingFaceShield)
+            {
+                partner = other;
+                break;
+            }
+        }
+
+        if (activeShield != null && !activeShield.IsEnding && !activeShield.IsCloudHardened)
+        {
+            if (partner != null && partner.activeShield != null && !partner.activeShield.IsEnding && !partner.activeShield.IsCloudHardened)
+            {
+                bool isPrimary = controller == OVRInput.Controller.LTouch || (controller != OVRInput.Controller.RTouch && GetEntityId() < partner.GetEntityId());
+                activeShield.SetCombinedState(true, isPrimary, partner.transform);
+            }
+            else
+            {
+                activeShield.SetCombinedState(false, true, null);
+            }
+        }
     }
 
     private void TransformOrbIntoShield()
@@ -131,36 +195,29 @@ public class AirHandBender : MonoBehaviour
         activeOrb.CancelOrb();
         activeOrb = null;
 
-        if (headTransform == null && Camera.main != null)
+        Vector3 flatForward = headTransform != null ? headTransform.forward : transform.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 0.001f)
         {
-            headTransform = Camera.main.transform;
+            flatForward = Vector3.forward;
         }
+        flatForward.Normalize();
 
-        Vector3 bodyCenter = headTransform != null ? headTransform.position : transform.root.position;
-        Vector3 bodyToHand = transform.position - bodyCenter;
-        bodyToHand.y = 0f;
-
-        if (bodyToHand.sqrMagnitude < 0.005f)
-        {
-            bodyToHand = headTransform != null ? headTransform.forward : transform.forward;
-            bodyToHand.y = 0f;
-            if (bodyToHand.sqrMagnitude < 0.001f) bodyToHand = Vector3.forward;
-        }
-        bodyToHand.Normalize();
-
-        Vector3 pushedOutPos = transform.position + bodyToHand * shieldPushOutDistance;
+        Vector3 pushedOutPos = transform.position + (flatForward * shieldPushOutDistance);
         Material shieldMat = airShieldMaterial != null ? airShieldMaterial : fallbackAirMat;
 
         GameObject shieldObj = new GameObject("AirShieldWall");
         activeShield = shieldObj.AddComponent<AirShieldWall>();
+        activeShield.horizontalFollowSpeed = horizontalFollowSpeed;
         activeShield.OnHardenedToCloud += HandleShieldHardened;
         activeShield.Initialize(
             playerRoot,
             transform,
+            headTransform,
             orbPos,
             orbScale,
             pushedOutPos,
-            bodyToHand,
+            flatForward,
             shieldMat,
             cloudShieldMaterial
         );
@@ -170,7 +227,10 @@ public class AirHandBender : MonoBehaviour
 
     private void ReleaseActiveShield()
     {
-        if (activeShield == null) return;
+        if (activeShield == null)
+        {
+            return;
+        }
 
         activeShield.OnHardenedToCloud -= HandleShieldHardened;
         activeShield.ReleaseShield();
@@ -179,11 +239,6 @@ public class AirHandBender : MonoBehaviour
 
     private void LaunchWithChestPlaneLogic(AirOrbMove orb, float peakSpeed)
     {
-        if (headTransform == null && Camera.main != null)
-        {
-            headTransform = Camera.main.transform;
-        }
-
         if (headTransform == null)
         {
             orb.ReleaseAndThrow(transform.forward, peakSpeed, false, transform.position.y);
@@ -192,7 +247,10 @@ public class AirHandBender : MonoBehaviour
 
         Vector3 flatLookDir = headTransform.forward;
         flatLookDir.y = 0f;
-        if (flatLookDir.sqrMagnitude < 0.001f) flatLookDir = Vector3.forward;
+        if (flatLookDir.sqrMagnitude < 0.001f)
+        {
+            flatLookDir = Vector3.forward;
+        }
         flatLookDir.Normalize();
 
         float headY = headTransform.position.y;

@@ -1,41 +1,42 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class WaterHandBender : MonoBehaviour
 {
+    public static readonly List<WaterHandBender> ActiveBenders = new List<WaterHandBender>();
+
     [Header("VR Controller")]
     public OVRInput.Controller controller = OVRInput.Controller.RTouch;
     public OVRInput.Button grabButton = OVRInput.Button.PrimaryHandTrigger;
-    public OVRInput.Button shieldTriggerButton = OVRInput.Button.PrimaryIndexTrigger;
+
+    [Header("Forehead-Height Shield")]
+    public float overheadActivateRadius = 0.45f;
+    public float overheadReleaseRadius = 0.62f;
+    public float foreheadHeightOffset = 0.12f;
+    public float foreheadReleaseOffset = 0.02f;
+    public float shieldPushOutDistance = 0.50f;
+    public float horizontalFollowSpeed = 12f;
 
     [Header("Chest-Level Plane & Hand Height Thresholds")]
-    [Tooltip("Optional: Drag CenterEyeAnchor here. Auto-finds Camera.main if left empty.")]
     public Transform headTransform;
-    [Tooltip("Offset from head height for the flat flight plane (-0.30 = chest height).")]
     public float planeHeightOffset = -0.30f;
-    [Tooltip("Hand height above head (meters) that triggers an upward shot.")]
     public float highHandThreshold = 0.08f;
-    [Tooltip("Hand height below head (meters) that triggers a downward shot (e.g. -0.60 = below waist).")]
     public float lowHandThreshold = -0.60f;
-    [Tooltip("Upward tilt strength when released above head.")]
     public float highShotUpSlope = 0.45f;
-    [Tooltip("Downward tilt strength when released below waist.")]
     public float lowShotDownSlope = 0.40f;
 
     [Header("Water Move & Shield Setup")]
     public GameObject waterOrbPrefab;
-    [Tooltip("Assign Mat_WaterShield (using Gio/WaterShield) here for transparent rippling borders.")]
     public Material waterShieldMaterial;
-    [Tooltip("Optional: Assign a custom Ice material for the 5-second frozen shield.")]
     public Material iceShieldMaterial;
-    [Tooltip("How far (meters) past your hand the shield pushes out along the body-to-hand ray.")]
-    public float shieldPushOutDistance = 0.55f;
     public GameObject playerRoot;
     public string satchelTag = "WaterSatchel";
     public string chestTag = "ChestZone";
-
-    [Tooltip("If checked, letting go before snapping at chest or max size cancels the orb.")]
     public bool requireSnapToThrow = false;
+
+    public WaterShieldWall ActiveShield => activeShield;
+    public bool IsHoldingFaceShield => activeShield != null && !activeShield.IsEnding && IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset);
 
     private Transform currentSatchelInRange;
     private WaterOrbMove activeOrb;
@@ -45,15 +46,56 @@ public class WaterHandBender : MonoBehaviour
     private readonly float[] speedBuffer = new float[6];
     private int bufferIndex = 0;
 
+    private void OnEnable()
+    {
+        if (!ActiveBenders.Contains(this))
+        {
+            ActiveBenders.Add(this);
+        }
+    }
+
+    private void OnDisable()
+    {
+        ActiveBenders.Remove(this);
+        if (activeShield != null)
+        {
+            ReleaseActiveShield();
+        }
+    }
+
     private void Start()
     {
         lastPosition = transform.position;
-        if (playerRoot == null) playerRoot = transform.root.gameObject;
-        if (headTransform == null && Camera.main != null) headTransform = Camera.main.transform;
+        if (playerRoot == null)
+        {
+            playerRoot = transform.root.gameObject;
+        }
+        if (headTransform == null && Camera.main != null)
+        {
+            headTransform = Camera.main.transform;
+        }
+    }
+
+    private bool IsHandAboveForehead(float radius, float heightOffset)
+    {
+        if (headTransform == null)
+        {
+            return false;
+        }
+        if (transform.position.y < headTransform.position.y + heightOffset)
+        {
+            return false;
+        }
+        return Vector3.Distance(transform.position, headTransform.position) <= radius;
     }
 
     private void Update()
     {
+        if (headTransform == null && Camera.main != null)
+        {
+            headTransform = Camera.main.transform;
+        }
+
         Vector3 localOvrVel = OVRInput.GetLocalControllerVelocity(controller);
         float currentSpeed;
 
@@ -71,7 +113,6 @@ public class WaterHandBender : MonoBehaviour
         speedBuffer[bufferIndex] = currentSpeed;
         bufferIndex = (bufferIndex + 1) % speedBuffer.Length;
 
-        // 1. Squeeze Grip while hand is in a hip satchel -> start drawing water orb
         if (OVRInput.GetDown(grabButton, controller))
         {
             if (activeOrb == null && activeShield == null && currentSatchelInRange != null && waterOrbPrefab != null)
@@ -86,25 +127,15 @@ public class WaterHandBender : MonoBehaviour
             }
         }
 
-        // 2. Press Index Trigger while holding a water orb -> morph into pushed-out upright shield
-        if (OVRInput.GetDown(shieldTriggerButton, controller))
+        if (activeOrb != null && activeShield == null && IsHandAboveForehead(overheadActivateRadius, foreheadHeightOffset))
         {
-            if (activeOrb != null && activeShield == null)
-            {
-                TransformOrbIntoShield();
-            }
+            TransformOrbIntoShield();
+        }
+        else if (activeShield != null && !IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset))
+        {
+            ReleaseActiveShield();
         }
 
-        // 3. Release Trigger while holding shield -> leave shield standing for 10 seconds
-        if (OVRInput.GetUp(shieldTriggerButton, controller))
-        {
-            if (activeShield != null)
-            {
-                ReleaseActiveShield();
-            }
-        }
-
-        // 4. Release Grip -> either release shield OR throw water orb
         if (OVRInput.GetUp(grabButton, controller))
         {
             if (activeShield != null)
@@ -126,6 +157,35 @@ public class WaterHandBender : MonoBehaviour
                 activeOrb = null;
             }
         }
+
+        SyncCombinedShields();
+    }
+
+    private void SyncCombinedShields()
+    {
+        WaterHandBender partner = null;
+        for (int i = 0; i < ActiveBenders.Count; i++)
+        {
+            WaterHandBender other = ActiveBenders[i];
+            if (other != null && other != this && other.IsHoldingFaceShield)
+            {
+                partner = other;
+                break;
+            }
+        }
+
+        if (activeShield != null && !activeShield.IsEnding && !activeShield.IsFrozen)
+        {
+            if (partner != null && partner.activeShield != null && !partner.activeShield.IsEnding && !partner.activeShield.IsFrozen)
+            {
+                bool isPrimary = controller == OVRInput.Controller.LTouch || (controller != OVRInput.Controller.RTouch && GetEntityId() < partner.GetEntityId());
+                activeShield.SetCombinedState(true, isPrimary, partner.transform);
+            }
+            else
+            {
+                activeShield.SetCombinedState(false, true, null);
+            }
+        }
     }
 
     private void TransformOrbIntoShield()
@@ -138,39 +198,29 @@ public class WaterHandBender : MonoBehaviour
         activeOrb.CancelDraw();
         activeOrb = null;
 
-        if (headTransform == null && Camera.main != null)
+        Vector3 flatForward = headTransform != null ? headTransform.forward : transform.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 0.001f)
         {
-            headTransform = Camera.main.transform;
+            flatForward = Vector3.forward;
         }
+        flatForward.Normalize();
 
-        // Horizontal ray from body center out through the controller
-        Vector3 bodyCenter = headTransform != null ? headTransform.position : transform.root.position;
-        Vector3 bodyToHand = transform.position - bodyCenter;
-        bodyToHand.y = 0f;
-
-        if (bodyToHand.sqrMagnitude < 0.005f)
-        {
-            bodyToHand = headTransform != null ? headTransform.forward : transform.forward;
-            bodyToHand.y = 0f;
-            if (bodyToHand.sqrMagnitude < 0.001f) bodyToHand = Vector3.forward;
-        }
-        bodyToHand.Normalize();
-
-        // Push the shield out past the hand along that horizontal ray
-        Vector3 pushedOutPos = transform.position + bodyToHand * shieldPushOutDistance;
-
+        Vector3 pushedOutPos = transform.position + (flatForward * shieldPushOutDistance);
         Material shieldMat = waterShieldMaterial != null ? waterShieldMaterial : fallbackWaterMat;
 
         GameObject shieldObj = new GameObject("WaterShieldWall");
         activeShield = shieldObj.AddComponent<WaterShieldWall>();
+        activeShield.horizontalFollowSpeed = horizontalFollowSpeed;
         activeShield.OnFrozenToIce += HandleShieldFrozen;
         activeShield.Initialize(
             playerRoot,
             transform,
+            headTransform,
             orbPos,
             orbScale,
             pushedOutPos,
-            bodyToHand,
+            flatForward,
             shieldMat,
             iceShieldMaterial
         );
@@ -180,7 +230,10 @@ public class WaterHandBender : MonoBehaviour
 
     private void ReleaseActiveShield()
     {
-        if (activeShield == null) return;
+        if (activeShield == null)
+        {
+            return;
+        }
 
         activeShield.OnFrozenToIce -= HandleShieldFrozen;
         activeShield.ReleaseShield();
@@ -189,11 +242,6 @@ public class WaterHandBender : MonoBehaviour
 
     private void LaunchWithChestPlaneLogic(WaterOrbMove orb, float peakSpeed)
     {
-        if (headTransform == null && Camera.main != null)
-        {
-            headTransform = Camera.main.transform;
-        }
-
         if (headTransform == null)
         {
             orb.ReleaseAndThrow(transform.forward, peakSpeed, false, transform.position.y);
@@ -202,7 +250,10 @@ public class WaterHandBender : MonoBehaviour
 
         Vector3 flatLookDir = headTransform.forward;
         flatLookDir.y = 0f;
-        if (flatLookDir.sqrMagnitude < 0.001f) flatLookDir = Vector3.forward;
+        if (flatLookDir.sqrMagnitude < 0.001f)
+        {
+            flatLookDir = Vector3.forward;
+        }
         flatLookDir.Normalize();
 
         float headY = headTransform.position.y;
