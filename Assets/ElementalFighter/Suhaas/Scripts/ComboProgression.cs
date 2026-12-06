@@ -73,9 +73,28 @@ public class ComboProgression : MonoBehaviour
     public int SandboxIndex { get; private set; } = -1;
     /// <summary>Seconds (unscaled) since the current stage began.</summary>
     public float StageTime { get { return ComboPause.UnscaledNow - stageStart; } }
-    public string LockedHint { get; private set; } = "";
+    private string lockedText = "";
+    private int lockedIndex = -1;
+    /// <summary>"LOCKED - <goal>" in the current text mode (rebuilt on every read, so Simplified text applies live).</summary>
+    public string LockedHint
+    {
+        get
+        {
+            if (lockedIndex >= 0 && thresholds != null && lockedIndex < thresholds.Length)
+                return "LOCKED - " + ComboText.Goal(lockedIndex, thresholds[lockedIndex].goalText);
+            return string.IsNullOrEmpty(lockedText) ? "" : "LOCKED - " + ComboText.Auto(lockedText);
+        }
+    }
     public float LockedHintRemaining01 { get { return Mathf.Clamp01(1f - (ComboPause.UnscaledNow - hintStart) / lockedHintSeconds); } }
-    public string SandboxMessage { get; private set; } = "";
+    private bool messageShown;
+    public string SandboxMessage
+    {
+        get
+        {
+            SandboxDef sd = ActiveSandbox;
+            return messageShown && sd != null ? ComboText.T("sandbox.S" + (SandboxIndex + 1) + ".done", sd.successMessage) : "";
+        }
+    }
 
     /// <summary>All four elements were used within one combo (latched; level objective).</summary>
     public bool AllFourSeen { get { return allFourSeen; } }
@@ -105,12 +124,12 @@ public class ComboProgression : MonoBehaviour
     /// <summary>Goal text of the next goal, or "" when everything is cleared.</summary>
     public string CurrentGoalText
     {
-        get { return thresholds != null && ClearedCount < thresholds.Length ? thresholds[ClearedCount].goalText : ""; }
+        get { return thresholds != null && ClearedCount < thresholds.Length ? ComboText.Goal(ClearedCount, thresholds[ClearedCount].goalText) : ""; }
     }
 
     // sandbox display state
-    public string SandboxTitle { get { return ActiveSandbox != null ? ActiveSandbox.title : ""; } }
-    public string SandboxInstruction { get { return ActiveSandbox != null ? ActiveSandbox.instruction : ""; } }
+    public string SandboxTitle { get { return ActiveSandbox != null ? ComboText.T("sandbox.S" + (SandboxIndex + 1) + ".title", ActiveSandbox.title) : ""; } }
+    public string SandboxInstruction { get { return ActiveSandbox != null ? ComboText.T("sandbox.S" + (SandboxIndex + 1) + ".text", ActiveSandbox.instruction) : ""; } }
     public float SandboxProgress01 { get; private set; }
     public string SandboxProgressText { get; private set; } = "";
     private SandboxDef ActiveSandbox
@@ -166,6 +185,7 @@ public class ComboProgression : MonoBehaviour
 
     private void OnEnable()
     {
+        ComboAccessibility.Changed += OnAccessibilityChanged;
         if (tracker != null)
         {
             tracker.OnHitCounted += HandleHit;
@@ -191,6 +211,7 @@ public class ComboProgression : MonoBehaviour
 
     private void OnDisable()
     {
+        ComboAccessibility.Changed -= OnAccessibilityChanged;
         if (tracker != null)
         {
             tracker.OnHitCounted -= HandleHit;
@@ -290,7 +311,7 @@ public class ComboProgression : MonoBehaviour
         ClearedCount = 0; Phase = 0; SandboxesCompleted = 0;
         Stage = ProgressionStage.Idle;
         RevealIndex = SandboxIndex = -1;
-        SandboxMessage = ""; LockedHint = "";
+        messageShown = false; lockedText = ""; lockedIndex = -1;
         elementMask = 0; allFourSeen = false;
         if (card != null) card.SetActive(false);
         ApplyGating();
@@ -395,12 +416,22 @@ public class ComboProgression : MonoBehaviour
         ThresholdDef d = thresholds[index];
         SetStage(ProgressionStage.Reveal);
         if (card == null) BuildCard();
-        cardTitle.text = d.revealTitle;
-        cardBody.text = d.revealBody;
+        RefreshRevealText();
         if (cardTimerFill != null) cardTimerFill.anchorMax = new Vector2(1f, 1f);
         card.SetActive(true);
         OnRevealShown?.Invoke(index);
     }
+
+    // the open card follows the Simplified text setting live
+    private void RefreshRevealText()
+    {
+        if (card == null || RevealIndex < 0 || thresholds == null || RevealIndex >= thresholds.Length) return;
+        ThresholdDef d = thresholds[RevealIndex];
+        cardTitle.text = d.revealTitle;
+        cardBody.text = ComboText.T("reveal." + d.id + ".body", d.revealBody);
+    }
+
+    private void OnAccessibilityChanged() { if (Stage == ProgressionStage.Reveal) RefreshRevealText(); }
 
     private void CloseReveal()
     {
@@ -444,6 +475,7 @@ public class ComboProgression : MonoBehaviour
         cardTimerFill.anchorMin = Vector2.zero; cardTimerFill.anchorMax = Vector2.one;
         cardTimerFill.offsetMin = cardTimerFill.offsetMax = Vector2.zero;
         ComboHeightAdjust.Follow(rt);
+        ComboUiKit.Finish(rt, ComboCard.Mode.Flow);
         card.SetActive(false);
     }
 
@@ -483,7 +515,7 @@ public class ComboProgression : MonoBehaviour
         SandboxDef sb = ActiveSandbox;
         SetStage(ProgressionStage.Sandbox);
         hasPrev = false; stoneCount = 0; lastAirTime = -99f;
-        SandboxMessage = "";
+        messageShown = false;
         if (sb != null && sb.kind == SandboxKind.StokeTheFire && meter != null) meter.GainMultiplier = Mathf.Max(1f, sb.amount);
         UpdateSandboxProgress();
         OnSandboxStarted?.Invoke(index);
@@ -573,7 +605,7 @@ public class ComboProgression : MonoBehaviour
     private void CompleteSandbox()
     {
         int index = SandboxIndex;
-        SandboxMessage = ActiveSandbox != null ? ActiveSandbox.successMessage : "";
+        messageShown = true;
         SandboxProgress01 = 1f;
         SandboxesCompleted++;
         if (meter != null) meter.GainMultiplier = 1f;
@@ -640,7 +672,7 @@ public class ComboProgression : MonoBehaviour
     /// <summary>Shows the locked-style HUD hint "[LOCKED] text" for a custom message (e.g. the lure debug key).</summary>
     public void NotifyLockedMessage(string text)
     {
-        LockedHint = "LOCKED - " + text;
+        lockedText = text; lockedIndex = -1;
         hintStart = ComboPause.UnscaledNow;
         OnLockedMessage?.Invoke();
     }
@@ -648,9 +680,8 @@ public class ComboProgression : MonoBehaviour
     /// <summary>Called by the trainer when the player tries something that is still locked.</summary>
     public void NotifyLocked(ThresholdUnlock what)
     {
-        string goal = "";
-        foreach (ThresholdDef d in thresholds) if (d.unlock == what) { goal = d.goalText; break; }
-        LockedHint = "LOCKED - " + goal;
+        lockedIndex = -1; lockedText = "";
+        for (int i = 0; i < thresholds.Length; i++) if (thresholds[i].unlock == what) { lockedIndex = i; break; }
         hintStart = ComboPause.UnscaledNow;
         OnLockedAttempt?.Invoke(what);
     }

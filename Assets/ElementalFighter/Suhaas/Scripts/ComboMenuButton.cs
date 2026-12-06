@@ -11,5 +11,8 @@ public class ComboMenuButton : ComboMenuWidget
         set { if (label != null) label.text = value; }
     }
 
+    public event Action<int> Stepped;
+
     public override void Activate() { Clicked?.Invoke(); }
+    public override void Step(int dir) { Stepped?.Invoke(dir); }
 }

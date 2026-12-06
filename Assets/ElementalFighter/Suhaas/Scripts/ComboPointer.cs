@@ -235,6 +235,7 @@ public class ComboPointer : MonoBehaviour
     {
         if (!Live) return;
         if (Highlighted != null && Highlighted.IsDraggable) Highlighted.Nudge(dir * sliderKeyFraction);
+        else if (Highlighted != null) Highlighted.Step(dir);
     }
 
     private void MoveHighlight(int dir)

@@ -7,7 +7,7 @@ public class ComboSavedTag : MonoBehaviour
 {
     public static readonly Vector3 LocalPosition = new Vector3(0f, 0.9f, 2.1f);
     public static readonly Vector2 Pixels = new Vector2(300f, 70f);
-    public const float Scale = 0.001f, ShowSeconds = 1.5f, Fade = 0.25f;
+    public const float Scale = 0.001f, ShowSeconds = 1.5f, Fade = 0.25f, BottomLimit = -18.5f;
 
     private GameObject card;
     private CanvasGroup group;
@@ -42,6 +42,7 @@ public class ComboSavedTag : MonoBehaviour
         ComboUiKit.Img("Background", rt, 4, 4, Pixels.x - 8, Pixels.y - 8, new Color(0.03f, 0.08f, 0.05f, 0.92f));
         Text t = ComboUiKit.Txt("Text", rt, 0, 0, Pixels.x, Pixels.y, 40, TextAnchor.MiddleCenter, new Color(0.7f, 1f, 0.75f), true);
         t.text = "Saved";
+        ComboUiKit.Finish(rt, ComboCard.Mode.Zoom, true).bottomLimit = BottomLimit;   // stays above the hands rest zone
         card.SetActive(false);
     }
 }

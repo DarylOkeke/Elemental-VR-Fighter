@@ -51,6 +51,19 @@ public class ComboDoor : MonoBehaviour
     private InputAction rightPos, rightRot, trigger, enter;
     private Vector3 leftClosed, rightClosed;
     private Material lightMat, glowMat;
+    private Transform signBack, hintBack;   // black strips behind the sign texts, shown in high contrast
+
+    /// <summary>Hint box (m): width stays, the text wraps to two lines from Large up and the box grows upwards (also read by the layout audit).</summary>
+    public static Vector2 HintBox { get { float s = ComboTheme.Scale; return new Vector2(1.9f, 0.3f * s * (s > 1.1f ? 2f : 1f)); } }
+    public static float HintLift { get { return (HintBox.y - 0.3f) * 0.5f + 0.4f * (ComboTheme.Scale - 1f); } }   // also clears the taller sign
+
+    private static string WrapHint(string h)
+    {
+        if (ComboTheme.Scale <= 1.1f || h.Length < 18) return h;
+        int mid = h.Length / 2, best = -1;
+        for (int i = 0; i < h.Length; i++) if (h[i] == ' ' && (best < 0 || Mathf.Abs(i - mid) < Mathf.Abs(best - mid))) best = i;
+        return best < 0 ? h : h.Substring(0, best) + '\n' + h.Substring(best + 1);
+    }
 
     private void Awake()
     {
@@ -66,6 +79,8 @@ public class ComboDoor : MonoBehaviour
 
         sign = MakeText("Sign", signLocalPosition, 0.03f, TextAnchor.MiddleCenter);
         hint = MakeText("Hint", hintLocalPosition, 0.028f, TextAnchor.MiddleCenter);
+        signBack = MakeBack("SignBack", signLocalPosition, new Vector2(1.5f, 0.36f));
+        hintBack = MakeBack("HintBack", hintLocalPosition, new Vector2(2.1f, 0.22f));
         var lg = new GameObject("DoorLight");
         lg.transform.SetParent(transform, false);
         lg.transform.localPosition = new Vector3(0f, 1.4f, -0.8f);
@@ -74,6 +89,25 @@ public class ComboDoor : MonoBehaviour
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false; audioSource.spatialBlend = 0f;
         ApplyVisuals(0f);
+    }
+
+    private Transform MakeBack(string name, Vector3 pos, Vector2 size)
+    {
+        GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        q.name = name;
+        Destroy(q.GetComponent<Collider>());
+        q.transform.SetParent(transform, false);
+        q.transform.localPosition = pos + new Vector3(0f, 0f, 0.02f);
+        q.transform.localRotation = Quaternion.identity;
+        q.transform.localScale = new Vector3(size.x, size.y, 1f);
+        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+        if (sh == null) sh = Shader.Find("Unlit/Color");
+        var m = new Material(sh);
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.black);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", Color.black);
+        q.GetComponent<Renderer>().sharedMaterial = m;
+        q.SetActive(false);
+        return q.transform;
     }
 
     private TextMesh MakeText(string name, Vector3 pos, float charSize, TextAnchor anchor)
@@ -202,7 +236,9 @@ public class ComboDoor : MonoBehaviour
     private void ApplyVisuals(float e)
     {
         bool open = State == DoorState.Open;
-        Color c = open ? Green : Red;
+        bool hc = ComboTheme.HighContrast;
+        Color doorGreen = hc ? ComboTheme.White : Green, doorRed = hc ? ComboTheme.Yellow : Red;
+        Color c = open ? doorGreen : doorRed;
         float pulse = open ? 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 4f) : 0.8f;
         SetColor(lightMat, c, pulse * 2.5f);
         if (open)
@@ -210,17 +246,17 @@ public class ComboDoor : MonoBehaviour
             float a = Mathf.Lerp(0.22f, 0.55f, hoverBlend) * e;
             if (glowMat != null)
             {
-                Color g = Green; g.a = a;
+                Color g = doorGreen; g.a = a;
                 if (glowMat.HasProperty("_BaseColor")) glowMat.SetColor("_BaseColor", g);
                 if (glowMat.HasProperty("_Color")) glowMat.SetColor("_Color", g);
             }
-            if (doorLight != null) { doorLight.color = Green; doorLight.intensity = (0.8f + 1.4f * hoverBlend) * e; }
+            if (doorLight != null) { doorLight.color = doorGreen; doorLight.intensity = (0.8f + 1.4f * hoverBlend) * e; }
         }
         else
         {
             if (glowMat != null)
             {
-                Color g = Red; g.a = 0f;
+                Color g = doorRed; g.a = 0f;
                 if (glowMat.HasProperty("_BaseColor")) glowMat.SetColor("_BaseColor", g);
                 if (glowMat.HasProperty("_Color")) glowMat.SetColor("_Color", g);
             }
@@ -231,16 +267,24 @@ public class ComboDoor : MonoBehaviour
         if (sign != null)
         {
             sign.text = open ? OpenSign : "LOCKED";
-            sign.color = open ? Green : Red;
+            sign.color = hc ? ComboTheme.Yellow : open ? Green : Red;
         }
         if (hint != null)
         {
             string h = "";
-            if (!open) h = "Clear the level goals to open";
+            if (!open) h = ComboText.T("door.locked", "Clear the level goals to open");
             else if (hoverBlend > 0.01f) h = ComboHints.DoorHint;
             if (hintOverride != null) h = hintOverride;
-            hint.text = h;
-            hint.color = open ? new Color(1f, 1f, 1f, Mathf.Clamp01(hoverBlend * 1.5f)) : new Color(0.85f, 0.85f, 0.9f, 1f);
+            hint.text = WrapHint(h);
+            float sc = ComboTheme.Scale;
+            hint.characterSize = 0.028f * sc;
+            hint.transform.localPosition = hintLocalPosition + Vector3.up * HintLift;
+            if (hintBack != null) { hintBack.localPosition = hintLocalPosition + new Vector3(0f, HintLift, 0.02f); hintBack.localScale = new Vector3(2.1f * Mathf.Min(sc, 1.1f), 0.22f * sc * (sc > 1.1f ? 2f : 1f), 1f); }
+            sign.characterSize = 0.03f * sc;
+            if (signBack != null) signBack.localScale = new Vector3(1.5f * sc, 0.36f * sc, 1f);
+            hint.color = hc ? new Color(1f, 1f, 1f, 1f) : open ? new Color(1f, 1f, 1f, Mathf.Clamp01(hoverBlend * 1.5f)) : new Color(0.85f, 0.85f, 0.9f, 1f);
+            if (hintBack != null) hintBack.gameObject.SetActive(hc && h.Length > 0 && (!open || hoverBlend > 0.01f || hintOverride != null));
+            if (signBack != null) signBack.gameObject.SetActive(hc);
         }
     }
 

@@ -513,6 +513,36 @@ F9 cycles every expression (a floating name label under the face while previewin
 ### Audit
 `Dummy face | 7.54 m | az -6..6 | el 2..9 | PASS` (group "stage": it hides while a stage card is shown); 0 WARN in all four scenes.
 
+## Accessibility (Part 9)
+
+Three settings in one object, `Scripts/ComboAccessibility.cs` (`ComboAccessibility.HighContrast`, `.TextSize`, `.SimplifiedText`, event `Changed`). They are saved in `ComboSettingsData` (`highContrast`, `textSizeIndex`, `simplifiedText`; an old save loads with the defaults off / Normal / off) and loaded by `ComboSettings`. Every UI subscribes to `Changed` and refreshes live. Pause menu > **Accessibility** opens a modal panel (`ComboAccessibilityPanel`, 1.2 x 0.64 m at 1.6 m from the head, about 41 degrees wide; labels 44 px, buttons 100 px tall, 16 px gaps; zoom capped at 1.25 so it stays in the cone): High contrast toggle, three text-size buttons, Simplified text toggle, Close. Mouse, keyboard (Up/Down + Enter, Left/Right on the size row) and the laser work; Esc / right B go back to the menu. **F10** cycles contrast, then size, then simple text (video prep); the state shows in the F1 panel and the F1 help.
+
+### What each option changes
+- **High contrast:** panels near-black, alpha 1; text white or yellow; ~4 px yellow/cyan borders; bars yellow on a black track; popups and toasts white on a black strip; element names get letters ("F Fire") so colour is never the only cue; door sign/light/hint, F1 world panel and laptop overlay go black/white/yellow. 3D objects are unchanged.
+- **Text size** Normal 1.0 / Large 1.25 / Extra large 1.5: modal and multi-column cards (score, start, achievements, accessibility, pause menu, saved tag) zoom as a whole and are kept inside the comfort cone (top edge <= 14.5 deg). Single-column stage cards (reveal, sandbox, level, toasts) keep their width and grow taller (`ComboCard` Flow). The HUD zooms to at most 1.07x and its text takes the rest. The F1 headset readout keeps its panel size and shows fewer rows (7/5/4).
+- **Simplified text:** `ComboText.T(id)` returns the simple string; short sentences, plain words, numbers kept.
+
+### Theme roles (`ComboThemeTag`, `ComboTheme.cs`)
+| Role | Normal | High contrast |
+|---|---|---|
+| PanelBackground | as built | black, alpha 1 |
+| PanelBorder | as built | yellow, thick |
+| Text | as built | white |
+| Accent | gold/blue | yellow |
+| Warning | red | yellow on black |
+| BarFill / BarTrack | as built | yellow / black |
+
+`ComboTheme.TagTree(root)` tags every Graphic/Text in a built UI (role guessed from name and colour); prefab UI (HUD, pause menu) is tagged on enable. Add a UI: build it with `ComboUiKit`, call `ComboUiKit.Finish(card, Zoom|Flow, fitCone)`.
+
+### Strings (`Scripts/ComboText.cs`)
+Flat table of `id, normal, simple`. Add a string: add a triple, read it with `ComboText.T("id")` (or `F` with format args), and refresh in the owner's `Changed` handler.
+
+### Audit (Tools > Suhaas > Audit headset layout (all text sizes))
+ComboTest scene: Normal 0 WARN, Large 0 WARN, Extra large 0 WARN (after the HUD cap 1.07, strip lift and the strip waiting while a stage card shows). Level1_Embers, Level2_Tides and Level3_Storm: 0 WARN at all three sizes (the door hint wraps to two lines and rises at Large/XL). Note: the Flow card growth used by the audit is a conservative upper bound.
+
+### Limits
+Modal panel bottoms can touch Daryl's Health HUD at Extra large (top edge is kept in the cone instead). The HUD zoom is capped. Readout rows are trimmed at Large/XL. The dummy face outline is not thicker in high contrast.
+
 ## Tolerance setting
 `ComboTuning.toleranceScale` multiplies the combo, perfect and good windows (0.5 = strict, 2.0 = forgiving). Change it in the inspector during Play, or call `SetToleranceScale` from a slider.
 

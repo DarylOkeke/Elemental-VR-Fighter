@@ -75,6 +75,7 @@ public class ComboTrainer : MonoBehaviour
         "F5 score screen preview | Enter: skip the tally\n" +
         "F6 toast preview | F7 dump achievements/highlights | F8 save path\n" +
         "F9 cycle dummy face expressions\n" +
+        "F10 accessibility: contrast / text size / simple text\n" +
         "L debug lure | M mute music\n" +
         "E enemy hits you (ignored)\n" +
         "VR: R-trigger hit | R-A element\n" +
@@ -369,10 +370,10 @@ public class ComboTrainer : MonoBehaviour
             case ResourceId.PerfectHits: return "Perfect";
             case ResourceId.ComboMultiplier: return "Multiplier";
             case ResourceId.UltimatesUsed: return "Ultimates";
-            case ResourceId.FireCharge: return "Fire";
-            case ResourceId.WaterCharge: return "Water";
-            case ResourceId.EarthCharge: return "Earth";
-            case ResourceId.AirCharge: return "Air";
+            case ResourceId.FireCharge: return ComboTheme.ElementLabel(0);
+            case ResourceId.WaterCharge: return ComboTheme.ElementLabel(1);
+            case ResourceId.EarthCharge: return ComboTheme.ElementLabel(2);
+            case ResourceId.AirCharge: return ComboTheme.ElementLabel(3);
             case ResourceId.SequencesCompleted: return "Sequences";
             default: return id.ToString();
         }
@@ -388,16 +389,43 @@ public class ComboTrainer : MonoBehaviour
             float v = resources.Get(id);
             string val = id == ResourceId.ComboMultiplier ? "x" + v.ToString("F1")
                        : v.ToString(Mathf.Approximately(v, Mathf.Round(v)) ? "F0" : "F1");
-            (i < 7 ? left : right).Append(ShortName(id)).Append(": ").Append(val).Append('\n');
+            int col = i < 7 ? 0 : 1, idx = i < 7 ? i : i - 7;
+            if (idx < WorldRows) (col == 0 ? left : right).Append(ShortName(id)).Append(": ").Append(val).Append('\n');
             i++;
         }
         worldLeft.text = left.ToString();
         worldRight.text = right.ToString();
-        worldLine.text = progression != null
+        worldLine.text = (progression != null
             ? "Mastery " + progression.ClearedCount + "/" + progression.ThresholdCount + "  |  " + progression.Stage
-            : "";
+            : "") + "\n" + WorldAccessLine();
+        ApplyWorldTheme();
     }
 
+
+    /// <summary>Lines per column of the headset readout: the panel keeps its size, so a bigger text shows fewer lines (the laptop overlay shows all).</summary>
+    public static int WorldRows { get { float s = ComboTheme.Scale; return s > 1.4f ? 4 : s > 1.1f ? 5 : 7; } }
+
+    private static string WorldAccessLine()
+    {
+        return "Access: " + (ComboAccessibility.HighContrast ? "contrast" : "-") + ", " + ComboAccessibility.SizeName + ", " + (ComboAccessibility.SimplifiedText ? "simple" : "-") + " (F10)";
+    }
+
+    private Material worldBackMat;
+
+    // text size and high contrast for the headset panel: bigger letters in the same panel, solid black background in high contrast
+    private void ApplyWorldTheme()
+    {
+        float s = ComboTheme.Scale;
+        bool hc = ComboTheme.HighContrast;
+        foreach (TextMeshPro t in new[] { worldLeft, worldRight, worldLine })
+            if (t != null) t.fontSize = WorldFont * s;
+        if (worldLeft != null) { worldLeft.color = ComboTheme.White; worldRight.color = ComboTheme.White; worldLine.color = hc ? ComboTheme.Yellow : new Color(1f, 0.82f, 0.2f); }
+        if (worldBackMat != null)
+        {
+            Color c = hc ? Color.black : new Color(0.02f, 0.03f, 0.07f, 0.8f);
+            if (worldBackMat.HasProperty("_BaseColor")) worldBackMat.SetColor("_BaseColor", c);
+        }
+    }
 
     private Transform cameraOffset;
 
@@ -440,6 +468,7 @@ public class ComboTrainer : MonoBehaviour
         sb.Append('\n');
         sb.Append("Element: ").Append(currentElement).Append('\n');
         sb.Append("Face: ").Append(ComboFace.CurrentName).Append('\n');
+        sb.Append(ComboAccessibility.StateLine()).Append('\n');
         sb.Append("Selected target: ");
         if (selected != null) sb.Append('#').Append(selected.index + 1).Append(' ').Append(selected.label).Append(" (index ").Append(selected.index).Append(')');
         else sb.Append('-');
@@ -494,8 +523,8 @@ public class ComboTrainer : MonoBehaviour
                                   new Vector2(col, rows), TextAlignmentOptions.TopLeft, Color.white);
         worldRight = MakeWorldText(panel.transform, "Right", new Vector2(0.03f + col * 0.5f, h * 0.5f - 0.03f - rows * 0.5f),
                                    new Vector2(col, rows), TextAlignmentOptions.TopLeft, Color.white);
-        worldLine = MakeWorldText(panel.transform, "Progress", new Vector2(0f, -h * 0.5f + 0.055f),
-                                  new Vector2(w - 0.06f, 0.06f), TextAlignmentOptions.Center, new Color(1f, 0.82f, 0.2f));
+        worldLine = MakeWorldText(panel.transform, "Progress", new Vector2(0f, -h * 0.5f + 0.08f),
+                                  new Vector2(w - 0.06f, 0.1f), TextAlignmentOptions.Center, new Color(1f, 0.82f, 0.2f));
 
         Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
         if (sh != null)
@@ -516,6 +545,7 @@ public class ComboTrainer : MonoBehaviour
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             m.renderQueue = 2990;   // before the (3000) TextMeshPro text, so the text is never covered by it
             bg.GetComponent<Renderer>().sharedMaterial = m;
+            worldBackMat = m;
         }
         panel.SetActive(true);
     }
@@ -527,10 +557,15 @@ public class ComboTrainer : MonoBehaviour
         const float width = 380f, pad = 6f, lineHeight = 15f;
         float height = lineHeight * (text.Split('\n').Length + 1) + pad * 2f;
         var box = new Rect(10f, 10f, width, height);
-        Color old = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.6f);               // semi-transparent background
+        Matrix4x4 oldMatrix = GUI.matrix;
+        GUI.matrix = Matrix4x4.TRS(new Vector3(10f, 10f, 0f), Quaternion.identity, Vector3.one * ComboTheme.Scale) * Matrix4x4.TRS(new Vector3(-10f, -10f, 0f), Quaternion.identity, Vector3.one);
+        Color old = GUI.color, oldContent = GUI.contentColor;
+        GUI.color = ComboTheme.HighContrast ? Color.black : new Color(0f, 0f, 0f, 0.6f);   // semi-transparent background, solid black in high contrast
         GUI.DrawTexture(box, Texture2D.whiteTexture);
         GUI.color = old;
+        GUI.contentColor = ComboTheme.HighContrast ? Color.white : oldContent;
         GUI.Label(new Rect(box.x + pad, box.y + pad, width - pad * 2f, height - pad * 2f), text);
+        GUI.contentColor = oldContent;
+        GUI.matrix = oldMatrix;
     }
 }

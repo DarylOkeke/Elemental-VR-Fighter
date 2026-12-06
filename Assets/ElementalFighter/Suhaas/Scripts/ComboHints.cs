@@ -11,8 +11,8 @@ public static class ComboHints
     public static bool Headset { get { return InputSystem.GetDevice<XRHMD>() != null; } }
 
     public static string Continue { get { return Headset ? "Right B" : "Enter"; } }
-    public static string ContinueHint { get { return Continue + " to continue"; } }
-    public static string SkipHint { get { return Continue + " = skip"; } }
+    public static string ContinueHint { get { return ComboText.F("hint.continue", Continue); } }
+    public static string SkipHint { get { return ComboText.F("hint.skip", Continue); } }
     public static string Menu { get { return Headset ? "Left Y: menu" : "Esc: menu"; } }
     public static string Hit { get { return Headset ? "Right trigger: hit" : "1-4: hit"; } }
     public static string Ultimate { get { return Headset ? "left trigger" : "U"; } }
@@ -20,14 +20,14 @@ public static class ComboHints
     public static string NextChart { get { return Headset ? "Menu" : "C"; } }
 
     /// <summary>Level intro card footer ("Enter to start" / "Right B to start"; closing a re-opened card says "close").</summary>
-    public static string StartHint { get { return Continue + " to start"; } }
-    public static string CloseHint { get { return Continue + " to close"; } }
+    public static string StartHint { get { return ComboText.F("hint.start", Continue); } }
+    public static string CloseHint { get { return ComboText.F("hint.close", Continue); } }
 
     /// <summary>Score screen footer while the tally is animating.</summary>
-    public static string TallySkipHint { get { return Continue + " = skip the tally"; } }
+    public static string TallySkipHint { get { return ComboText.F("hint.tally", Continue); } }
 
     /// <summary>Hint above an open level door (hover).</summary>
-    public static string DoorHint { get { return Headset ? "Point and press the trigger" : "Click or press Enter"; } }
+    public static string DoorHint { get { return ComboText.T(Headset ? "hint.doorHeadset" : "hint.doorKeys"); } }
 
     /// <summary>Pause-menu toggle "Show controller hints" (default on, stored in the save file).</summary>
     public static bool ShowControllerHints
@@ -45,18 +45,18 @@ public static class ComboHints
     /// <summary>Floating labels next to the controllers (the headset wording, defined once here).</summary>
     public static string RightHandLabels
     {
-        get { return "Trigger: hit\nA: change element\nB: continue\nStick: choose target"; }
+        get { return ComboText.T("hint.rightHand"); }
     }
 
     public static string LeftHandLabels
     {
-        get { return "Trigger: ultimate\nY: menu"; }
+        get { return ComboText.T("hint.leftHand"); }
     }
 
     /// <summary>Footer of the pause menu when no message is showing.</summary>
     public static string MenuFooter
     {
-        get { return Headset ? "Right trigger: click    Left Y: close menu" : "Mouse or Up/Down + Enter    Esc: close menu"; }
+        get { return ComboText.T(Headset ? "hint.menuHeadset" : "hint.menuKeys"); }
     }
 
     /// <summary>
@@ -71,6 +71,7 @@ public static class ComboHints
             .Replace("U / left trigger", "left trigger")
             .Replace(" (1)", "").Replace(" (2)", "").Replace(" (3)", "").Replace(" (4)", "")
             .Replace("Arrows pick a target, Tab a sequence.", "Right stick picks a target, stick click a sequence.")
-            .Replace("Enter: skip", "Right B: skip");
+            .Replace("Enter: skip", "Right B: skip")
+            .Replace("Finish one sequence. Arrows pick a target, Tab a sequence.", "Finish one sequence. Right stick picks a target, stick click a sequence.");
     }
 }

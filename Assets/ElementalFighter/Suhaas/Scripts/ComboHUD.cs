@@ -120,6 +120,7 @@ public class ComboHUD : MonoBehaviour
         progression = FindAnyObjectByType<ComboProgression>();
         lureSpawner = FindAnyObjectByType<ComboLureSpawner>();
         ComboHeightAdjust.Follow(transform);
+        SetupAccessibility();
         foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsInactive.Include))   // runtime cards saved into a scene by accident
             if (c != null && c.gameObject != sCard && (c.name == "SandboxCard" || c.name == "MenuToast")) Destroy(c.gameObject);
         if (progression != null) { progression.OnLockedAttempt += OnLockedAttempt; progression.OnLockedMessage += OnLockedMessage; }
@@ -142,6 +143,99 @@ public class ComboHUD : MonoBehaviour
         SetAlpha(judgementText, 0f); SetAlpha(missText, 0f);
         if (sequenceCompleteText != null) sequenceCompleteText.gameObject.SetActive(false);
     }
+
+    // ---------------------------------------------------------------- accessibility (part 9)
+
+    /// <summary>The HUD canvas grows with the text size up to this factor (the free space left of the centre cards); the rest of the size goes into the fonts.</summary>
+    public const float HudMaxZoom = 1.07f;
+    private ComboCard hudCard;
+    private Transform strip;
+    private Vector3 stripLocal0;
+    private Vector2 stripBaseSize;
+    private Image judgeStrip, missStrip;
+    private readonly System.Collections.Generic.Dictionary<Text, string> baseLabels = new System.Collections.Generic.Dictionary<Text, string>();
+
+    private void SetupAccessibility()
+    {
+        if (hudCard != null) return;
+        if (lockedHintStrip != null) { strip = lockedHintStrip.transform; stripLocal0 = strip.localPosition; stripBaseSize = ((RectTransform)strip).sizeDelta; }
+        ComboTheme.TagTree(transform);
+        ComboTheme.Tag(missText, ComboThemeRole.Warning);
+        ComboTheme.Tag(lockedHintText, ComboThemeRole.Warning);
+        hudCard = ComboCard.Setup((RectTransform)transform, ComboCard.Mode.Zoom, false, HudMaxZoom);
+        judgeStrip = MakePopupStrip(judgementText, "JudgeStrip");
+        missStrip = MakePopupStrip(missText, "MissStrip");
+        if (masteryPips != null)
+            foreach (Image pip in masteryPips) { ComboThemeTag t = ComboTheme.TagOf(pip); if (t != null && pip != null) t.Role = ComboThemeRole.BarTrack; }
+    }
+
+    // high contrast: judgement popups and MISS sit on a solid black strip
+    private Image MakePopupStrip(Text popup, string name)
+    {
+        if (popup == null) return null;
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(popup.transform.parent, false);
+        go.transform.SetSiblingIndex(popup.transform.GetSiblingIndex());
+        var r = (RectTransform)go.transform;
+        var pr = popup.rectTransform;
+        r.anchorMin = pr.anchorMin; r.anchorMax = pr.anchorMax; r.pivot = pr.pivot;
+        r.anchoredPosition = pr.anchoredPosition; r.sizeDelta = pr.sizeDelta;
+        var img = go.AddComponent<Image>();
+        img.color = new Color(0f, 0f, 0f, 0f); img.raycastTarget = false;
+        return img;
+    }
+
+    private void UpdateStrips()
+    {
+        bool hc = ComboTheme.HighContrast;
+        SetStrip(judgeStrip, judgementText, hc);
+        SetStrip(missStrip, missText, hc);
+        if (strip != null && hudCard != null)
+        {
+            float z = hudCard.CurrentZoom;
+            ((RectTransform)strip).sizeDelta = stripBaseSize * hudCard.FontFactor;   // the strip grows with its (larger) text
+            strip.localPosition = stripLocal0 / Mathf.Max(0.01f, z);   // keeps its place in the view while the canvas grows
+            strip.position += Vector3.up * StripLift;                    // and rises a little so a bigger strip clears the targets below it
+        }
+    }
+
+    /// <summary>Metres the locked hint strip rises at the current text size (also read by the layout audit).</summary>
+    public static float StripLift { get { return 0.06f * (ComboTheme.Scale - 1f); } }
+
+    // with a bigger text the strip needs the band of the stage cards: it waits while one of them is showing
+    private static bool StageCardBusy(ComboProgression p)
+    {
+        if (ComboTheme.Scale <= 1.001f) return false;
+        ComboLevelController lc = ComboLevelController.Instance;
+        return (lc != null && (lc.IntroOpen || lc.CardVisible)) || (p != null && p.Stage != ProgressionStage.Idle) || ComboScoreScreen.IsOpen;
+    }
+
+    private static void SetStrip(Image strip, Text popup, bool hc)
+    {
+        if (strip == null || popup == null) return;
+        float a = hc ? popup.color.a : 0f;
+        strip.color = new Color(0f, 0f, 0f, a);
+        strip.rectTransform.localScale = popup.rectTransform.localScale;
+    }
+
+    // element letters (F W E A) next to the charge bars in high contrast
+    private void UpdateElementLetters()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            if (chargeSections == null || i >= chargeSections.Length || chargeSections[i] == null) continue;
+            Transform lt = chargeSections[i].transform.Find("ChargeLabel_" + ComboTheme.ElementNames[i].ToUpperInvariant());
+            if (lt == null) continue;
+            Text t = lt.GetComponent<Text>();
+            if (t == null) continue;
+            string b;
+            if (!baseLabels.TryGetValue(t, out b)) { b = t.text; baseLabels[t] = b; }
+            string want = ComboTheme.HighContrast ? ComboTheme.ElementLetters[i] + "  " + b : b;
+            if (t.text != want && (t.text == b || t.text.EndsWith(b))) t.text = want;
+        }
+    }
+
+    private void LateUpdate() { UpdateStrips(); }
 
     private void OnLockedMessage() { lockedFlashT = 0f; }
     private void OnLockedAttempt(ThresholdUnlock what) { lockedFlashT = 0f; } // every locked press restarts the flash
@@ -217,7 +311,7 @@ public class ComboHUD : MonoBehaviour
     private void OnJudged(HitJudgement j, int combo)
     {
         if (judgementText == null) return;
-        judgementText.text = j.ToString().ToUpper();
+        judgementText.text = ComboText.T("judge." + j, j.ToString().ToUpper());
         judgementText.color = j == HitJudgement.Perfect ? Gold : j == HitJudgement.Good ? Color.white : Grey;
         judgeT = 0f;
     }
@@ -271,7 +365,7 @@ public class ComboHUD : MonoBehaviour
         foreach (Text t in liquidTexts)
         {
             if (t == null) continue;
-            t.color = new Color(1f, 0.82f, 0.2f, a);
+            t.color = ComboTheme.HighContrast ? new Color(1f, 0.92f, 0f, a) : new Color(1f, 0.82f, 0.2f, a);
             t.gameObject.SetActive(a > 0.01f);
         }
     }
@@ -280,6 +374,7 @@ public class ComboHUD : MonoBehaviour
     {
         if (tracker == null) return;
         UpdateLiquidated();
+        UpdateElementLetters();
         UpdateCombo();
         UpdatePopups();
         UpdateUltimate();
@@ -329,7 +424,7 @@ public class ComboHUD : MonoBehaviour
         if (ultimateReadyText != null)
         {
             ultimateReadyText.gameObject.SetActive(meter.IsFull);
-            if (meter.IsFull) ultimateReadyText.text = "READY - press " + ComboHints.Ultimate;
+            if (meter.IsFull) ultimateReadyText.text = ComboText.F("hud.ready", ComboHints.Ultimate);
             if (meter.IsFull) SetAlpha(ultimateReadyText, 0.7f + 0.3f * Mathf.Sin(Time.time * 8f));
         }
         if (resources != null && chargeFills != null)
@@ -343,7 +438,7 @@ public class ComboHUD : MonoBehaviour
         completeT += Time.deltaTime;
         bool flash = completeT < completeFlashDuration;
 
-        if (chartText != null) chartText.text = runner.Chart.name + "    " + ComboHints.NextChart + ": next chart    " + ComboHints.NextSequence + ": next sequence";
+        if (chartText != null) chartText.text = runner.Chart.name + "    " + ComboText.F("hud.chartKeys", ComboHints.NextChart, ComboHints.NextSequence);
         if (listDirty) RefreshList();
 
         ChartSequence seq = runner.FocusSequence;
@@ -385,13 +480,13 @@ public class ComboHUD : MonoBehaviour
         {
             if (l != null && l.IsHittable)
             {
-                lureText.text = "LURE: " + ComboLureSpawner.DisplayName(l.Type) + "  " + l.TimeLeft.ToString("0.0") + "s";
+                lureText.text = ComboText.F("hud.lure", ComboLureSpawner.DisplayName(l.Type), l.TimeLeft.ToString("0.0"));
                 lureText.color = Gold;
             }
-            else { lureText.text = "LURE: none"; lureText.color = Grey; }
+            else { lureText.text = ComboText.T("hud.lureNone"); lureText.color = Grey; }
         }
         if (lureCounterText != null)
-            lureCounterText.text = "Lures avoided " + lureSpawner.AvoidedCount + " / taken " + lureSpawner.TakenCount;
+            lureCounterText.text = ComboText.F("hud.lureCount", lureSpawner.AvoidedCount, lureSpawner.TakenCount);
     }
 
     // Reads ComboProgression only: section visibility, mastery board, sandbox banner, flash and locked hint.
@@ -425,10 +520,15 @@ public class ComboHUD : MonoBehaviour
         if (masteryText != null) masteryText.text = "MASTERY " + p.ClearedCount + "/" + total;
         if (masteryPips != null)
             for (int i = 0; i < masteryPips.Length; i++)
-                if (masteryPips[i] != null) masteryPips[i].color = i < p.ClearedCount ? Gold : new Color(0.22f, 0.26f, 0.34f, 1f);
+                if (masteryPips[i] != null)
+                {
+                    masteryPips[i].color = i < p.ClearedCount ? Gold : new Color(0.22f, 0.26f, 0.34f, 1f);
+                    ComboThemeTag pt = ComboTheme.TagOf(masteryPips[i]);
+                    if (pt != null) pt.Role = i < p.ClearedCount ? ComboThemeRole.BarFill : ComboThemeRole.BarTrack;
+                }
         if (goalText != null)
         {
-            goalText.text = all ? "ALL MASTERY CLEARED" : "Next goal: " + p.CurrentGoalText;
+            goalText.text = all ? ComboText.T("goal.all", "ALL MASTERY CLEARED") : "Next goal: " + p.CurrentGoalText;
             goalText.color = all ? Gold : new Color(0.7f, 0.8f, 1f);
         }
 
@@ -469,6 +569,7 @@ public class ComboHUD : MonoBehaviour
         }
         levelHeaderText.gameObject.SetActive(true);
         levelGoalsText.gameObject.SetActive(true);
+        if (ComboTheme.TagOf(levelHeaderText) == null) { ComboTheme.Tag(levelHeaderText, ComboThemeRole.Accent); ComboTheme.Tag(levelGoalsText, ComboThemeRole.Accent); }
         levelHeaderText.text = lc.HeaderText;
         levelGoalsText.text = "Goals " + lc.GoalsDone + "/" + lc.GoalsTotal;
         levelGoalsText.color = lc.IsComplete ? Done : Gold;
@@ -493,7 +594,7 @@ public class ComboHUD : MonoBehaviour
     private void UpdateLockedHint(ComboProgression p)
     {
         float rem = p.LockedHintRemaining01;
-        bool show = rem > 0f && !string.IsNullOrEmpty(p.LockedHint);
+        bool show = rem > 0f && !string.IsNullOrEmpty(p.LockedHint) && !StageCardBusy(p);
         GameObject strip = lockedHintStrip != null ? lockedHintStrip.gameObject : (lockedHintText != null ? lockedHintText.gameObject : null);
         SetActive(strip, show);
         if (!show) { if (lockedHintText != null) lockedHintText.text = ""; return; }
@@ -502,7 +603,7 @@ public class ComboHUD : MonoBehaviour
         {
             const string prefix = "LOCKED - ";
             string goal = p.LockedHint.StartsWith(prefix) ? p.LockedHint.Substring(prefix.Length) : p.LockedHint;
-            lockedHintText.text = "<color=#FF4A1E>[LOCKED]</color> " + goal;
+            lockedHintText.text = ComboTheme.HighContrast ? "[LOCKED] " + goal : "<color=#FF4A1E>[LOCKED]</color> " + goal;
             lockedHintText.color = Color.white;
         }
 
@@ -551,6 +652,7 @@ public class ComboHUD : MonoBehaviour
         ComboHeightAdjust.Follow(rt);
         sMessage = CardText("Message", rt, 40, 244, 920, 70, 34, TextAnchor.MiddleCenter, true, font);
         sMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
+        ComboUiKit.Finish(rt, ComboCard.Mode.Flow);
         sCard.SetActive(false);
     }
 
@@ -595,12 +697,12 @@ public class ComboHUD : MonoBehaviour
         sBorder.color = accent;
         sFillImage.color = accent;
         sBack.color = done ? new Color(0.05f, 0.22f, 0.11f, 0.96f) : new Color(0.03f, 0.04f, 0.09f, 0.96f);
-        sTitle.text = done ? "COMPLETE" : "SANDBOX: " + p.SandboxTitle;
+        sTitle.text = done ? ComboText.T("sandbox.complete", "COMPLETE") : "SANDBOX: " + p.SandboxTitle;
         sTitle.color = accent;
         sInstruction.text = done ? p.SandboxTitle : ComboHints.Adapt(p.SandboxInstruction);
         if (sSkip != null) sSkip.text = ComboHints.SkipHint;
         sMessage.text = p.SandboxMessage;
-        sProgressText.text = done ? (allCleared ? "ALL MASTERY CLEARED" : "Next goal: " + p.CurrentGoalText) : ComboHints.Adapt(p.SandboxProgressText);
+        sProgressText.text = done ? (allCleared ? ComboText.T("goal.all", "ALL MASTERY CLEARED") : "Next goal: " + p.CurrentGoalText) : ComboHints.Adapt(p.SandboxProgressText);
         SetFill(sFill, done ? 1f : p.SandboxProgress01);
     }
 
@@ -613,10 +715,16 @@ public class ComboHUD : MonoBehaviour
     {
         sb.Clear();
         sb.Append(done ? "[X] " : current ? "[>] " : "[ ] ");
-        sb.Append(s.IsAnyElement ? "Any" : s.element);
+        sb.Append(s.IsAnyElement ? "Any" : ElementLabelOf(s.element));
         if (s.target >= 0) sb.Append(" -> ").Append(TargetLabel(s.target));
         if (i > 0 && s.timeLimit > 0f) sb.Append("  (").Append(s.timeLimit.ToString("0.#")).Append("s)");
         return sb.ToString();
+    }
+
+    private static string ElementLabelOf(string element)
+    {
+        for (int i = 0; i < 4; i++) if (string.Equals(ComboTheme.ElementNames[i], element, System.StringComparison.OrdinalIgnoreCase)) return ComboTheme.ElementLabel(i);
+        return element;
     }
 
     private string TargetLabel(int index)

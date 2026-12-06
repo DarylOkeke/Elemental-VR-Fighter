@@ -48,8 +48,11 @@ public class ComboStartCard : MonoBehaviour
     private float openedAt;
     private InputAction escKey, backKey;
 
+    private void OnAccessibilityChanged() { if (IsOpen) Refresh(); }
+
     private void OnEnable()
     {
+        ComboAccessibility.Changed += OnAccessibilityChanged;
         escKey = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/escape");
         escKey.performed += c => OnBack();
         escKey.Enable();
@@ -60,6 +63,7 @@ public class ComboStartCard : MonoBehaviour
 
     private void OnDisable()
     {
+        ComboAccessibility.Changed -= OnAccessibilityChanged;
         foreach (InputAction a in new[] { escKey, backKey }) if (a != null) { a.Disable(); a.Dispose(); }
         escKey = backKey = null;
         if (IsOpen) { IsOpen = false; ComboPause.SetHold(false); if (pointer != null) pointer.End(); }
@@ -111,13 +115,13 @@ public class ComboStartCard : MonoBehaviour
         title.text = confirming ? "ERASE YOUR SAVE?" : "WELCOME BACK";
         if (confirming)
         {
-            line1.text = "Progress, ranks and trophies are deleted.";
-            line2.text = "Settings are kept.";
+            line1.text = ComboText.T("start.erase1");
+            line2.text = ComboText.T("start.erase2");
             line3.text = "";
         }
         else
         {
-            line1.text = "Welcome back - Level " + lvl + ": " + ComboSession.LevelNameOf(lvl);
+            line1.text = ComboText.F("start.welcome", lvl, ComboSession.LevelNameOf(lvl));
             var sb = new StringBuilder("Best ranks: ");
             for (int l = 1; l <= ComboSession.LevelCount; l++)
             {
@@ -130,7 +134,7 @@ public class ComboStartCard : MonoBehaviour
         }
         continueBtn.gameObject.SetActive(!confirming); newBtn.gameObject.SetActive(!confirming);
         yesBtn.gameObject.SetActive(confirming); noBtn.gameObject.SetActive(confirming);
-        hint.text = ComboHints.Headset ? "Point and press the trigger" : "Up / Down + Enter, or click";
+        hint.text = ComboText.T(ComboHints.Headset ? "hint.startCardHeadset" : "hint.startCardKeys");
     }
 
     // ---------------------------------------------------------------- actions
@@ -205,6 +209,7 @@ public class ComboStartCard : MonoBehaviour
         continueBtn.Clicked += OnContinue; newBtn.Clicked += OnNewGame; yesBtn.Clicked += OnYes; noBtn.Clicked += OnNo;
         mainWidgets.Add(continueBtn); mainWidgets.Add(newBtn);
         confirmWidgets.Add(yesBtn); confirmWidgets.Add(noBtn);
+        ComboUiKit.Finish(rt, ComboCard.Mode.Zoom, true);
         card.SetActive(false);
     }
 }

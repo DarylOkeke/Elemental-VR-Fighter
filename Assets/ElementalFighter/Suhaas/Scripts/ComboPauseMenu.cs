@@ -41,7 +41,7 @@ public class ComboPauseMenu : MonoBehaviour
     /// <summary>Panel size in pixels at <see cref="PanelScale"/> (1.5 x 0.86 m); also read by the layout audit.</summary>
     public static readonly Vector2 PanelPixels = new Vector2(1500f, 860f);
     public const float PanelScale = 0.001f;
-    private const float Gap = 12f, RowH = 64f, LabelH = 40f, SliderH = 52f, SmallBtnH = 56f, ColW = 680f, LeftX = 40f, RightX = 780f;
+    private const float Gap = 10f, RowH = 60f, LabelH = 40f, SliderH = 52f, SmallBtnH = 56f, ColW = 680f, LeftX = 40f, RightX = 780f;
 
     public bool IsOpen { get; private set; }
     public event Action<bool> OnPauseChanged;
@@ -70,6 +70,9 @@ public class ComboPauseMenu : MonoBehaviour
     private AudioClip beepClip;
     private float nextBeep;
     private bool loaded;
+    private ComboCard menuCard;
+    private ComboAccessibilityPanel accessPanel;
+    private ComboMenuButton accessibilityButton;
 
     private static readonly Color FooterWarn = new Color(1f, 0.45f, 0.2f);
     private static readonly Color FooterInfo = new Color(0.7f, 0.9f, 1f);
@@ -108,6 +111,15 @@ public class ComboPauseMenu : MonoBehaviour
         }
 
         if (widgets.Count == 0) BuildWidgetList();
+        if (canvasRoot != null && menuCard == null)
+        {
+            var crt = (RectTransform)canvasRoot.transform;
+            crt.sizeDelta = PanelPixels; crt.localScale = Vector3.one * PanelScale;
+            ComboTheme.TagTree(crt);
+            menuCard = ComboCard.Setup(crt, ComboCard.Mode.Zoom);
+            menuCard.manualPosition = true;      // Place() positions the menu
+            menuCard.basePixels = PanelPixels; menuCard.baseScale = PanelScale;
+        }
         if (canvasRoot != null && !IsOpen) canvasRoot.SetActive(false);
     }
 
@@ -119,7 +131,7 @@ public class ComboPauseMenu : MonoBehaviour
         {
             resumeButton, restartButton, nextChartButton,
             goalsButton != null && goalsButton.gameObject.activeSelf ? goalsButton : null,
-            showResourcesToggle, hintsToggle, achievementsButton, highlightsButton, quitButton,
+            showResourcesToggle, hintsToggle, achievementsButton, highlightsButton, accessibilityButton, quitButton,
             masterSlider, musicSlider, sfxSlider, resetAudioButton,
             toleranceSlider, resetToleranceButton,
             heightSlider, seatedButton, standingButton
@@ -136,10 +148,20 @@ public class ComboPauseMenu : MonoBehaviour
         pauseKey.performed += OnPauseKey;
         pauseKey.Enable();
         Subscribe(true);
+        ComboAccessibility.Changed += OnAccessibilityChanged;
+    }
+
+    private void OnAccessibilityChanged()
+    {
+        if (!IsOpen) return;
+        UpdateLabels(); UpdateLevelFooter(); UpdateSaveFooter(); RefreshFooter();
+        ApplyLayout();
+        Place();
     }
 
     private void OnDisable()
     {
+        ComboAccessibility.Changed -= OnAccessibilityChanged;
         if (IsOpen) Close();
         if (pauseKey != null) { pauseKey.Disable(); pauseKey.Dispose(); pauseKey = null; }
         Subscribe(false);
@@ -189,6 +211,7 @@ public class ComboPauseMenu : MonoBehaviour
         // Esc / left Y inside an achievements or highlights panel go back to the menu, they do not close it
         if (ComboStartCard.IsOpen) return;                       // the start card owns the screen
         if (ComboCollectionsPanel.IsOpen) { if (panels != null) panels.Close(); return; }
+        if (ComboAccessibilityPanel.IsOpen) { if (accessPanel != null) accessPanel.Close(); return; }
         Toggle();
     }
 
@@ -226,6 +249,7 @@ public class ComboPauseMenu : MonoBehaviour
     {
         if (!IsOpen) return;
         if (ComboCollectionsPanel.IsOpen && panels != null) panels.Close();   // its callback re-shows the menu canvas, closed just below
+        if (ComboAccessibilityPanel.IsOpen && accessPanel != null) accessPanel.Close();
         IsOpen = false;
         if (pointer != null) pointer.End();
         if (canvasRoot != null) canvasRoot.SetActive(false);
@@ -234,6 +258,18 @@ public class ComboPauseMenu : MonoBehaviour
         ResetQuit();
         ComboSettings.Save(tuning);                 // also covers keyboard changes
         OnPauseChanged?.Invoke(false);
+    }
+
+    /// <summary>
+    /// Distance and height of the menu centre for the current text size: the menu grows with the text, so it steps back a little
+    /// (to keep its width inside the 35 degree cone) and rises so its bottom edge stays above -8 degrees (Daryl's Health HUD bar).
+    /// </summary>
+    public static void Placement(float baseDistance, float baseOffset, out float distance, out float yOffset)
+    {
+        float s = ComboTheme.Scale;
+        distance = baseDistance + (s - 1f) * 0.4f;
+        float h = PanelPixels.y * PanelScale * s;
+        yOffset = Mathf.Max(baseOffset, h * 0.5f - distance * Mathf.Tan(8f * Mathf.Deg2Rad));
     }
 
     // Placed again on every open: 1.5 m in front of the head, centred horizontally and raised by verticalOffset so the bottom
@@ -249,7 +285,9 @@ public class ComboPauseMenu : MonoBehaviour
         if (flat.sqrMagnitude < 0.01f) flat = Vector3.forward;
         flat.Normalize();
         Transform t = canvasRoot.transform;
-        t.position = head + flat * distanceFromHead + Vector3.up * verticalOffset;
+        float d, yOff;
+        Placement(distanceFromHead, verticalOffset, out d, out yOff);
+        t.position = head + flat * d + Vector3.up * yOff;
         t.rotation = Quaternion.LookRotation(flat, Vector3.up);   // canvas forward = the player's viewing direction
     }
 
@@ -266,7 +304,7 @@ public class ComboPauseMenu : MonoBehaviour
     private void UpdateLabels()
     {
         if (toleranceLabel != null && toleranceSlider != null)
-            toleranceLabel.text = "Tolerance: " + toleranceSlider.Value.ToString("0.0", CultureInfo.InvariantCulture) + "x (strict <-> forgiving)";
+            toleranceLabel.text = ComboText.F("menu.tolerance", toleranceSlider.Value.ToString("0.0", CultureInfo.InvariantCulture));
         SetPercent(masterLabel, "Master volume", ComboAudio.MasterVolume);
         SetPercent(musicLabel, "Music volume", ComboAudio.MusicVolume);
         SetPercent(sfxLabel, "Effects volume", ComboAudio.SfxVolume);
@@ -337,6 +375,19 @@ public class ComboPauseMenu : MonoBehaviour
         highlightsButton = Instantiate(nextChartButton, nextChartButton.transform.parent);
         highlightsButton.name = "Highlights"; highlightsButton.Text = "Highlights";
         highlightsButton.Clicked += () => ShowCollection(ComboCollectionsPanel.Highlights);
+        accessibilityButton = Instantiate(nextChartButton, nextChartButton.transform.parent);
+        accessibilityButton.name = "Accessibility"; accessibilityButton.Text = "Accessibility";
+        accessibilityButton.Clicked += ShowAccessibility;
+    }
+
+    private void ShowAccessibility()
+    {
+        if (!IsOpen || ComboCollectionsPanel.IsOpen || ComboAccessibilityPanel.IsOpen) return;
+        if (accessPanel == null) accessPanel = FindAnyObjectByType<ComboAccessibilityPanel>();
+        if (accessPanel == null) accessPanel = new GameObject("AccessibilityPanel").AddComponent<ComboAccessibilityPanel>();
+        if (pointer != null) pointer.End();
+        canvasRoot.SetActive(false);
+        accessPanel.Open(pointer, OnCollectionClosed);
     }
 
     /// <summary>Hides the menu canvas, shows the modal panel (the game stays paused); closing it brings the menu back.</summary>
@@ -405,6 +456,7 @@ public class ComboPauseMenu : MonoBehaviour
         var cr = (RectTransform)c;
         cr.sizeDelta = PanelPixels;
         cr.localScale = Vector3.one * PanelScale;
+        if (menuCard != null) menuCard.Apply();
         var border = Child(c, "Border");
         var panel = Child(c, "Panel");
         if (border != null) { border.anchoredPosition = Vector2.zero; border.sizeDelta = PanelPixels; }
@@ -428,6 +480,7 @@ public class ComboPauseMenu : MonoBehaviour
             Row(highlightsButton.RectTransform, LeftX + halfW + Gap, y, halfW, RowH);
             y += RowH + Gap;
         }
+        if (accessibilityButton != null) { Row(accessibilityButton.RectTransform, LeftX, y, ColW, RowH); y += RowH + Gap; }
         if (quitButton != null) { Row(quitButton.RectTransform, LeftX, y, ColW, RowH); y += RowH + Gap; }
         float leftEnd = y;
 
@@ -463,7 +516,7 @@ public class ComboPauseMenu : MonoBehaviour
     {
         ComboLevelController lc = ComboLevelController.Instance;
         if (lc == null) return;
-        if (!lc.CanShowGoals(out string reason)) { SetFooter(reason, FooterWarn, 3f); return; }
+        if (!lc.CanShowGoals(out string reason)) { SetFooter(ComboText.Auto(reason), FooterWarn, 3f); return; }
         Close();
         lc.ShowGoals();
     }
@@ -542,7 +595,7 @@ public class ComboPauseMenu : MonoBehaviour
         {
             quitArmed = true;
             quitDeadline = Time.unscaledTime + quitConfirmSeconds;
-            if (quitButton != null) quitButton.Text = "Press again to quit";
+            if (quitButton != null) quitButton.Text = ComboText.T("menu.quitAgain");
             return;
         }
         ComboSettings.Save(tuning);
@@ -611,6 +664,7 @@ public class ComboPauseMenu : MonoBehaviour
         toastText.fontSize = 64; toastText.fontStyle = FontStyle.Bold;
         toastText.alignment = TextAnchor.MiddleCenter;
         toastText.color = new Color(1f, 0.82f, 0.2f);
+        ComboUiKit.Finish(rt, ComboCard.Mode.Zoom);
         toast.SetActive(false);
     }
 

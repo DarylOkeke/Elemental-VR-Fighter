@@ -55,6 +55,13 @@ public static class ComboUiKit
 
     public static void SetColor(RectTransform r, Color c) { r.GetComponent<Image>().color = c; }
 
+    /// <summary>Last step of every card builder: tags all graphics for the theme and registers the card for the text size.</summary>
+    public static ComboCard Finish(RectTransform card, ComboCard.Mode mode, bool fitCone = false, float maxZoom = 99f)
+    {
+        ComboTheme.TagTree(card);
+        return ComboCard.Setup(card, mode, fitCone, maxZoom);
+    }
+
     /// <summary>A trophy built from rectangles (cup, handles, stem, plinth); base size 80 x 90 px, scaled by s. Returns its root.</summary>
     public static RectTransform Trophy(Transform parent, float x, float y, float s, Color c)
     {

@@ -63,7 +63,7 @@ public class ComboScoreScreen : MonoBehaviour
     private GameObject levelPage, coursePage;
     private readonly Text[] objIcon = new Text[4], objLabel = new Text[4], objValue = new Text[4];
     private readonly Text[] liqLabel = new Text[LiqLines], liqPts = new Text[LiqLines];
-    private Text hlLine, trophyLine;
+    private Text hlLine, trophyLine, objHeaderText;
     private Text liqHeader, bonusLabel, bonusPts, objSummary, rankText, rankInfo, totalsLine, totalText;
     private RectTransform rankRect;
     private readonly Text[] cName = new Text[3], cRank = new Text[3], cTotal = new Text[3];
@@ -78,8 +78,17 @@ public class ComboScoreScreen : MonoBehaviour
         audioSource.playOnAwake = false; audioSource.spatialBlend = 0f;
     }
 
+    private void OnAccessibilityChanged()
+    {
+        if (!IsOpen || stats == null) return;
+        BuildLines();
+        if (onCoursePage) FillCourse(); else FillLevelStatic();
+        Render(elapsed, true);
+    }
+
     private void OnEnable()
     {
+        ComboAccessibility.Changed += OnAccessibilityChanged;
         advance = new InputAction(type: InputActionType.Button);
         advance.AddBinding("<Keyboard>/enter");
         advance.AddBinding("<Keyboard>/numpadEnter");
@@ -93,6 +102,7 @@ public class ComboScoreScreen : MonoBehaviour
 
     private void OnDisable()
     {
+        ComboAccessibility.Changed -= OnAccessibilityChanged;
         foreach (InputAction a in new[] { advance, previewKey }) if (a != null) { a.Disable(); a.Dispose(); }
         advance = previewKey = null;
         if (IsOpen) { IsOpen = false; }
@@ -160,7 +170,7 @@ public class ComboScoreScreen : MonoBehaviour
         for (int i = 0; i < 4; i++)
         {
             float c = stats.chargesLeft != null && i < stats.chargesLeft.Length ? stats.chargesLeft[i] : 0f;
-            lines[i + 1] = new LiqLine { label = ComboLiquidation.ElementNames[i] + " " + c.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " x" + ComboLiquidation.ChargeMultiplier, points = ComboLiquidation.ChargePoints(c) };
+            lines[i + 1] = new LiqLine { label = ComboTheme.ElementLabel(i) + " " + c.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " x" + ComboLiquidation.ChargeMultiplier, points = ComboLiquidation.ChargePoints(c) };
         }
         float t = ObjStart + 4 * ObjStep + 0.5f;
         for (int i = 0; i < LiqLines; i++)
@@ -275,7 +285,7 @@ public class ComboScoreScreen : MonoBehaviour
         if (totalOn)
         {
             float p = Mathf.Clamp01((t - totalT) / 0.6f);
-            totalText.text = "LEVEL TOTAL  " + ComboLiquidation.N0(stats.LevelTotal * p);
+            totalText.text = ComboText.F("score.levelTotal", ComboLiquidation.N0(stats.LevelTotal * p));
             if (p < 1f) { counting = true; progress = p; }
         }
         if (!silent && counting && t >= nextTick)
@@ -314,7 +324,7 @@ public class ComboScoreScreen : MonoBehaviour
             cBigRank.color = rc;
             if (!stampPlayed) { stampPlayed = true; PlayStamp(CourseRankOf()); }
         }
-        footer.text = t >= endT ? (ComboHints.Continue + " to continue") : ComboHints.TallySkipHint;
+        footer.text = t >= endT ? ComboHints.ContinueHint : ComboHints.TallySkipHint;
     }
 
     private void Consume()
@@ -336,19 +346,21 @@ public class ComboScoreScreen : MonoBehaviour
             ObjectiveResult r = stats.objectives[i];
             objIcon[i].text = r.passed ? tickGlyph : crossGlyph;
             objIcon[i].color = r.passed ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.35f, 0.3f);
-            objLabel[i].text = r.label;
+            objLabel[i].text = ComboText.Auto(r.label);
             objLabel[i].color = Color.white;
-            objValue[i].text = r.valueText + "    " + (r.passed ? "+" + r.points : "+0");
+            objValue[i].text = ComboText.Value(r.valueText) + "    " + (r.passed ? "+" + r.points : "+0");
             objValue[i].color = r.passed ? new Color(1f, 0.82f, 0.2f) : new Color(0.65f, 0.68f, 0.75f);
         }
-        objSummary.text = "Objectives " + stats.objectivePoints + "/" + ObjectiveTotal();
+        objHeaderText.text = ComboText.T("score.objHeader");
+        liqHeader.text = ComboText.T("score.liqHeader");
+        objSummary.text = ComboText.F("score.objectives", stats.objectivePoints, ObjectiveTotal());
         FillExtras();
         for (int i = 0; i < LiqLines; i++) liqLabel[i].text = lines[i].label;
-        bonusLabel.text = "Liquidation bonus";
-        totalsLine.text = "Score " + ComboLiquidation.N0(stats.score) + "  +  Objectives " + stats.objectivePoints + "  +  Liquidation " + ComboLiquidation.N0(stats.liquidationBonus);
+        bonusLabel.text = ComboText.T("score.liqBonus");
+        totalsLine.text = ComboText.F("score.totals", ComboLiquidation.N0(stats.score), stats.objectivePoints, ComboLiquidation.N0(stats.liquidationBonus));
         rankText.text = ComboRank.Letter(stats.rank);
-        string best = bestRank >= 0 ? "   Best: " + ComboRank.Letter(bestRank) : "";
-        rankInfo.text = "Rank points " + stats.rankPoints + best;
+        string best = bestRank >= 0 ? ComboText.F("score.best", ComboRank.Letter(bestRank)) : "";
+        rankInfo.text = ComboText.F("score.rankPoints", stats.rankPoints) + best;
     }
 
     // part 7A: one highlights line (count + best title) and the achievements unlocked during the level
@@ -366,7 +378,7 @@ public class ComboScoreScreen : MonoBehaviour
             best = b != null ? b.title : "";
             foreach (ComboAchievementData a in ComboSession.UnlockedIn(stats.levelIndex)) trophies.Add(a.title);
         }
-        hlLine.text = "Highlights " + count + (best.Length > 0 ? " - " + best : "");
+        hlLine.text = ComboText.F("score.highlights", count) + (best.Length > 0 ? " - " + ComboText.HighlightTitle(best) : "");
         trophyLine.text = trophies.Count == 0 ? "" : trophies.Count == 1 ? "Trophy: " + trophies[0] : "Trophies: " + trophies.Count + " new";
     }
 
@@ -381,15 +393,15 @@ public class ComboScoreScreen : MonoBehaviour
             cName[i].text = "Level " + (i + 1) + "  " + ComboSession.LevelNames[i];
             if (s == null)
             {
-                cRank[i].text = "-"; cRank[i].color = new Color(0.65f, 0.68f, 0.75f); cTotal[i].text = "not played";
+                cRank[i].text = "-"; cRank[i].color = new Color(0.65f, 0.68f, 0.75f); cTotal[i].text = ComboText.T("score.notPlayed");
                 continue;
             }
             cRank[i].text = ComboRank.Letter(s.rank); cRank[i].color = ComboRank.Color(s.rank);
             cTotal[i].text = ComboLiquidation.N0(s.LevelTotal);
             total += s.LevelTotal; rp += s.rankPoints;
         }
-        cTotals.text = "Course total score  " + ComboLiquidation.N0(total);
-        cAverage.text = "Average rank points  " + Mathf.RoundToInt(rp / 3f);
+        cTotals.text = ComboText.F("score.courseTotal", ComboLiquidation.N0(total));
+        cAverage.text = ComboText.F("score.coursePoints", Mathf.RoundToInt(rp / 3f));
         cBigRank.text = ComboRank.Letter(CourseRankOf());
     }
 
@@ -496,7 +508,8 @@ public class ComboScoreScreen : MonoBehaviour
         // ---- level page
         levelPage = Group("LevelPage", rt);
         var lp = (RectTransform)levelPage.transform;
-        Txt("ObjHeader", lp, 30, 84, 660, 42, 36, TextAnchor.MiddleLeft, new Color(0.7f, 0.8f, 1f), true).text = "BONUS OBJECTIVES";
+        objHeaderText = Txt("ObjHeader", lp, 30, 84, 660, 42, 36, TextAnchor.MiddleLeft, new Color(0.7f, 0.8f, 1f), true);
+        objHeaderText.text = "BONUS OBJECTIVES";
         for (int i = 0; i < 4; i++)
         {
             float y = 130 + 92 * i;
@@ -543,6 +556,7 @@ public class ComboScoreScreen : MonoBehaviour
         cBigRect = (RectTransform)cBigRank.transform;
         cBigRect.pivot = new Vector2(0.5f, 0.5f);
         cBigRect.anchoredPosition = new Vector2(760 + 200, -(450 + 115));
+        ComboUiKit.Finish(rt, ComboCard.Mode.Zoom, true);
         card.SetActive(false);
     }
 

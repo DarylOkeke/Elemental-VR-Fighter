@@ -39,8 +39,11 @@ public class ComboToasts : MonoBehaviour
     private static readonly Color Gold = new Color(1f, 0.82f, 0.2f);
     private static readonly Color Magenta = new Color(0.9f, 0.35f, 1f);
 
+    private void OnAccessibilityChanged() { if (showing) Fill(); }
+
     private void OnEnable()
     {
+        ComboAccessibility.Changed += OnAccessibilityChanged;
         ComboSession.AchievementUnlocked += OnAchievement;
         ComboSession.HighlightRecorded += OnHighlight;
         previewKey = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/f6");
@@ -50,6 +53,7 @@ public class ComboToasts : MonoBehaviour
 
     private void OnDisable()
     {
+        ComboAccessibility.Changed -= OnAccessibilityChanged;
         ComboSession.AchievementUnlocked -= OnAchievement;
         ComboSession.HighlightRecorded -= OnHighlight;
         if (previewKey != null) { previewKey.Disable(); previewKey.Dispose(); previewKey = null; }
@@ -131,10 +135,10 @@ public class ComboToasts : MonoBehaviour
         if (current.highlight)
         {
             hlTag.text = current.tag; hlTag.color = current.accent;
-            hlTitle.text = current.title; hlLine.text = current.line;
+            hlTitle.text = ComboText.HighlightTitle(current.title); hlLine.text = ComboText.Detail(current.line);
             ComboUiKit.SetColor(hlBlock, current.accent);
         }
-        else { achTitle.text = current.title; achLine.text = current.line; }
+        else { achTitle.text = current.title; achLine.text = ComboText.Auto(current.line); }
     }
 
     // ---------------------------------------------------------------- cards
@@ -151,6 +155,7 @@ public class ComboToasts : MonoBehaviour
         ComboUiKit.Trophy(a, 24f, 24f, 1.0f, Gold);
         achTitle = ComboUiKit.Txt("Title", a, 125, 14, 560, 56, 44, TextAnchor.MiddleLeft, Gold, true);
         achLine = ComboUiKit.Txt("Line", a, 125, 74, 560, 50, 36, TextAnchor.MiddleLeft, Color.white, false);
+        ComboUiKit.Finish(a, ComboCard.Mode.Flow);
         achCard.SetActive(false);
 
         // highlight toast: smaller, magenta border, coloured type block, "HIGHLIGHT!" tag, title, one detail line
@@ -164,6 +169,7 @@ public class ComboToasts : MonoBehaviour
         hlTag = ComboUiKit.Txt("Tag", h, 126, 10, 510, 38, 32, TextAnchor.MiddleLeft, Magenta, true);
         hlTitle = ComboUiKit.Txt("Title", h, 126, 48, 510, 46, 38, TextAnchor.MiddleLeft, Color.white, true);
         hlLine = ComboUiKit.Txt("Line", h, 126, 92, 510, 40, 32, TextAnchor.MiddleLeft, new Color(0.8f, 0.85f, 0.95f), false);
+        ComboUiKit.Finish(h, ComboCard.Mode.Flow);
         hlCard.SetActive(false);
     }
 }

@@ -31,6 +31,7 @@ public static class ComboSettings
     public static void ApplyStartup()
     {
         ComboSettingsData s = ComboSave.Data.settings;
+        ComboAccessibility.LoadFrom(s);                 // independent of hasValues
         if (!s.hasValues) return;
         ComboAudio.SetAll(s.master, s.music, s.sfx);
         ComboHeightAdjust.SetOffset(s.height);
@@ -39,6 +40,7 @@ public static class ComboSettings
     public static void Load(ComboTuning tuning)
     {
         ComboSettingsData s = ComboSave.Data.settings;
+        ComboAccessibility.LoadFrom(s);
         if (!s.hasValues) return;
         if (tuning != null) tuning.SetToleranceScale(s.tolerance);
         ComboAudio.SetAll(s.master, s.music, s.sfx);

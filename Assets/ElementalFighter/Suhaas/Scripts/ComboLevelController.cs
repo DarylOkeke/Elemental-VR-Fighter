@@ -148,6 +148,7 @@ public class ComboLevelController : MonoBehaviour
 
     private void OnEnable()
     {
+        ComboAccessibility.Changed += OnAccessibilityChanged;
         jKey = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/j");
         jKey.performed += c => { if (!ComboPause.IsPaused && !ComboLevelLoader.Loading && !ComboScoreScreen.IsOpen) DebugCompleteLevel(); };
         jKey.Enable();
@@ -165,6 +166,7 @@ public class ComboLevelController : MonoBehaviour
 
     private void OnDisable()
     {
+        ComboAccessibility.Changed -= OnAccessibilityChanged;
         foreach (InputAction a in new[] { jKey, homeKey, skipKey }) if (a != null) { a.Disable(); a.Dispose(); }
         jKey = homeKey = skipKey = null;
     }
@@ -191,8 +193,8 @@ public class ComboLevelController : MonoBehaviour
 
     private string GoalsLine()
     {
-        string g = "Goals: clear " + def.goalClearedCount + " mastery goals";
-        if (def.requireSequences > 0) g += " + complete " + def.requireSequences + " sequence" + (def.requireSequences > 1 ? "s" : "");
+        string g = ComboText.F("level.goals", def.goalClearedCount);
+        if (def.requireSequences > 0) g += ComboText.F("level.goalsSeq", def.requireSequences, def.requireSequences > 1 ? "s" : "");
         return g;
     }
 
@@ -212,12 +214,7 @@ public class ComboLevelController : MonoBehaviour
     private void OpenIntro(bool first)
     {
         if (card == null) BuildCard();
-        cardTitle.text = "LEVEL " + def.levelIndex + " - " + def.levelName.ToUpperInvariant();
-        cardSubtitle.text = def.subtitle;
-        cardGoals.text = GoalsLine();
-        ComboObjective[] o = Objectives;
-        cardHeader.text = "BONUS OBJECTIVES (" + (o.Length > 0 ? o[0].points : 25) + " pts each)";
-        for (int i = 0; i < cardObjectives.Length; i++) cardObjectives[i].text = i < o.Length ? "- " + o[i].label : "";
+        FillIntro();
         introParts.SetActive(true);
         cardSeconds = 0f;
         completeBannerShown = false;
@@ -228,6 +225,23 @@ public class ComboLevelController : MonoBehaviour
         ComboPause.SetHold(true);
         cardGroup.alpha = 1f;
         card.SetActive(true);
+    }
+
+    private void FillIntro()
+    {
+        cardTitle.text = "LEVEL " + def.levelIndex + " - " + def.levelName.ToUpperInvariant();
+        cardSubtitle.text = ComboText.Subtitle(def.subtitle);
+        cardGoals.text = GoalsLine();
+        ComboObjective[] o = Objectives;
+        cardHeader.text = ComboText.F("level.header", o.Length > 0 ? o[0].points : 25);
+        for (int i = 0; i < cardObjectives.Length; i++) cardObjectives[i].text = i < o.Length ? "- " + ComboText.Auto(o[i].label) : "";
+    }
+
+    private void OnAccessibilityChanged()
+    {
+        if (card == null) return;
+        if (IntroOpen) FillIntro();
+        else if (completeBannerShown) { cardTitle.text = ComboText.T("level.complete", "LEVEL COMPLETE"); cardSubtitle.text = ComboText.Simple ? def.levelName + " done" : def.levelName + " cleared"; }
     }
 
     private void CloseIntro()
@@ -279,7 +293,7 @@ public class ComboLevelController : MonoBehaviour
         Stats = BuildStats();
         ComboSession.StoreLevelStats(Stats);
         if (OnLevelCompleted != null) OnLevelCompleted(Stats);
-        ShowBanner("LEVEL COMPLETE", def.levelName + " cleared", completeSeconds);
+        ShowBanner(ComboText.T("level.complete", "LEVEL COMPLETE"), ComboText.Simple ? def.levelName + " done" : def.levelName + " cleared", completeSeconds);
         completedAt = ComboPause.UnscaledNow;
         scorePending = true;
     }
@@ -366,11 +380,11 @@ public class ComboLevelController : MonoBehaviour
     private void HandleLockedTouched()
     {
         if (progression == null) return;
-        if (IsComplete && !ScoreScreenClosed) { progression.NotifyLockedMessage("Finish the score screen to open the door"); return; }
+        if (IsComplete && !ScoreScreenClosed) { progression.NotifyLockedMessage(ComboText.Simple ? "Finish the score screen first" : "Finish the score screen to open the door"); return; }
         int left = Mathf.Max(0, def.goalClearedCount - progression.ClearedCount);
-        string msg = left > 0 ? "Clear " + left + " more mastery goal" + (left > 1 ? "s" : "") + " to open the door" : "Finish the reveal / sandbox to open the door";
-        if (left == 0 && def.requireSequences > 0 && !SequencesDone) msg = "Complete " + def.requireSequences + " sequence to open the door";
-        else if (left > 0 && def.requireSequences > 0 && !SequencesDone) msg += " and complete a sequence";
+        string msg = left > 0 ? ComboText.F("door.lockedHud", left, left > 1 ? "s" : "") : ComboText.T("door.finish");
+        if (left == 0 && def.requireSequences > 0 && !SequencesDone) msg = ComboText.Simple ? ComboText.T("door.lockedSeq") : "Complete " + def.requireSequences + " sequence to open the door";
+        else if (left > 0 && def.requireSequences > 0 && !SequencesDone) msg += ComboText.Simple ? " and finish a sequence" : " and complete a sequence";
         progression.NotifyLockedMessage(msg);
     }
 
@@ -463,6 +477,7 @@ public class ComboLevelController : MonoBehaviour
         cardBarFill.anchorMin = Vector2.zero; cardBarFill.anchorMax = Vector2.one;
         cardBarFill.offsetMin = cardBarFill.offsetMax = Vector2.zero;
         ComboHeightAdjust.Follow(rt);
+        ComboUiKit.Finish(rt, ComboCard.Mode.Flow);
         card.SetActive(false);
     }
 

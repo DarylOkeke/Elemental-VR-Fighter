@@ -32,6 +32,10 @@ public class ComboSettingsData
     public float sfx = ComboAudio.DefaultSfx;
     public float height;
     public bool showControllerHints = true;
+    // accessibility (part 9); old saves without these fields load with the defaults
+    public bool highContrast;
+    public int textSizeIndex;
+    public bool simplifiedText;
 }
 
 /// <summary>The whole save file (JsonUtility).</summary>

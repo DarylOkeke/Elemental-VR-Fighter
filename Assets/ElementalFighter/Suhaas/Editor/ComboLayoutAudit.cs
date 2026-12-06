@@ -46,6 +46,50 @@ public static class ComboLayoutAudit
         return e;
     }
 
+    // ---------------------------------------------------------------- text size (part 9)
+
+    /// <summary>Pixels added to a Flow card at the current text size, measured in Play mode (see Docs/summary.md, "Accessibility").</summary>
+    private static float FlowExtra(string card)
+    {
+        float s = ComboTheme.Scale;
+        if (s <= 1.001f) return 0f;
+        int i = s > 1.4f ? 1 : 0;
+        switch (card)
+        {
+            case "reveal": return new[] { 150f, 250f }[i];
+            case "sandbox": return new[] { 90f, 150f }[i];
+            case "level": return new[] { 150f, 260f }[i];
+            case "achToast": return new[] { 40f, 90f }[i];
+            case "hlToast": return new[] { 40f, 90f }[i];
+            default: return 0f;
+        }
+    }
+
+    /// <summary>A panel whose canvas is zoomed with the text size and kept inside the comfort cone (ComboCard Zoom).</summary>
+    private static Element ZoomPanel(string name, Vector3 pos, Vector2 pixels, float scale, bool fit, float maxZoom = 99f, float bottomDeg = -24f)
+    {
+        float z = Mathf.Min(ComboTheme.Scale, maxZoom);
+        float w = pixels.x * scale * z, h = pixels.y * scale * z;
+        if (fit) pos.y = ComboTheme.FitY(pos.y, pos.z, h, 14.5f, bottomDeg);
+        return MakePanel(name, pos, Quaternion.identity, w, h);
+    }
+
+    /// <summary>A panel whose width stays and whose height grows upwards with the text (ComboCard Flow).</summary>
+    private static Element FlowPanel(string name, Vector3 pos, Vector2 pixels, float scale, string card)
+    {
+        float extra = FlowExtra(card);
+        float h = (pixels.y + extra) * scale;
+        float y = pos.y + extra * scale * 0.5f;
+        y = Mathf.Min(y, Mathf.Max(pos.y, Head.y + pos.z * Mathf.Tan(14f * Mathf.Deg2Rad)));
+        return MakePanel(name, new Vector3(pos.x, y, pos.z), Quaternion.identity, pixels.x * scale, h);
+    }
+
+    private static void ScaleAbout(Element e, Vector3 pivot, float k)
+    {
+        for (int i = 0; i < 4; i++) e.Corners[i] = pivot + (e.Corners[i] - pivot) * k;
+        e.Center = pivot + (e.Center - pivot) * k;
+    }
+
     private static Element MakeDisc(string name, Vector3 center, float radius)
     {
         // a square of side 2r facing the head
@@ -99,10 +143,11 @@ public static class ComboLayoutAudit
         {
             Element e = FromRect("Combo HUD panel", (RectTransform)hud.transform, rig);
             e.MustRead = true; e.IsHud = true;
+            ScaleAbout(e, rig.InverseTransformPoint(hud.transform.position), Mathf.Min(ComboTheme.Scale, ComboHUD.HudMaxZoom));
             list.Add(e);
             var so = new SerializedObject(hud);
             Vector3 sandboxPos = so.FindProperty("sandboxCardLocalPosition").vector3Value;
-            Element sb = MakePanel("Sandbox banner", sandboxPos, Quaternion.identity, 1.0f, 0.34f);
+            Element sb = FlowPanel("Sandbox banner", sandboxPos, new Vector2(1000f, 340f), 0.001f, "sandbox");
             sb.MustRead = true; sb.Central = true; sb.Group = "stage"; sb.Note = "1.0 x 0.34 m, scale set in code; never shown with the reveal card";
             list.Add(sb);
         }
@@ -111,6 +156,10 @@ public static class ComboLayoutAudit
         {
             if (t.name != "LockedHintStrip" || !t.gameObject.scene.IsValid()) continue;
             Element e = FromRect("Locked hint strip", (RectTransform)t, rig);
+            ScaleAbout(e, e.Center, ComboTheme.Scale);
+            for (int k = 0; k < 4; k++) e.Corners[k] += Vector3.up * ComboHUD.StripLift;
+            e.Center += Vector3.up * ComboHUD.StripLift;
+            if (ComboTheme.Scale > 1.001f) e.Group = "stage";   // waits while a stage card is showing
             e.MustRead = true; e.Central = true;
             list.Add(e);
             break;
@@ -120,7 +169,7 @@ public static class ComboLayoutAudit
         if (prog != null)
         {
             Vector3 p = new SerializedObject(prog).FindProperty("revealLocalPosition").vector3Value;
-            Element e = MakePanel("Reveal card", p, Quaternion.identity, 1.1f, 0.42f);
+            Element e = FlowPanel("Reveal card", p, new Vector2(1100f, 420f), 0.001f, "reveal");
             e.MustRead = true; e.Central = true; e.Group = "stage"; e.Note = "1.1 x 0.42 m, scale set in code; never shown with the sandbox banner";
             list.Add(e);
         }
@@ -132,8 +181,10 @@ public static class ComboLayoutAudit
             float d = so.FindProperty("distanceFromHead").floatValue;
             float yOff = so.FindProperty("verticalOffset").floatValue;
             Vector2 size = ComboPauseMenu.PanelPixels;
-            float s = ComboPauseMenu.PanelScale;
-            Element e = MakePanel("Pause menu (as placed)", Head + new Vector3(0f, yOff, d), Quaternion.identity, size.x * s, size.y * s);
+            float s = ComboPauseMenu.PanelScale * ComboTheme.Scale;
+            float pd, py;
+            ComboPauseMenu.Placement(d, yOff, out pd, out py);
+            Element e = MakePanel("Pause menu (as placed)", Head + new Vector3(0f, py, pd), Quaternion.identity, size.x * s, size.y * s);
             e.MustRead = true; e.Central = true; e.Modal = true; e.Note = "modal: game paused while open; bottom edge must stay above -8 deg (Health HUD bar)";
             list.Add(e);
         }
@@ -150,42 +201,38 @@ public static class ComboLayoutAudit
         ComboLevelController level = Object.FindAnyObjectByType<ComboLevelController>();
         if (level != null)
         {
-            Element e = MakePanel("Level intro / complete banner", ComboLevelController.CardLocalPosition, Quaternion.identity,
-                                  ComboLevelController.CardPixels.x * ComboLevelController.CardScale, ComboLevelController.CardPixels.y * ComboLevelController.CardScale);
+            Element e = FlowPanel("Level intro / complete banner", ComboLevelController.CardLocalPosition, ComboLevelController.CardPixels, ComboLevelController.CardScale, "level");
             e.MustRead = true; e.Central = true; e.Group = "stage"; e.Note = "1.1 x 0.47 m, shown only while no reveal / sandbox is";
             list.Add(e);
         }
         {
             // score screen (created at runtime): modal like the pause menu, must stay inside the 35 degree comfort cone
-            Element e = MakePanel("Score card (modal)", ComboScoreScreen.LocalPosition, Quaternion.identity,
-                                  ComboScoreScreen.CardPixels.x * ComboScoreScreen.CardScale, ComboScoreScreen.CardPixels.y * ComboScoreScreen.CardScale);
+            Element e = ZoomPanel("Score card (modal)", ComboScoreScreen.LocalPosition, ComboScoreScreen.CardPixels, ComboScoreScreen.CardScale, true);
             e.MustRead = true; e.IsHud = true; e.Central = true; e.Modal = true; e.Note = "1.2 x 0.75 m, modal: nothing else is shown behind it";
             list.Add(e);
         }
         {
             // part 7A: unlock / highlight toasts (one at a time; they wait while a stage card, the score card or a menu is up) and the
             // achievements / highlights viewer (modal, same place as the score card)
-            Element t1 = MakePanel("Achievement toast", ComboToasts.AchievementPosition, Quaternion.identity,
-                                   ComboToasts.AchievementPixels.x * ComboToasts.Scale, ComboToasts.AchievementPixels.y * ComboToasts.Scale);
+            Element t1 = FlowPanel("Achievement toast", ComboToasts.AchievementPosition, ComboToasts.AchievementPixels, ComboToasts.Scale, "achToast");
             t1.MustRead = true; t1.Central = true; t1.Group = "stage"; t1.Note = "0.7 x 0.14 m, 3 s, waits while a stage card / score card / menu is open";
             list.Add(t1);
-            Element t2 = MakePanel("Highlight toast", ComboToasts.HighlightPosition, Quaternion.identity,
-                                   ComboToasts.HighlightPixels.x * ComboToasts.Scale, ComboToasts.HighlightPixels.y * ComboToasts.Scale);
+            Element t2 = FlowPanel("Highlight toast", ComboToasts.HighlightPosition, ComboToasts.HighlightPixels, ComboToasts.Scale, "hlToast");
             t2.MustRead = true; t2.Central = true; t2.Group = "stage"; t2.Note = "0.66 x 0.14 m, never together with the achievement toast";
             list.Add(t2);
-            Element pn = MakePanel("Achievements / Highlights panel (modal)", ComboCollectionsPanel.LocalPosition, Quaternion.identity,
-                                   ComboCollectionsPanel.CardPixels.x * ComboCollectionsPanel.CardScale, ComboCollectionsPanel.CardPixels.y * ComboCollectionsPanel.CardScale);
+            Element pn = ZoomPanel("Achievements / Highlights panel (modal)", ComboCollectionsPanel.LocalPosition, ComboCollectionsPanel.CardPixels, ComboCollectionsPanel.CardScale, true);
             pn.MustRead = true; pn.IsHud = true; pn.Central = true; pn.Modal = true; pn.Note = "1.2 x 0.75 m, opened from the pause menu (game paused)";
             list.Add(pn);
+            Element ap = ZoomPanel("Accessibility panel (modal)", ComboAccessibilityPanel.LocalPosition, ComboAccessibilityPanel.CardPixels, ComboAccessibilityPanel.CardScale, true, ComboAccessibilityPanel.MaxZoom);
+            ap.MustRead = true; ap.IsHud = true; ap.Central = true; ap.Modal = true; ap.Note = "1.2 x 0.64 m at 1.6 m, opened from the pause menu (game paused)";
+            list.Add(ap);
         }
         {
             // part 7B: the "Welcome back" start card (modal, once per session) and the small "Saved" tag in the HUD corner
-            Element sc = MakePanel("Start card (modal)", ComboStartCard.LocalPosition, Quaternion.identity,
-                                   ComboStartCard.CardPixels.x * ComboStartCard.CardScale, ComboStartCard.CardPixels.y * ComboStartCard.CardScale);
+            Element sc = ZoomPanel("Start card (modal)", ComboStartCard.LocalPosition, ComboStartCard.CardPixels, ComboStartCard.CardScale, true);
             sc.MustRead = true; sc.IsHud = true; sc.Central = true; sc.Modal = true; sc.Note = "1.0 x 0.54 m, once per session, game held while open";
             list.Add(sc);
-            Element st = MakePanel("Saved tag", ComboSavedTag.LocalPosition, Quaternion.identity,
-                                   ComboSavedTag.Pixels.x * ComboSavedTag.Scale, ComboSavedTag.Pixels.y * ComboSavedTag.Scale);
+            Element st = ZoomPanel("Saved tag", ComboSavedTag.LocalPosition, ComboSavedTag.Pixels, ComboSavedTag.Scale, true, 99f, ComboSavedTag.BottomLimit);
             st.MustRead = true; st.IsHud = true; st.Note = "0.3 x 0.07 m, 1.5 s, low centre below the health HUD, blocks nothing";
             list.Add(st);
         }
@@ -193,10 +240,10 @@ public static class ComboLayoutAudit
         if (door != null)
         {
             Transform dt = door.transform;
-            Element e = FromWorld("Door (frame + sign)", rig, dt, new Vector3(0f, 1.35f, -0.19f), 1.4f, 2.7f);
+            Element e = FromWorld("Door (frame + sign)", rig, dt, new Vector3(0f, 1.35f, -0.19f), 1.4f, 2.7f + 0.4f * (ComboTheme.Scale - 1f));
             e.Note = "1.4 x 2.7 m; lure slots not compared (transient, 2+ m in front)"; e.IgnoreLures = true;
             list.Add(e);
-            Element h = FromWorld("Door hint (hover)", rig, dt, new Vector3(0f, 2.95f, -0.19f), 1.9f, 0.3f);
+            Element h = FromWorld("Door hint (hover)", rig, dt, new Vector3(0f, 2.95f + ComboDoor.HintLift, -0.19f), ComboDoor.HintBox.x, ComboDoor.HintBox.y);
             h.Note = "text above the open door, only while hovered"; h.IgnoreLures = true;
             list.Add(h);
         }
@@ -382,6 +429,25 @@ public static class ComboLayoutAudit
             sb.AppendLine();
         }
         return sb.ToString();
+    }
+
+    [MenuItem("Tools/Suhaas/Audit headset layout (all text sizes)")]
+    public static void AuditAllSizesMenu()
+    {
+        ComboTextSize keep = ComboAccessibility.TextSize;
+        var all = new StringBuilder();
+        int total = 0;
+        foreach (ComboTextSize size in new[] { ComboTextSize.Normal, ComboTextSize.Large, ComboTextSize.ExtraLarge })
+        {
+            ComboAccessibility.SetSizeForAudit(size);
+            List<Element> list = Collect();
+            if (list.Count == 0) break;
+            int warns = Run(list);
+            total += warns;
+            all.AppendLine(Table(list, "Headset layout audit, text size " + ComboAccessibility.SizeName + " (" + ComboTheme.Scale.ToString("0.00") + "x): " + warns + " WARN(s)"));
+        }
+        ComboAccessibility.SetSizeForAudit(keep);
+        Debug.Log("Layout audit at all three text sizes: " + total + " WARN(s) in total\n" + all);
     }
 
     [MenuItem("Tools/Suhaas/Audit headset layout")]

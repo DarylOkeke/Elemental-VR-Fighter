@@ -26,6 +26,6 @@ public class ComboAchievementData
 
     public string ProgressText
     {
-        get { return progressLabel + " " + Mathf.FloorToInt(Mathf.Min(progress, goal)) + "/" + Mathf.RoundToInt(goal); }
+        get { return ComboText.Auto(progressLabel) + " " + Mathf.FloorToInt(Mathf.Min(progress, goal)) + "/" + Mathf.RoundToInt(goal); }
     }
 }

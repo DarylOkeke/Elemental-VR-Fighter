@@ -57,8 +57,11 @@ public class ComboCollectionsPanel : MonoBehaviour
     private InputAction backKey, scrollStick;
     private float nextStick;
 
+    private void OnAccessibilityChanged() { if (IsOpen) { Refresh(); SetFooter(); } }
+
     private void OnEnable()
     {
+        ComboAccessibility.Changed += OnAccessibilityChanged;
         backKey = new InputAction(type: InputActionType.Button, binding: "<XRController>{RightHand}/secondaryButton");   // right B
         backKey.performed += c => { if (IsOpen) Close(); };
         backKey.Enable();
@@ -70,6 +73,7 @@ public class ComboCollectionsPanel : MonoBehaviour
 
     private void OnDisable()
     {
+        ComboAccessibility.Changed -= OnAccessibilityChanged;
         foreach (InputAction a in new[] { backKey, scrollStick }) if (a != null) { a.Disable(); a.Dispose(); }
         backKey = scrollStick = null;
         if (IsOpen) { IsOpen = false; if (pointer != null) pointer.End(); if (card != null) card.SetActive(false); }
@@ -88,14 +92,19 @@ public class ComboCollectionsPanel : MonoBehaviour
         hlPage.SetActive(kind == Highlights);
         upBtn.gameObject.SetActive(kind == Highlights);
         downBtn.gameObject.SetActive(kind == Highlights);
-        footer.text = kind == Highlights
-            ? (ComboHints.Headset ? "Stick: scroll    Right B: back" : "Up / Down or wheel: scroll    Esc: back")
-            : (ComboHints.Headset ? "Right B: back" : "Esc: back");
         IsOpen = true;
+        SetFooter();
         card.SetActive(true);
         group.alpha = 1f;
         Refresh();
         if (pointer != null) { pointer.Begin(card.transform, widgets); pointer.ArrowNavigation = false; }
+    }
+
+    private void SetFooter()
+    {
+        footer.text = kind == Highlights
+            ? ComboText.T(ComboHints.Headset ? "hint.scrollHeadset" : "hint.scrollKeys")
+            : (ComboHints.Headset ? "Right B: back" : "Esc: back");
     }
 
     /// <summary>Close button / Esc / right B: back to the pause menu.</summary>
@@ -168,7 +177,7 @@ public class ComboCollectionsPanel : MonoBehaviour
             foreach (Image img in r.trophyParts) img.color = img.name.StartsWith("Handle") || img.name == "Neck" || img.name == "Plinth" ? new Color(c.r * 0.7f, c.g * 0.7f, c.b * 0.7f, 1f) : c;
             r.lockText.gameObject.SetActive(!a.unlocked);
             r.title.text = a.title; r.title.color = a.unlocked ? Gold : new Color(0.8f, 0.83f, 0.9f);
-            r.desc.text = a.description; r.desc.color = a.unlocked ? Color.white : new Color(0.65f, 0.68f, 0.75f);
+            r.desc.text = ComboText.Auto(a.description); r.desc.color = a.unlocked ? Color.white : new Color(0.65f, 0.68f, 0.75f);
             r.progress.text = a.ProgressText;
             r.progress.color = a.unlocked ? new Color(0.4f, 1f, 0.5f) : Soft;
             r.barFill.anchorMax = new Vector2(a.Progress01, 1f);
@@ -185,6 +194,7 @@ public class ComboCollectionsPanel : MonoBehaviour
         header.text = "HIGHLIGHTS  " + list.Count;
         scroll = Mathf.Clamp(scroll, 0, MaxScroll);
         emptyText.gameObject.SetActive(list.Count == 0);
+        emptyText.text = ComboText.T("hl.empty");
         for (int i = 0; i < VisibleRows; i++)
         {
             HlRow r = hlRows[i];
@@ -194,8 +204,8 @@ public class ComboCollectionsPanel : MonoBehaviour
             if (!has) continue;
             ComboHighlightData h = list[idx];
             ComboUiKit.SetColor(r.block, ComboHighlights.TypeColor(h.typeIndex));
-            r.title.text = h.title;
-            r.detail.text = h.detail;
+            r.title.text = ComboText.HighlightTitle(h.title);
+            r.detail.text = ComboText.Detail(h.detail);
             r.level.text = h.level > 0 ? "L" + h.level + " " + h.levelName : h.levelName;
             int secs = Mathf.RoundToInt(h.activeSeconds);
             r.time.text = secs < 100 ? secs + " s" : (secs / 60) + ":" + (secs % 60).ToString("00");
@@ -275,6 +285,7 @@ public class ComboCollectionsPanel : MonoBehaviour
         footer = ComboUiKit.Txt("Footer", rt, 310, 672, 860, 54, 32, TextAnchor.MiddleRight, Soft, false);
 
         widgets.Add(closeBtn); widgets.Add(upBtn); widgets.Add(downBtn);
+        ComboUiKit.Finish(rt, ComboCard.Mode.Zoom, true);
         card.SetActive(false);
     }
 
