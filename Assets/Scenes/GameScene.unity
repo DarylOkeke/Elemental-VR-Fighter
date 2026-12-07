@@ -1071,7 +1071,7 @@ MonoBehaviour:
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
   m_DynamicPixelsPerUnit: 3
-  m_PresetInfoIsWorld: 0
+  m_PresetInfoIsWorld: 1
 --- !u!223 &293032550
 Canvas:
   m_ObjectHideFlags: 0
@@ -5793,15 +5793,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NetworkedObjectSpawner
   entries:
   - resourceName: Rock
-    count: 4
+    count: 6
   - resourceName: WaterOrb
-    count: 3
+    count: 5
   - resourceName: Torch
-    count: 3
+    count: 5
   - resourceName: Feather
-    count: 3
+    count: 5
   center: {fileID: 281173062}
-  columns: 5
+  columns: 7
   spacing: 0.4
   height: 0.25
 --- !u!4 &2121029524
