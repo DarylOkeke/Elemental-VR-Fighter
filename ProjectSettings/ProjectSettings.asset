@@ -87,7 +87,7 @@ PlayerSettings:
   androidApplicationEntry: 2
   defaultIsNativeResolution: 1
   macRetinaSupport: 1
-  runInBackground: 0
+  runInBackground: 1
   muteOtherAudioSources: 0
   Prepare IOS For Recording: 0
   Force IOS Speakers When Recording: 0
@@ -149,7 +149,9 @@ PlayerSettings:
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
   bundleVersion: 0.1.0
-  preloadedAssets: []
+  preloadedAssets:
+  - {fileID: 881538356568941206, guid: 06df38a57ae913a40b2685a1df3d473f, type: 2}
+  - {fileID: 7566017890725746992, guid: 1ed680aaf98e1cb4788942b6da5d0fe0, type: 2}
   metroInputSource: 0
   wsaTransparentSwapchain: 0
   xboxOneDisableKinectGpuReservation: 1
@@ -169,7 +171,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.1
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.UnityTechnologies.com.unity.template.urpblank
+    Android: com.CS417Team.ElementalVRFighter
     Standalone: com.Unity-Technologies.com.unity.template.urp-blank
     iPhone: com.Unity-Technologies.com.unity.template.urp-blank
   buildNumber:
@@ -527,7 +529,10 @@ PlayerSettings:
       m_Height: 720
       m_Kind: 1
       m_SubKind: 
-  m_BuildTargetBatching: []
+  m_BuildTargetBatching:
+  - m_BuildTarget: Android
+    m_StaticBatching: 1
+    m_DynamicBatching: 0
   m_BuildTargetShaderSettings: []
   m_BuildTargetGraphicsJobs:
   - m_BuildTarget: AndroidPlayer
@@ -834,8 +839,24 @@ PlayerSettings:
   webWasm2023: 1
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
-    Android: OVR_DISABLE_HAND_PINCH_BUTTON_MAPPING
-    Standalone: OVR_DISABLE_HAND_PINCH_BUTTON_MAPPING
+    Android: PUN_2_OR_NEWER;PHOTON_UNITY_NETWORKING;CROSS_PLATFORM_INPUT;MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4;USE_STICK_CONTROL_THUMBSTICKS;PHOTON_REALTIME_4;USE_INPUT_SYSTEM_POSE_CONTROL
+    EmbeddedLinux: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    GameCoreScarlett: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    GameCoreXboxOne: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Kepler: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    LinuxHeadlessSimulation: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Nintendo Switch: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Nintendo Switch 2: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    PS4: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    PS5: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    QNX: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Standalone: PUN_2_OR_NEWER;PHOTON_UNITY_NETWORKING;PHOTON_REALTIME_4;CROSS_PLATFORM_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4;USE_STICK_CONTROL_THUMBSTICKS;USE_INPUT_SYSTEM_POSE_CONTROL
+    VisionOS: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    WebGL: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    Windows Store Apps: MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    XboxOne: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    iPhone: CROSS_PLATFORM_INPUT;MOBILE_INPUT;PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
+    tvOS: PUN_2_0_OR_NEWER;PUN_2_19_OR_NEWER;PHOTON_VOICE_R4
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
