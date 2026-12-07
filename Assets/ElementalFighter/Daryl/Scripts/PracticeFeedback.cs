@@ -5,6 +5,7 @@ public sealed class PracticeFeedback
 {
     readonly ParticleSystem burst;
     readonly AudioClip confirm;
+    readonly AudioClip bell;
     readonly AudioClip warning;
     readonly AudioClip countdown;
     readonly AudioSource countdownAudio;
@@ -53,6 +54,7 @@ public sealed class PracticeFeedback
         gemRenderer = cueGem.GetComponent<Renderer>();
         gemRenderer.enabled = false;
         confirm = Tone("Practice confirm", 580, 820, .12f);
+        bell = Resources.Load<AudioClip>("PracticeStations/TargetBayBell");
         warning = Tone("Practice warning", 310, 430, .23f);
         countdown = Tone("Survival countdown tick", 740, 760, .16f);
         countdownAudio = effects.AddComponent<AudioSource>();
@@ -65,6 +67,7 @@ public sealed class PracticeFeedback
     }
 
     public void Confirm(Vector3 point) => Play(confirm, point, new Color(.25f, .92f, .77f));
+    public void RingBell(Vector3 point) => Play(bell != null ? bell : confirm, point, new Color(.25f, .92f, .77f));
     public void Warn(Vector3 point) => Play(warning, point, new Color(1f, .63f, .22f));
     public void Hit(Vector3 point) => Play(hit, point, new Color(1f, .34f, .3f));
 

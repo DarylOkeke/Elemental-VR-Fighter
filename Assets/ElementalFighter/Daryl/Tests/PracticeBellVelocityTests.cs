@@ -1,7 +1,17 @@
 using NUnit.Framework;
+using UnityEngine;
 
 public class PracticeBellVelocityTests
 {
+    [Test]
+    public void BellClipLoadsFromPracticeResources()
+    {
+        var clip = Resources.Load<AudioClip>("PracticeStations/TargetBayBell");
+        Assert.That(clip, Is.Not.Null);
+        Assert.That(clip.channels, Is.EqualTo(1));
+        Assert.That(clip.length, Is.EqualTo(.82f).Within(.01f));
+    }
+
     [Test]
     public void GentleAndFastHeldStrikesHaveClearlyDifferentKicks()
     {

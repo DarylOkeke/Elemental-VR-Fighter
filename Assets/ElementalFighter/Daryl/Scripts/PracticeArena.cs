@@ -239,7 +239,8 @@ public class PracticeArena : MonoBehaviour
 
             CreatePracticeConsole(trackingSpace, standardRig != null);
             range = gameObject.AddComponent<PracticeRange>();
-            range.Initialize(trackingSpace, view.transform, message => Explain(message), feedback.Confirm, standardRig != null);
+            range.Initialize(trackingSpace, view.transform, message => Explain(message), feedback.Confirm,
+                standardRig != null, feedback.RingBell);
             tips = gameObject.AddComponent<PracticeTips>();
             tips.Initialize(view.transform);
             tips.Add(new Vector3(.4f, 1.45f, -1.82f), 1.7f, "Teleport\nPush the right stick up, point at the floor, then release.");

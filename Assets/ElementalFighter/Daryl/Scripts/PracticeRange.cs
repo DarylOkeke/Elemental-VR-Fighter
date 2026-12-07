@@ -42,6 +42,7 @@ public sealed class PracticeRange : MonoBehaviour
     Transform view;
     Action<string> hint;
     Action<Vector3> confirm;
+    Action<Vector3> ringBell;
     bool held;
     bool gripWasHeld;
     Vector3 lastTip;
@@ -51,12 +52,14 @@ public sealed class PracticeRange : MonoBehaviour
     Text bayBoard;
     float tipSampleSeconds;
 
-    public void Initialize(Transform trackingFrame, Transform viewer, Action<string> report, Action<Vector3> cue, bool useStockGrab = false)
+    public void Initialize(Transform trackingFrame, Transform viewer, Action<string> report, Action<Vector3> cue, bool useStockGrab = false,
+        Action<Vector3> bellCue = null)
     {
         trackingSpace = trackingFrame;
         view = viewer;
         hint = report;
         confirm = cue;
+        ringBell = bellCue ?? cue;
         var root = new GameObject("Practice target bay");
         bay = root.transform;
         bay.SetParent(transform, false);
@@ -238,7 +241,9 @@ public sealed class PracticeRange : MonoBehaviour
                 hint("The rail drive is recovering. Wait for it to reach zero.");
                 break;
             }
-            confirm(target.Object.transform.position);
+            Vector3 impact = target.Object.transform.position;
+            if (target.Type == Station.Bell) ringBell(impact);
+            else confirm(impact);
             switch (target.Type)
             {
                 case Station.Bell:
