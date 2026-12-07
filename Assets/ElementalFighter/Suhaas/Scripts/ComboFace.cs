@@ -94,10 +94,8 @@ public class FaceMaterials
 
     public static Material Make(string name, Color c)
     {
-        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
-        if (sh == null) sh = Shader.Find("Unlit/Color");
-        var m = new Material(sh) { name = name, color = c };
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        var m = ComboMaterials.Unlit(c);
+        m.name = name;
         return m;
     }
 
@@ -195,6 +193,11 @@ public class ComboFace : MonoBehaviour
     private float nextBlink, blinkStart = -1f;
     private int preview = -1;
     private bool shown = true;
+    private Transform neck;
+    private GameObject anchor;   // the dummy the face floats above; the neck is hidden while it is switched off (sequences on)
+
+    /// <summary>The face is a scene root (not a child of the dummy, which the sequence runner switches off); this is the dummy it belongs to.</summary>
+    public void SetAnchor(GameObject dummy) { anchor = dummy; }
     private ComboProgression progression;
     private AudioSource audioSource;
     private static AudioClip grunt, chuckle, gasp;
@@ -206,6 +209,7 @@ public class ComboFace : MonoBehaviour
     {
         if (transform.Find("Head") == null) Build(transform, FaceMaterials.CreateRuntime());
         head = transform.Find("Head");
+        neck = transform.Find("Neck");
         plate = head.Find("Plate").GetComponent<Renderer>();
         eyeL = head.Find("EyeL"); eyeR = head.Find("EyeR");
         whiteL = eyeL.Find("White"); whiteR = eyeR.Find("White"); pupilL = eyeL.Find("Pupil"); pupilR = eyeR.Find("Pupil");
@@ -365,6 +369,11 @@ public class ComboFace : MonoBehaviour
         // the face sits where the stage cards (intro, reveal, sandbox, score) appear in the view: it steps aside while one is up
         bool hide = StageCardUp();
         if (hide == shown) { shown = !hide; for (int i = 0; i < transform.childCount; i++) transform.GetChild(i).gameObject.SetActive(shown); }
+        if (neck != null)
+        {
+            bool wantNeck = shown && (anchor == null || anchor.activeInHierarchy);
+            if (neck.gameObject.activeSelf != wantNeck) neck.gameObject.SetActive(wantNeck);
+        }
         if (dt <= 0f) return;                       // paused: the face freezes
 
         // choose the target expression

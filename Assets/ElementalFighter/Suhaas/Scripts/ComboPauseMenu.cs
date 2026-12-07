@@ -210,6 +210,7 @@ public class ComboPauseMenu : MonoBehaviour
     {
         // Esc / left Y inside an achievements or highlights panel go back to the menu, they do not close it
         if (ComboStartCard.IsOpen) return;                       // the start card owns the screen
+        if (ComboResourcesPanel.IsOpen) { ComboResourcesPanel.CloseIfOpen(); return; }   // back to the menu (or just closed)
         if (ComboCollectionsPanel.IsOpen) { if (panels != null) panels.Close(); return; }
         if (ComboAccessibilityPanel.IsOpen) { if (accessPanel != null) accessPanel.Close(); return; }
         Toggle();
@@ -250,6 +251,7 @@ public class ComboPauseMenu : MonoBehaviour
         if (!IsOpen) return;
         if (ComboCollectionsPanel.IsOpen && panels != null) panels.Close();   // its callback re-shows the menu canvas, closed just below
         if (ComboAccessibilityPanel.IsOpen && accessPanel != null) accessPanel.Close();
+        if (ComboResourcesPanel.IsOpen) { onResourcesClosedOverride = true; ComboResourcesPanel.CloseIfOpen(); onResourcesClosedOverride = false; }
         IsOpen = false;
         if (pointer != null) pointer.End();
         if (canvasRoot != null) canvasRoot.SetActive(false);
@@ -566,6 +568,28 @@ public class ComboPauseMenu : MonoBehaviour
     private void OnHintsToggled(bool on) { ComboHints.ShowControllerHints = on; }
 
     private void OnShowResources(bool on) { if (trainer != null) trainer.SetShowDebug(on); }
+
+    // ---- Show Resources: the world-space resources panel replaces the menu; closing it brings the menu back
+    private ComboResourcesPanel resourcesPanel;
+    private bool onResourcesClosedOverride;
+
+    /// <summary>Hides the menu behind the resources panel (no headset detection involved). Called by ComboTrainer.SetShowDebug.</summary>
+    public void ShowResources()
+    {
+        if (!IsOpen || canvasRoot == null || ComboResourcesPanel.IsOpen) return;
+        if (resourcesPanel == null) resourcesPanel = ComboResourcesPanel.Ensure();
+        if (pointer != null) pointer.End();
+        canvasRoot.SetActive(false);
+        resourcesPanel.Open(pointer, OnResourcesClosed);
+    }
+
+    private void OnResourcesClosed()
+    {
+        if (!IsOpen || onResourcesClosedOverride) return;   // the menu itself is closing
+        canvasRoot.SetActive(true);
+        if (showResourcesToggle != null) showResourcesToggle.SetValueWithoutNotify(false);
+        if (pointer != null) pointer.Begin(canvasRoot.transform, widgets);
+    }
 
     // Short test beep so the Effects slider can be judged by ear (the menu is paused, so this uses unscaled time).
     private void PlayBeep()

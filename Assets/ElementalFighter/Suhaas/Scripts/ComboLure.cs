@@ -90,7 +90,7 @@ public class ComboLure : ComboTarget
             float a = i * Mathf.PI * 2f / 48f;
             outline.SetPosition(i, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 0.78f);
         }
-        outline.material = new Material(Shader.Find("Sprites/Default"));
+        outline.material = ComboMaterials.Sprite(Color.white);
         outline.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         outline.widthMultiplier = 0.08f;
     }

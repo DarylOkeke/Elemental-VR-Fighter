@@ -21,7 +21,12 @@ public class ComboDoor : MonoBehaviour
     [Header("Behaviour")]
     [SerializeField] private float panelSlide = 0.6f;
     [SerializeField, Min(0.1f)] private float openSeconds = 1f;
-    [SerializeField, Min(1f)] private float headsetMaxDistance = 8f;
+    [Tooltip("How far the right controller ray reaches the door (m). The door is used from where the player stands; the code keeps at least MinReach.")]
+    [SerializeField, Min(1f)] private float headsetMaxDistance = 40f;
+    /// <summary>The ray always reaches at least this far, whatever an older serialized value says (the prefab used to store 8 m).</summary>
+    public const float MinReach = 40f;
+    /// <summary>The blue laser shows when the ray points within this many degrees of the door centre (gold once it actually hits).</summary>
+    private const float NearAimDegrees = 14f;
     [SerializeField] private Vector3 signLocalPosition = new Vector3(0.1f, 2.45f, -0.19f);
     [SerializeField] private Vector3 hintLocalPosition = new Vector3(0f, 2.95f, -0.19f);
 
@@ -48,7 +53,13 @@ public class ComboDoor : MonoBehaviour
     private string hintOverride;
     private bool wasHover, idlePrev;
     private int enterBlockedUntilFrame;
-    private InputAction rightPos, rightRot, trigger, enter;
+    private InputAction rightPos, rightRot, aimPos, aimRot, trigger, enter;
+    private LineRenderer laser;
+    private Material laserMat;
+    private Transform hoverPlate;
+    private Material hoverPlateMat;
+    private static readonly Color LaserBlue = new Color(0.45f, 0.8f, 1f, 1f);     // same as the pause menu laser
+    private static readonly Color LaserGold = new Color(1f, 0.82f, 0.2f, 1f);
     private Vector3 leftClosed, rightClosed;
     private Material lightMat, glowMat;
     private Transform signBack, hintBack;   // black strips behind the sign texts, shown in high contrast
@@ -81,6 +92,8 @@ public class ComboDoor : MonoBehaviour
         hint = MakeText("Hint", hintLocalPosition, 0.028f, TextAnchor.MiddleCenter);
         signBack = MakeBack("SignBack", signLocalPosition, new Vector2(1.5f, 0.36f));
         hintBack = MakeBack("HintBack", hintLocalPosition, new Vector2(2.1f, 0.22f));
+        hoverPlate = MakeHoverPlate();
+        BuildLaser();
         var lg = new GameObject("DoorLight");
         lg.transform.SetParent(transform, false);
         lg.transform.localPosition = new Vector3(0f, 1.4f, -0.8f);
@@ -100,14 +113,40 @@ public class ComboDoor : MonoBehaviour
         q.transform.localPosition = pos + new Vector3(0f, 0f, 0.02f);
         q.transform.localRotation = Quaternion.identity;
         q.transform.localScale = new Vector3(size.x, size.y, 1f);
-        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
-        if (sh == null) sh = Shader.Find("Unlit/Color");
-        var m = new Material(sh);
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.black);
-        if (m.HasProperty("_Color")) m.SetColor("_Color", Color.black);
+        var m = ComboMaterials.Unlit(Color.black);
         q.GetComponent<Renderer>().sharedMaterial = m;
         q.SetActive(false);
         return q.transform;
+    }
+
+    // gold plate behind the sign: lights up while the ray is on the open door
+    private Transform MakeHoverPlate()
+    {
+        GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        q.name = "SignHoverPlate";
+        Destroy(q.GetComponent<Collider>());
+        q.transform.SetParent(transform, false);
+        q.transform.localPosition = signLocalPosition + new Vector3(0f, 0f, 0.03f);
+        q.transform.localRotation = Quaternion.identity;
+        q.transform.localScale = new Vector3(1.6f, 0.44f, 1f);
+        hoverPlateMat = ComboMaterials.UnlitTransparent(new Color(LaserGold.r, LaserGold.g, LaserGold.b, 0f));
+        q.GetComponent<Renderer>().sharedMaterial = hoverPlateMat;
+        q.SetActive(false);
+        return q.transform;
+    }
+
+    private void BuildLaser()
+    {
+        var go = new GameObject("DoorLaser");
+        go.transform.SetParent(transform, false);
+        laser = go.AddComponent<LineRenderer>();
+        laser.useWorldSpace = true;
+        laser.positionCount = 2;
+        laser.widthMultiplier = 0.004f;                     // same width as the pause menu laser
+        laserMat = ComboMaterials.Sprite(Color.white);
+        laser.material = laserMat;
+        laser.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        laser.enabled = false;
     }
 
     private TextMesh MakeText(string name, Vector3 pos, float charSize, TextAnchor anchor)
@@ -128,6 +167,9 @@ public class ComboDoor : MonoBehaviour
     {
         rightPos = new InputAction(type: InputActionType.Value, binding: "<XRController>{RightHand}/devicePosition"); rightPos.Enable();
         rightRot = new InputAction(type: InputActionType.Value, binding: "<XRController>{RightHand}/deviceRotation"); rightRot.Enable();
+        // the aim pose (where the controller points); the grip pose above is the fallback for controllers without one
+        aimPos = new InputAction(type: InputActionType.Value, binding: "<XRController>{RightHand}/pointerPosition"); aimPos.Enable();
+        aimRot = new InputAction(type: InputActionType.Value, binding: "<XRController>{RightHand}/pointerRotation"); aimRot.Enable();
         trigger = new InputAction(type: InputActionType.Button, binding: "<XRController>{RightHand}/triggerPressed"); trigger.Enable();
         enter = new InputAction(type: InputActionType.Button);
         enter.AddBinding("<Keyboard>/enter"); enter.AddBinding("<Keyboard>/numpadEnter"); enter.Enable();
@@ -135,14 +177,17 @@ public class ComboDoor : MonoBehaviour
 
     private void OnDisable()
     {
-        foreach (InputAction a in new[] { rightPos, rightRot, trigger, enter }) if (a != null) { a.Disable(); a.Dispose(); }
-        rightPos = rightRot = trigger = enter = null;
+        foreach (InputAction a in new[] { rightPos, rightRot, aimPos, aimRot, trigger, enter }) if (a != null) { a.Disable(); a.Dispose(); }
+        rightPos = rightRot = aimPos = aimRot = trigger = enter = null;
+        if (laser != null) laser.enabled = false;
     }
 
     private void OnDestroy()
     {
         if (lightMat != null) Destroy(lightMat);
         if (glowMat != null) Destroy(glowMat);
+        if (laserMat != null) Destroy(laserMat);
+        if (hoverPlateMat != null) Destroy(hoverPlateMat);
     }
 
     // ---------------------------------------------------------------- state
@@ -177,7 +222,9 @@ public class ComboDoor : MonoBehaviour
         if (panelRight != null) panelRight.localPosition = rightClosed + new Vector3(panelSlide * e, 0f, 0f);
 
         bool hover = false, click = false;
+        laserWanted = false;
         if (!ComboPause.IsPaused && !ComboLevelLoader.Loading) PollInput(out hover, out click);
+        UpdateLaser();
         Hovered = hover;
         if (hover && !wasHover && !open && LockedTouched != null) LockedTouched();
         wasHover = hover;
@@ -191,39 +238,83 @@ public class ComboDoor : MonoBehaviour
         ApplyVisuals(e);
     }
 
+    private bool laserWanted, laserHit;
+    private Vector3 laserFrom, laserTo;
+
     private void PollInput(out bool hover, out bool click)
     {
         hover = click = false;
         Camera cam = Camera.main;
         bool stageIdle = KeyAllowed == null || KeyAllowed();
-        if (ComboHints.Headset)
+        bool open = State == DoorState.Open;
+        // A tracked right controller is used whether or not an HMD device was detected (it can show up late): the ray points from
+        // where the player stands, no walking up to the door.
+        bool hand = TryGetHandRay(cam, out Ray r);
+        if (hand)
         {
-            if (rightPos != null && useCollider != null && TryGetHandRay(cam, out Ray r) && useCollider.Raycast(r, out RaycastHit hit, headsetMaxDistance))
+            float reach = Mathf.Max(headsetMaxDistance, MinReach);
+            if (useCollider != null && useCollider.Raycast(r, out RaycastHit hit, reach))
             {
                 hover = true;
-                click = trigger.WasPressedThisFrame();
+                click = trigger != null && trigger.WasPressedThisFrame();
+                if (open) { laserWanted = true; laserHit = true; laserFrom = r.origin; laserTo = hit.point; }
+            }
+            else if (open && useCollider != null)
+            {
+                // not on the door yet: a blue laser guides the aim while the ray is within a few degrees of it
+                Vector3 toDoor = useCollider.bounds.center - r.origin;
+                float dist = toDoor.magnitude;
+                if (dist > 0.01f && dist <= reach && Vector3.Angle(r.direction, toDoor) <= NearAimDegrees)
+                {
+                    laserWanted = true; laserHit = false; laserFrom = r.origin; laserTo = r.origin + r.direction * Mathf.Min(dist, 12f);
+                }
             }
         }
         else if (cam != null && Mouse.current != null && useCollider != null)
         {
-            Ray r = cam.ScreenPointToRay(Mouse.current.position.ReadValue());
-            if (useCollider.Raycast(r, out RaycastHit hit, 100f))
+            Ray mr = cam.ScreenPointToRay(Mouse.current.position.ReadValue());
+            if (useCollider.Raycast(mr, out RaycastHit hit, 100f))
             {
                 hover = true;
                 click = Mouse.current.leftButton.wasPressedThisFrame;
             }
         }
         // Enter on the laptop, only with an open door and nothing else using Enter right now (also not on the frame after)
-        if (!ComboHints.Headset && State == DoorState.Open && stageIdle && idlePrev && Time.frameCount > enterBlockedUntilFrame && enter != null && enter.WasPressedThisFrame()) click = true;
+        if (!hand && !ComboHints.Headset && open && stageIdle && idlePrev && Time.frameCount > enterBlockedUntilFrame && enter != null && enter.WasPressedThisFrame()) click = true;
         idlePrev = stageIdle;
     }
+
+    // the long laser from the right controller, drawn only while the ray points at the open door: blue near it, gold on it
+    private void UpdateLaser()
+    {
+        if (laser == null) return;
+        if (laser.enabled != laserWanted) laser.enabled = laserWanted;
+        if (!laserWanted) return;
+        Color c = laserHit ? LaserGold : LaserBlue;
+        laser.startColor = laser.endColor = c;
+        laser.SetPosition(0, laserFrom);
+        laser.SetPosition(1, laserTo);
+    }
+
+    private static bool ValidRot(Quaternion q) { return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w > 0.5f; }
 
     private bool TryGetHandRay(Camera cam, out Ray ray)
     {
         ray = default(Ray);
-        Vector3 p = rightPos.ReadValue<Vector3>();
-        Quaternion q = rightRot.ReadValue<Quaternion>();
-        if (p.sqrMagnitude < 1e-6f) return false;   // not tracked
+        if (rightPos == null || rightRot == null) return false;
+        Vector3 p = Vector3.zero; Quaternion q = Quaternion.identity;
+        bool have = false;
+        if (aimPos != null && aimRot != null)
+        {
+            p = aimPos.ReadValue<Vector3>(); q = aimRot.ReadValue<Quaternion>();
+            have = p.sqrMagnitude > 1e-6f && ValidRot(q);
+        }
+        if (!have)
+        {
+            p = rightPos.ReadValue<Vector3>(); q = rightRot.ReadValue<Quaternion>();
+            if (p.sqrMagnitude < 1e-6f) return false;   // not tracked
+            if (!ValidRot(q)) q = Quaternion.identity;
+        }
         Transform space = cam != null ? cam.transform.parent : null;   // the rig's "Camera Offset" (tracking space)
         Vector3 wp = space != null ? space.TransformPoint(p) : p;
         Quaternion wr = space != null ? space.rotation * q : q;
@@ -267,7 +358,9 @@ public class ComboDoor : MonoBehaviour
         if (sign != null)
         {
             sign.text = open ? OpenSign : "LOCKED";
-            sign.color = hc ? ComboTheme.Yellow : open ? Green : Red;
+            Color signCol = hc ? ComboTheme.Yellow : open ? Green : Red;
+            if (open && !hc) signCol = Color.Lerp(signCol, LaserGold, hoverBlend);   // the NEXT LEVEL sign turns gold under the ray
+            sign.color = signCol;
         }
         if (hint != null)
         {
@@ -280,11 +373,23 @@ public class ComboDoor : MonoBehaviour
             hint.characterSize = 0.028f * sc;
             hint.transform.localPosition = hintLocalPosition + Vector3.up * HintLift;
             if (hintBack != null) { hintBack.localPosition = hintLocalPosition + new Vector3(0f, HintLift, 0.02f); hintBack.localScale = new Vector3(2.1f * Mathf.Min(sc, 1.1f), 0.22f * sc * (sc > 1.1f ? 2f : 1f), 1f); }
-            sign.characterSize = 0.03f * sc;
+            sign.characterSize = 0.03f * sc * (1f + 0.1f * hoverBlend);
             if (signBack != null) signBack.localScale = new Vector3(1.5f * sc, 0.36f * sc, 1f);
             hint.color = hc ? new Color(1f, 1f, 1f, 1f) : open ? new Color(1f, 1f, 1f, Mathf.Clamp01(hoverBlend * 1.5f)) : new Color(0.85f, 0.85f, 0.9f, 1f);
             if (hintBack != null) hintBack.gameObject.SetActive(hc && h.Length > 0 && (!open || hoverBlend > 0.01f || hintOverride != null));
             if (signBack != null) signBack.gameObject.SetActive(hc);
+            if (hoverPlate != null)
+            {
+                bool showPlate = open && hoverBlend > 0.01f;
+                if (hoverPlate.gameObject.activeSelf != showPlate) hoverPlate.gameObject.SetActive(showPlate);
+                hoverPlate.localScale = new Vector3(1.6f * sc, 0.44f * sc, 1f);
+                if (showPlate && hoverPlateMat != null)
+                {
+                    Color pc = hc ? ComboTheme.Yellow : LaserGold; pc.a = (hc ? 0.5f : 0.38f) * hoverBlend;
+                    if (hoverPlateMat.HasProperty("_BaseColor")) hoverPlateMat.SetColor("_BaseColor", pc);
+                    if (hoverPlateMat.HasProperty("_Color")) hoverPlateMat.SetColor("_Color", pc);
+                }
+            }
         }
     }
 

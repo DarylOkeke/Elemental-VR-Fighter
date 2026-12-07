@@ -1,10 +1,8 @@
-using System.Text;
-using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 
-/// <summary>Playable training attacker for ComboTest: keyboard + XR controller input, world-space and OnGUI readouts.</summary>
+/// <summary>Playable training attacker for ComboTest: keyboard + XR controller input. The F1 / Show Resources readout is ComboResourcesPanel.</summary>
 public class ComboTrainer : MonoBehaviour
 {
     [Header("Scene")]
@@ -28,22 +26,16 @@ public class ComboTrainer : MonoBehaviour
     public float selectionHoldSeconds = 2f;
     [Range(0.2f, 0.95f)] public float stickThreshold = 0.6f;
 
-    [Header("World-space readout")]
-    public bool showWorldReadout = true;
-    [Tooltip("Debug panel visibility; toggled with F1.")]
+    [Header("Resources readout")]
+    [Tooltip("Resources panel visibility (ComboResourcesPanel); toggled with F1 or the pause menu Show Resources toggle.")]
     public bool showDebug = false;
-    [Tooltip("Unused since the headset panel is placed by WorldPanelPosition / WorldPanelSize (kept so the serialized scenes stay valid).")]
+    [Tooltip("Unused since the readout moved to ComboResourcesPanel (kept so the serialized scenes stay valid).")]
+    public bool showWorldReadout = true;
+    [Tooltip("Unused (kept so the serialized scenes stay valid).")]
     public Vector3 readoutLocalPosition = new Vector3(1.04f, 1.95f, 2.24f);
-    [Tooltip("Unused (see WorldPanelSize); kept so the serialized scenes stay valid.")]
+    [Tooltip("Unused (kept so the serialized scenes stay valid).")]
     public float readoutScale = 0.43f;
-
-    /// <summary>
-    /// Headset panel (rig-local, metres): 14 resources in two columns plus one progression line, 0.04 m text (about 3 cm letters
-    /// at 2.3 m). Right of the stage cards, above the targets, left of the door hint; also read by the layout audit.
-    /// </summary>
-    public static readonly Vector3 WorldPanelPosition = new Vector3(1.0f, 1.95f, 2.3f);
-    public static readonly Vector2 WorldPanelSize = new Vector2(0.70f, 0.50f);
-    private const float WorldFont = 0.42f;   // TMP size units (1 = 0.1 m): about 0.05 m line pitch, 3 cm letters
+    [Tooltip("Unused (kept so the serialized scenes stay valid).")]
     public float readoutRefreshInterval = 0.1f;
 
     private InputAction fire, water, earth, air, whiff, ultimate, reset, enemyHit, xrHit, xrCycle, nextChart, prevTarget, nextTarget, toggleDebug, stick, cycleSeq, stickClick;
@@ -53,13 +45,9 @@ public class ComboTrainer : MonoBehaviour
     private bool selectedIsLure;
     private ComboLureSpawner lures;
     private readonly System.Collections.Generic.List<ComboTarget> candidates = new System.Collections.Generic.List<ComboTarget>();
-    private GameObject worldPanel;
     private string lastUltimate = "(none yet)";
-    private TextMeshPro worldLeft, worldRight, worldLine;
-    private float nextRefresh;
-    private readonly StringBuilder sb = new StringBuilder(512);
 
-    private const string KeyHelp =
+    public const string KeyHelp =
         "Keys: 1-4 hit Fire/Water/Earth/Air\n" +
         "W whiff | U ultimate | R reset\n" +
         "C next chart | Left/Right select\n" +
@@ -202,16 +190,25 @@ public class ComboTrainer : MonoBehaviour
     private void OnPrevTarget(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; StepSelection(-1); }
     private void OnNextTarget(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; StepSelection(1); }
     private void OnToggleDebug(InputAction.CallbackContext c)
-    { if (ComboPause.IsPaused) return;
-        SetShowDebug(!showDebug);
+    {
+        if (ComboResourcesPanel.IsOpen) { SetShowDebug(false); return; }
+        ComboPauseMenu menu = FindAnyObjectByType<ComboPauseMenu>();
+        if (ComboPause.IsPaused && (menu == null || !menu.IsOpen)) return;   // paused by a card or the score screen, not by the menu
+        SetShowDebug(true);
     }
 
-    /// <summary>Shows / hides the F1 debug panel (also driven by the pause menu Show Resources toggle).</summary>
+    /// <summary>
+    /// Shows / hides the resources panel (F1 and the pause menu Show Resources toggle). It is always the world-space panel: no
+    /// headset detection. From the menu it replaces the menu, which comes back when the panel closes.
+    /// </summary>
     public void SetShowDebug(bool on)
     {
         showDebug = on;
-        if (worldPanel != null) worldPanel.SetActive(showDebug && ComboHints.Headset);
-        nextRefresh = 0f;
+        if (!on) { ComboResourcesPanel.CloseIfOpen(); return; }
+        if (ComboResourcesPanel.IsOpen) return;
+        ComboPauseMenu menu = FindAnyObjectByType<ComboPauseMenu>();
+        if (menu != null && menu.IsOpen) { menu.ShowResources(); return; }
+        ComboResourcesPanel.Ensure().Open(null, null);
     }
     private void OnChartLoaded(ChartData data) { selected = null; SelectDefault(); }
 
@@ -349,223 +346,5 @@ public class ComboTrainer : MonoBehaviour
             selectedIsLure = false; selected = null; // the lure expired: back to the default target
             SelectDefault();
         }
-        // one readout at a time: with a tracked headset (real or simulated) only the world panel, otherwise only the OnGUI overlay
-        bool wantWorld = showDebug && showWorldReadout && ComboHints.Headset;
-        if (worldPanel != null && worldPanel.activeSelf != wantWorld) worldPanel.SetActive(wantWorld);
-        if (!wantWorld || Time.unscaledTime < nextRefresh) return;
-        nextRefresh = Time.unscaledTime + readoutRefreshInterval;
-        if (worldLeft == null) BuildWorldReadout();
-        if (worldLeft != null) FillWorldPanel();
-    }
-
-    // Short labels for the headset panel (the OnGUI overlay keeps the long names)
-    private static string ShortName(ResourceId id)
-    {
-        switch (id)
-        {
-            case ResourceId.MaxCombo: return "Max combo";
-            case ResourceId.UltimateMeter: return "Ultimate %";
-            case ResourceId.DamageDealt: return "Damage";
-            case ResourceId.HitsLanded: return "Hits";
-            case ResourceId.PerfectHits: return "Perfect";
-            case ResourceId.ComboMultiplier: return "Multiplier";
-            case ResourceId.UltimatesUsed: return "Ultimates";
-            case ResourceId.FireCharge: return ComboTheme.ElementLabel(0);
-            case ResourceId.WaterCharge: return ComboTheme.ElementLabel(1);
-            case ResourceId.EarthCharge: return ComboTheme.ElementLabel(2);
-            case ResourceId.AirCharge: return ComboTheme.ElementLabel(3);
-            case ResourceId.SequencesCompleted: return "Sequences";
-            default: return id.ToString();
-        }
-    }
-
-    private void FillWorldPanel()
-    {
-        if (resources == null) return;
-        var left = new StringBuilder(); var right = new StringBuilder();
-        int i = 0;
-        foreach (ResourceId id in resources.All)
-        {
-            float v = resources.Get(id);
-            string val = id == ResourceId.ComboMultiplier ? "x" + v.ToString("F1")
-                       : v.ToString(Mathf.Approximately(v, Mathf.Round(v)) ? "F0" : "F1");
-            int col = i < 7 ? 0 : 1, idx = i < 7 ? i : i - 7;
-            if (idx < WorldRows) (col == 0 ? left : right).Append(ShortName(id)).Append(": ").Append(val).Append('\n');
-            i++;
-        }
-        worldLeft.text = left.ToString();
-        worldRight.text = right.ToString();
-        worldLine.text = (progression != null
-            ? "Mastery " + progression.ClearedCount + "/" + progression.ThresholdCount + "  |  " + progression.Stage
-            : "") + "\n" + WorldAccessLine();
-        ApplyWorldTheme();
-    }
-
-
-    /// <summary>Lines per column of the headset readout: the panel keeps its size, so a bigger text shows fewer lines (the laptop overlay shows all).</summary>
-    public static int WorldRows { get { float s = ComboTheme.Scale; return s > 1.4f ? 4 : s > 1.1f ? 5 : 7; } }
-
-    private static string WorldAccessLine()
-    {
-        return "Access: " + (ComboAccessibility.HighContrast ? "contrast" : "-") + ", " + ComboAccessibility.SizeName + ", " + (ComboAccessibility.SimplifiedText ? "simple" : "-") + " (F10)";
-    }
-
-    private Material worldBackMat;
-
-    // text size and high contrast for the headset panel: bigger letters in the same panel, solid black background in high contrast
-    private void ApplyWorldTheme()
-    {
-        float s = ComboTheme.Scale;
-        bool hc = ComboTheme.HighContrast;
-        foreach (TextMeshPro t in new[] { worldLeft, worldRight, worldLine })
-            if (t != null) t.fontSize = WorldFont * s;
-        if (worldLeft != null) { worldLeft.color = ComboTheme.White; worldRight.color = ComboTheme.White; worldLine.color = hc ? ComboTheme.Yellow : new Color(1f, 0.82f, 0.2f); }
-        if (worldBackMat != null)
-        {
-            Color c = hc ? Color.black : new Color(0.02f, 0.03f, 0.07f, 0.8f);
-            if (worldBackMat.HasProperty("_BaseColor")) worldBackMat.SetColor("_BaseColor", c);
-        }
-    }
-
-    private Transform cameraOffset;
-
-    // F1: where the head really is, to spot a camera under the floor or a wrong Camera Offset at a glance.
-    private void AppendHeadLines()
-    {
-        Camera cam = Camera.main;
-        if (cam != null)
-        {
-            Vector3 hp = cam.transform.position;
-            float pitch = -Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x);   // degrees, up is positive
-            sb.Append("Head: world (").Append(hp.x.ToString("0.00")).Append(", ").Append(hp.y.ToString("0.00")).Append(", ")
-              .Append(hp.z.ToString("0.00")).Append(")  pitch ").Append(pitch.ToString("0")).Append(" deg").Append('\n');
-        }
-        else sb.Append("Head: no main camera").Append('\n');
-        if (cameraOffset == null)
-        {
-            GameObject go = GameObject.Find("Camera Offset");
-            if (go != null) cameraOffset = go.transform;
-        }
-        sb.Append("Camera Offset Y: ").Append(cameraOffset != null ? cameraOffset.localPosition.y.ToString("0.000") : "-")
-          .Append("  height adj ").Append(ComboHeightAdjust.Offset.ToString("+0.00;-0.00;+0.00")).Append('\n');
-    }
-
-    private string BuildText()
-    {
-        sb.Clear();
-        if (resources != null)
-        {
-            foreach (ResourceId id in resources.All)
-            {
-                float v = resources.Get(id);
-                string val = id == ResourceId.ComboMultiplier ? "x" + v.ToString("F1")
-                           : v.ToString(Mathf.Approximately(v, Mathf.Round(v)) ? "F0" : "F1");
-                sb.Append(resources.DisplayName(id)).Append(": ").Append(val).Append('\n');
-            }
-        }
-        sb.Append("Last judgement: ").Append(judge != null && judge.HasJudgement ? judge.LastJudgement.ToString() : "-");
-        if (judge != null) sb.Append("  (misses ").Append(judge.MissCount).Append(')');
-        sb.Append('\n');
-        sb.Append("Element: ").Append(currentElement).Append('\n');
-        sb.Append("Face: ").Append(ComboFace.CurrentName).Append('\n');
-        sb.Append(ComboAccessibility.StateLine()).Append('\n');
-        sb.Append("Selected target: ");
-        if (selected != null) sb.Append('#').Append(selected.index + 1).Append(' ').Append(selected.label).Append(" (index ").Append(selected.index).Append(')');
-        else sb.Append('-');
-        sb.Append('\n').Append("Aim: ").Append(AimMode()).Append('\n');
-        AppendHeadLines();
-        if (progression != null)
-        {
-            sb.Append("Progression: cleared ").Append(progression.ClearedCount).Append('/').Append(progression.ThresholdCount)
-              .Append("  phase ").Append(progression.Phase).Append("  stage ").Append(progression.Stage)
-              .Append("  sandboxes ").Append(progression.SandboxesCompleted).Append('\n');
-        }
-        sb.Append("Last ultimate: ").Append(lastUltimate).Append("\n\n").Append(KeyHelp);
-        return sb.ToString();
-    }
-
-    private TextMeshPro MakeWorldText(Transform parent, string name, Vector2 pos, Vector2 size, TextAlignmentOptions align, Color c)
-    {
-        var go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        go.transform.localPosition = pos;
-        var t = go.AddComponent<TextMeshPro>();
-        if (TMP_Settings.instance == null || TMP_Settings.defaultFontAsset == null)
-        {
-            // TMP Essential Resources are not imported in this project: build a font from the built-in one.
-            Font f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (f != null) t.font = TMP_FontAsset.CreateFontAsset(f);
-        }
-        t.fontSize = WorldFont;
-        t.enableAutoSizing = false;
-        t.alignment = align;
-        t.textWrappingMode = TextWrappingModes.NoWrap;
-        t.overflowMode = TextOverflowModes.Overflow;
-        t.color = c;
-        t.rectTransform.sizeDelta = size;
-        return t;
-    }
-
-    private void BuildWorldReadout()
-    {
-        Transform parent = owner != null ? owner.transform : transform;
-        var panel = new GameObject("ComboReadoutPanel");
-        worldPanel = panel;
-        panel.SetActive(false);
-        panel.transform.SetParent(parent, false);
-        panel.transform.localPosition = WorldPanelPosition;
-        panel.transform.localScale = Vector3.one;
-        panel.transform.localRotation = Quaternion.identity; // faces the player looking along +Z
-        ComboHeightAdjust.Follow(panel.transform);
-
-        float w = WorldPanelSize.x, h = WorldPanelSize.y, col = (w - 0.06f) * 0.5f, rows = 0.36f;
-        worldLeft = MakeWorldText(panel.transform, "Left", new Vector2(-w * 0.5f + 0.03f + col * 0.5f, h * 0.5f - 0.03f - rows * 0.5f),
-                                  new Vector2(col, rows), TextAlignmentOptions.TopLeft, Color.white);
-        worldRight = MakeWorldText(panel.transform, "Right", new Vector2(0.03f + col * 0.5f, h * 0.5f - 0.03f - rows * 0.5f),
-                                   new Vector2(col, rows), TextAlignmentOptions.TopLeft, Color.white);
-        worldLine = MakeWorldText(panel.transform, "Progress", new Vector2(0f, -h * 0.5f + 0.08f),
-                                  new Vector2(w - 0.06f, 0.1f), TextAlignmentOptions.Center, new Color(1f, 0.82f, 0.2f));
-
-        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
-        if (sh != null)
-        {
-            GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(bg.GetComponent<Collider>());
-            bg.name = "Background";
-            bg.transform.SetParent(panel.transform, false);
-            bg.transform.localPosition = new Vector3(0f, 0f, 0.02f);
-            bg.transform.localScale = new Vector3(w, h, 1f);
-            var m = new Material(sh);
-            m.SetColor("_BaseColor", new Color(0.02f, 0.03f, 0.07f, 0.8f));   // dark, semi-transparent
-            m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f);
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            m.SetInt("_ZWrite", 0);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = 2990;   // before the (3000) TextMeshPro text, so the text is never covered by it
-            bg.GetComponent<Renderer>().sharedMaterial = m;
-            worldBackMat = m;
-        }
-        panel.SetActive(true);
-    }
-
-    private void OnGUI()
-    {
-        if (!showDebug || ComboHints.Headset || tracker == null || meter == null) return;   // laptop only: the headset has the world panel
-        string text = BuildText();
-        const float width = 380f, pad = 6f, lineHeight = 15f;
-        float height = lineHeight * (text.Split('\n').Length + 1) + pad * 2f;
-        var box = new Rect(10f, 10f, width, height);
-        Matrix4x4 oldMatrix = GUI.matrix;
-        GUI.matrix = Matrix4x4.TRS(new Vector3(10f, 10f, 0f), Quaternion.identity, Vector3.one * ComboTheme.Scale) * Matrix4x4.TRS(new Vector3(-10f, -10f, 0f), Quaternion.identity, Vector3.one);
-        Color old = GUI.color, oldContent = GUI.contentColor;
-        GUI.color = ComboTheme.HighContrast ? Color.black : new Color(0f, 0f, 0f, 0.6f);   // semi-transparent background, solid black in high contrast
-        GUI.DrawTexture(box, Texture2D.whiteTexture);
-        GUI.color = old;
-        GUI.contentColor = ComboTheme.HighContrast ? Color.white : oldContent;
-        GUI.Label(new Rect(box.x + pad, box.y + pad, width - pad * 2f, height - pad * 2f), text);
-        GUI.contentColor = oldContent;
-        GUI.matrix = oldMatrix;
     }
 }

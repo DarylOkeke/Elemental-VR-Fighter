@@ -33,10 +33,8 @@ public class ComboFade : MonoBehaviour
         go.transform.SetParent(cam.transform, false);
         go.transform.localPosition = new Vector3(0f, 0f, Mathf.Max(0.4f, cam.nearClipPlane + 0.1f));
         go.transform.localScale = new Vector3(4f, 4f, 1f);
-        Shader sh = Shader.Find("UI/Default");
-        if (sh == null) sh = Shader.Find("Sprites/Default");
         var f = go.AddComponent<ComboFade>();
-        f.material = new Material(sh);
+        f.material = ComboMaterials.Sprite(Color.black);
         f.material.SetFloat("unity_GUIZTestMode", 8f);   // always on top
         f.material.renderQueue = 4000;
         f.SetAlpha(startAlpha);

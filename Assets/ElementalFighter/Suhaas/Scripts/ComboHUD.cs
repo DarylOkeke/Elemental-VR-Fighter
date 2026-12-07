@@ -155,6 +155,125 @@ public class ComboHUD : MonoBehaviour
     private Image judgeStrip, missStrip;
     private readonly System.Collections.Generic.Dictionary<Text, string> baseLabels = new System.Collections.Generic.Dictionary<Text, string>();
 
+    // ---------------------------------------------------------------- text layout (no two text rects overlap at any text size)
+
+    /// <summary>Panel height (px) of the prefab; the layout below grows it.</summary>
+    public const float BasePanelHeight = 900f;
+    /// <summary>Height of the mastery band in the prefab (title row + goal row). The band now stacks its rows and everything below moves down by the growth.</summary>
+    public const float BaseBandHeight = 70f;
+
+    public struct HudRow { public string name; public float x, y, w, h; }
+
+    /// <summary>
+    /// The rows that are laid out by code, in panel pixels (top left origin, y down), for the font factor <paramref name="f"/>
+    /// (HUD canvas zoom is capped, the rest of the text size goes into the fonts). Texts are at least 28 px at Normal and grow with f;
+    /// every row is high enough for its line(s) at that font: 1.2 x font per line. Both the HUD and the layout audit use this one table.
+    /// </summary>
+    public sealed class HudLayout
+    {
+        public readonly System.Collections.Generic.List<HudRow> rows = new System.Collections.Generic.List<HudRow>();
+        public float dy;            // how far everything below the band moves down
+        public float height;        // panel height
+        public float pipX, pipY;    // first mastery pip
+        public HudRow Get(string n) { foreach (HudRow r in rows) if (r.name == n) return r; return default(HudRow); }
+    }
+
+    public static float FontFactorFor(float scale) { return scale / Mathf.Min(scale, HudMaxZoom); }
+
+    public static HudLayout ComputeLayout(float f, bool level)
+    {
+        var l = new HudLayout();
+        float line = 34f * f;                                  // one 28 px line (1.2 x) at the current factor
+        float y = 4f;
+        float a = Mathf.Ceil(36f * f);
+        float masteryW = Mathf.Ceil(270f * f);                 // "MASTERY 5/5" in bold 28 px x f
+        l.rows.Add(new HudRow { name = "MasteryText", x = 20f, y = y, w = masteryW, h = a });
+        l.pipX = 20f + masteryW + 12f; l.pipY = y + (a - 24f) * 0.5f;
+        y += a + 2f;
+        if (level)
+        {
+            float b = Mathf.Ceil(36f * f);
+            l.rows.Add(new HudRow { name = "LevelHeader", x = 20f, y = y, w = 450f, h = b });     // "LEVEL 1/3 EMBERS"
+            l.rows.Add(new HudRow { name = "LevelGoals", x = 470f, y = y, w = 210f, h = b });     // "Goals 2/5"
+            y += b + 2f;
+        }
+        float c = Mathf.Ceil(2f * line);                       // "Next goal: ..." wraps to at most two lines
+        l.rows.Add(new HudRow { name = "GoalText", x = 20f, y = y, w = 660f, h = c });
+        y += c + 6f;
+        l.dy = Mathf.Max(0f, y - BaseBandHeight);
+
+        // combo number: the prefab rect (70..210) touched the COMBO label (204); it ends at 204 now
+        l.rows.Add(new HudRow { name = "ComboNumber", x = 20f, y = 74f + l.dy, w = 220f, h = 130f });
+
+        // score / hits, lure line, lure counter: stacked one under the other in the (unused) sandbox banner space
+        float r = Mathf.Ceil(36f * f);
+        float yy = 728f + l.dy;
+        l.rows.Add(new HudRow { name = "Score", x = 20f, y = yy, w = 660f, h = r }); yy += r + 4f;
+        l.rows.Add(new HudRow { name = "LureLine", x = 20f, y = yy, w = 660f, h = r }); yy += r + 4f;
+        l.rows.Add(new HudRow { name = "LureCounter", x = 20f, y = yy, w = 660f, h = r }); yy += r;
+        l.height = Mathf.Max(BasePanelHeight + l.dy, yy + 8f);
+        return l;
+    }
+
+    /// <summary>Panel growth (px) the layout adds at the current text size (the layout audit uses it in edit mode).</summary>
+    public static float PanelHeightFor(bool level) { return ComputeLayout(FontFactorFor(ComboTheme.Scale), level).height; }
+
+    private static readonly string[] ShiftSkip = { "Background", "FlashOverlay", "MasteryBoard", "LockedHintStrip", "SandboxBanner", "ComboNumber", "Score", "LureLine", "LureCounter" };
+    private readonly System.Collections.Generic.Dictionary<RectTransform, Vector2> shiftBase = new System.Collections.Generic.Dictionary<RectTransform, Vector2>();
+    private int layoutKey = -1;
+
+    private static void Place(Text t, HudRow r, TextAnchor anchor, bool wrap)
+    {
+        if (t == null) return;
+        var rt = t.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f); rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(r.x, -r.y); rt.sizeDelta = new Vector2(r.w, r.h);
+        t.alignment = anchor;
+        t.resizeTextForBestFit = false;                         // best fit shrank the text below 28 px
+        t.horizontalOverflow = wrap ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+    }
+
+    private void ApplyHudLayout()
+    {
+        if (hudCard == null) return;
+        bool level = ComboLevelController.Instance != null && masteryBoard != null;
+        float f = hudCard.FontFactor;
+        int key = Mathf.RoundToInt(f * 1000f) * 4 + (level ? 1 : 0) + (levelHeaderText != null ? 2 : 0);
+        if (key == layoutKey) return;
+        layoutKey = key;
+        HudLayout l = ComputeLayout(f, level);
+        var root = (RectTransform)transform;
+        root.sizeDelta = new Vector2(root.sizeDelta.x, l.height);
+
+        foreach (Transform ch in transform)
+        {
+            var r = ch as RectTransform;
+            if (r == null) continue;
+            if (r.name == "Background" || r.name == "FlashOverlay" || r.name == "MasteryBoard") { r.sizeDelta = new Vector2(r.sizeDelta.x, l.height); continue; }
+            if (System.Array.IndexOf(ShiftSkip, r.name) >= 0) continue;
+            Vector2 b;
+            if (!shiftBase.TryGetValue(r, out b)) { b = r.anchoredPosition; shiftBase[r] = b; }
+            r.anchoredPosition = new Vector2(b.x, b.y - l.dy);
+        }
+        Place(masteryText, l.Get("MasteryText"), TextAnchor.MiddleLeft, false);
+        Place(goalText, l.Get("GoalText"), TextAnchor.UpperLeft, true);
+        Place(levelHeaderText, l.Get("LevelHeader"), TextAnchor.MiddleLeft, false);
+        Place(levelGoalsText, l.Get("LevelGoals"), TextAnchor.MiddleRight, false);
+        Place(comboText, l.Get("ComboNumber"), TextAnchor.MiddleCenter, false);
+        Place(scoreText, l.Get("Score"), TextAnchor.MiddleLeft, false);
+        Place(lureText, l.Get("LureLine"), TextAnchor.MiddleLeft, false);
+        Place(lureCounterText, l.Get("LureCounter"), TextAnchor.MiddleLeft, false);
+        if (masteryPips != null)
+            for (int i = 0; i < masteryPips.Length; i++)
+                if (masteryPips[i] != null)
+                {
+                    var pr = masteryPips[i].rectTransform;
+                    pr.anchorMin = pr.anchorMax = new Vector2(0f, 1f); pr.pivot = new Vector2(0f, 1f);
+                    pr.anchoredPosition = new Vector2(l.pipX + i * 36f, -l.pipY);
+                }
+    }
+
     private void SetupAccessibility()
     {
         if (hudCard != null) return;
@@ -167,6 +286,7 @@ public class ComboHUD : MonoBehaviour
         missStrip = MakePopupStrip(missText, "MissStrip");
         if (masteryPips != null)
             foreach (Image pip in masteryPips) { ComboThemeTag t = ComboTheme.TagOf(pip); if (t != null && pip != null) t.Role = ComboThemeRole.BarTrack; }
+        ApplyHudLayout();
     }
 
     // high contrast: judgement popups and MISS sit on a solid black strip
@@ -235,13 +355,25 @@ public class ComboHUD : MonoBehaviour
         }
     }
 
-    private void LateUpdate() { UpdateStrips(); }
+    private CanvasGroup hudGroup;
+
+    // the score screen is modal: the HUD (and the sandbox card) are invisible while it shows and come back as they were (alpha only)
+    private void HideForScoreScreen()
+    {
+        if (hudGroup == null) { hudGroup = GetComponent<CanvasGroup>(); if (hudGroup == null) hudGroup = gameObject.AddComponent<CanvasGroup>(); hudGroup.interactable = false; hudGroup.blocksRaycasts = false; }
+        bool hide = ComboScoreScreen.IsOpen;
+        hudGroup.alpha = hide ? 0f : 1f;
+        if (hide && sGroup != null) sGroup.alpha = 0f;
+    }
+
+    private void LateUpdate() { ApplyHudLayout(); UpdateStrips(); HideForScoreScreen(); }
 
     private void OnLockedMessage() { lockedFlashT = 0f; }
     private void OnLockedAttempt(ThresholdUnlock what) { lockedFlashT = 0f; } // every locked press restarts the flash
 
     private void OnDisable()
     {
+        if (hudGroup != null) hudGroup.alpha = 1f;
         ComboScoreScreen.OnLiquidated -= OnLiquidated;
         if (progression != null) { progression.OnLockedAttempt -= OnLockedAttempt; progression.OnLockedMessage -= OnLockedMessage; }
         if (tracker != null) tracker.OnComboChanged -= OnComboChanged;
@@ -566,6 +698,7 @@ public class ComboHUD : MonoBehaviour
         {
             levelHeaderText = MakeLevelText("LevelHeader", 2f, new Color(0.35f, 0.9f, 1f));
             levelGoalsText = MakeLevelText("LevelGoals", 20f, Gold);
+            layoutKey = -1;   // the layout places them (ApplyHudLayout in LateUpdate)
         }
         levelHeaderText.gameObject.SetActive(true);
         levelGoalsText.gameObject.SetActive(true);
@@ -584,7 +717,7 @@ public class ComboHUD : MonoBehaviour
         r.anchoredPosition = new Vector2(470f, -y); r.sizeDelta = new Vector2(210f, 18f);
         var t = go.AddComponent<Text>();
         t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        t.fontSize = 17; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleRight; t.color = c;
+        t.fontSize = 28; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleLeft; t.color = c;
         t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
         t.raycastTarget = false;
         return t;
