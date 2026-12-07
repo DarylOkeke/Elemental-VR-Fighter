@@ -1,20 +1,47 @@
+using System.Collections;
 using UnityEngine;
 
 public class DummyTarget : MonoBehaviour, IDamageable
 {
-    public float currentHealth = 100f;
+    public float maxHealth = 100f;
+    public Color hitFlashColor = Color.red;
 
-    public void TakeDamage(float amount, ElementType element, GameObject attacker)
+    private float currentHealth;
+    private Renderer rend;
+    private Color originalColor;
+
+    private void Start()
     {
-        currentHealth -= amount;
+        currentHealth = maxHealth;
+        rend = GetComponentInChildren<Renderer>();
+        if (rend != null && rend.material.HasProperty("_BaseColor"))
+        {
+            originalColor = rend.material.GetColor("_BaseColor");
+        }
+    }
 
-        string attackerName = attacker != null ? attacker.name : "Unknown";
-        Debug.Log($"[DummyTarget] Took {amount} {element} damage from {attackerName}. Remaining HP: {currentHealth}");
+    public void TakeDamage(float damage, ElementType element, GameObject attacker)
+    {
+        currentHealth -= damage;
+        Debug.Log($"{gameObject.name} took {damage} {element} damage! HP left: {currentHealth}");
+
+        if (rend != null) StartCoroutine(FlashHit());
 
         if (currentHealth <= 0f)
         {
-            Debug.Log("[DummyTarget] Health depleted. Resetting to 100 for testing.");
-            currentHealth = 100f;
+            // Reset HP so you can keep testing
+            currentHealth = maxHealth;
+            Debug.Log($"{gameObject.name} defeated — resetting HP.");
+        }
+    }
+
+    private IEnumerator FlashHit()
+    {
+        if (rend.material.HasProperty("_BaseColor"))
+        {
+            rend.material.SetColor("_BaseColor", hitFlashColor);
+            yield return new WaitForSeconds(0.15f);
+            rend.material.SetColor("_BaseColor", originalColor);
         }
     }
 }
