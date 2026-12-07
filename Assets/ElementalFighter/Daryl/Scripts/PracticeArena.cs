@@ -664,8 +664,16 @@ public class PracticeArena : MonoBehaviour
     void TradeFocus()
     {
         if (!trial.IsRunning) { Explain("Start a survival run before trading Focus."); return; }
-        if (trial.RepairKits >= PracticeTrialStats.MaxKits) { Explain("Your kit pouch is full."); return; }
-        if (!trial.TryTradeFocus()) { Explain("Dodge a live shot to earn Focus first."); return; }
+        if (trial.RepairKits >= PracticeTrialStats.MaxKits)
+        {
+            FighterCue("KITS FULL • USE ONE FIRST");
+            return;
+        }
+        if (!trial.TryTradeFocus())
+        {
+            FighterCue("DODGE A SHOT TO EARN FOCUS");
+            return;
+        }
         feedback.Confirm(rig.position + Vector3.up * .6f);
         Explain("Traded one Focus for a repair kit.");
         FighterCue("REPAIR KIT +1");
@@ -1097,7 +1105,8 @@ public class PracticeArena : MonoBehaviour
         trialAction = new InputAction(binding: "<XRController>{LeftHand}/secondaryButton");
         blockAction = new InputAction(binding: "<XRController>{LeftHand}/gripPressed");
         healAction = new InputAction(binding: "<XRController>{RightHand}/gripPressed");
-        tradeAction = new InputAction(binding: "<XRController>{RightHand}/thumbstickClicked");
+        tradeAction = new InputAction(type: InputActionType.Button, binding: "<XRController>{RightHand}/thumbstickClicked");
+        tradeAction.AddBinding("<XRController>{RightHand}/{Primary2DAxisClick}");
         shotAction.Enable();
         resetAction.Enable();
         trialAction.Enable();
