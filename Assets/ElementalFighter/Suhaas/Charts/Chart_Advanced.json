@@ -1,0 +1,57 @@
+{
+  "name": "Advanced Gauntlet",
+  "targets": [
+    { "index": 0, "label": "Left Pillar", "position": [-3.0, 1.5, 3.6] },
+    { "index": 1, "label": "Center", "position": [0.6, 1.4, 3.0] },
+    { "index": 2, "label": "Right Pillar", "position": [1.8, 1.5, 3.5] },
+    { "index": 3, "label": "High", "position": [-2.0, 2.9, 4.8] },
+    { "index": 4, "label": "Low Back", "position": [1.9, 0.8, 5.0] }
+  ],
+  "sequences": [
+    {
+      "name": "Pillar Cross", "bonusCombo": 4, "bonusMeter": 15,
+      "steps": [
+        { "element": "Fire", "target": 0, "timeLimit": 2.5 },
+        { "element": "Water", "target": 2, "timeLimit": 2.5 },
+        { "element": "Air", "target": 1, "timeLimit": 2.0 }
+      ]
+    },
+    {
+      "name": "Rising Tide", "bonusCombo": 4, "bonusMeter": 15,
+      "steps": [
+        { "element": "Water", "target": 4, "timeLimit": 3.0 },
+        { "element": "Earth", "target": 1, "timeLimit": 2.0 },
+        { "element": "Fire", "target": 3, "timeLimit": 1.5 }
+      ]
+    },
+    {
+      "name": "Four Winds", "bonusCombo": 6, "bonusMeter": 20,
+      "steps": [
+        { "element": "Air", "target": 0, "timeLimit": 3.0 },
+        { "element": "Air", "target": 3, "timeLimit": 2.0 },
+        { "element": "Air", "target": 2, "timeLimit": 2.0 },
+        { "element": "Earth", "target": 4, "timeLimit": 1.5 }
+      ]
+    },
+    {
+      "name": "Elemental Storm", "bonusCombo": 10, "bonusMeter": 30,
+      "steps": [
+        { "element": "Fire", "target": 1, "timeLimit": 3.0 },
+        { "element": "Water", "target": 0, "timeLimit": 2.5 },
+        { "element": "Earth", "target": 4, "timeLimit": 2.0 },
+        { "element": "Air", "target": 2, "timeLimit": 2.0 },
+        { "element": "Fire", "target": 3, "timeLimit": 1.5 }
+      ]
+    },
+    {
+      "name": "Grand Finale", "bonusCombo": 12, "bonusMeter": 40,
+      "steps": [
+        { "element": "Earth", "target": 4, "timeLimit": 3.0 },
+        { "element": "Water", "target": 1, "timeLimit": 2.0 },
+        { "element": "Fire", "target": 0, "timeLimit": 2.0 },
+        { "element": "Air", "target": 3, "timeLimit": 1.5 },
+        { "element": "Earth", "target": 2, "timeLimit": 1.5 }
+      ]
+    }
+  ]
+}
