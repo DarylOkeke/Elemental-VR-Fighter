@@ -309,11 +309,7 @@ public class ComboPointer : MonoBehaviour
 
     private static Material UnlitMaterial(Color c)
     {
-        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
-        if (sh == null) sh = Shader.Find("Sprites/Default");
-        var m = new Material(sh);
-        m.color = c;
-        return m;
+        return ComboMaterials.Unlit(c);
     }
 
     private void BuildHands()
@@ -322,7 +318,7 @@ public class ComboPointer : MonoBehaviour
         GameObject owner = tracker != null ? tracker.Owner : null;
         if (owner != null) parent = FindDeep(owner.transform, "Camera Offset");
         if (parent == null && owner != null) parent = owner.transform;
-        laserMaterial = new Material(Shader.Find("Sprites/Default"));
+        laserMaterial = ComboMaterials.Sprite(Color.white);
         left = MakeHand("Controller_Left", parent, true);
         right = MakeHand("Controller_Right", parent, false);
         handsBuiltTime = Time.unscaledTime;

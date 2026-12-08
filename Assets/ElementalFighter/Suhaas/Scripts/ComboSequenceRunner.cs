@@ -159,6 +159,7 @@ public class ComboSequenceRunner : MonoBehaviour
         foreach (ChartTarget t in data.targets)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.GetComponent<Renderer>().sharedMaterial = ComboMaterials.Unlit(Color.white);
             go.name = "ComboTarget_" + t.index;
             go.transform.SetParent(targetsRoot, true);
             Vector3 local = t.position != null && t.position.Length >= 3

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// Headset-comfort layout audit (edit mode, no simulator). A standing head at (0, 1.6, 0) in the Daryl rig's local space
@@ -142,6 +143,15 @@ public static class ComboLayoutAudit
         if (hud != null)
         {
             Element e = FromRect("Combo HUD panel", (RectTransform)hud.transform, rig);
+            // the text layout grows the panel (ComboHUD.ComputeLayout): half of the growth goes up, half down (centre pivot)
+            bool levelScene = Object.FindAnyObjectByType<ComboLevelController>() != null;
+            float growth = ComboHUD.PanelHeightFor(levelScene) - ((RectTransform)hud.transform).rect.height;
+            if (growth > 0.5f)
+            {
+                Vector3 upL = rig.InverseTransformDirection(hud.transform.up).normalized;
+                float m = growth * 0.5f * hud.transform.lossyScale.y / Mathf.Max(0.0001f, rig.lossyScale.y);
+                e.Corners[0] -= upL * m; e.Corners[3] -= upL * m; e.Corners[1] += upL * m; e.Corners[2] += upL * m;
+            }
             e.MustRead = true; e.IsHud = true;
             ScaleAbout(e, rig.InverseTransformPoint(hud.transform.position), Mathf.Min(ComboTheme.Scale, ComboHUD.HudMaxZoom));
             list.Add(e);
@@ -192,8 +202,10 @@ public static class ComboLayoutAudit
         ComboTrainer trainer = Object.FindAnyObjectByType<ComboTrainer>();
         if (trainer != null)
         {
-            Element e = MakePanel("World readout (F1, headset)", ComboTrainer.WorldPanelPosition, Quaternion.identity, ComboTrainer.WorldPanelSize.x, ComboTrainer.WorldPanelSize.y);
-            e.MustRead = true; e.IsHud = true;
+            // Show Resources / F1: always the world-space panel, placed from the head pose (1.7 m ahead, 0.05 m below the eyes)
+            Element e = MakePanel("Resources panel (F1 / Show Resources, modal)", Head + new Vector3(0f, -ComboResourcesPanel.CenterBelowHead, ComboResourcesPanel.Distance), Quaternion.identity,
+                                  ComboResourcesPanel.CardPixels.x * ComboResourcesPanel.CardScale, ComboResourcesPanel.CardPixels.y * ComboResourcesPanel.CardScale);
+            e.MustRead = true; e.IsHud = true; e.Central = true; e.Modal = true; e.Note = "1.5 x 0.9 m at 1.7 m, replaces the pause menu while open, fonts grow inside it";
             list.Add(e);
         }
 
@@ -431,6 +443,68 @@ public static class ComboLayoutAudit
         return sb.ToString();
     }
 
+
+    // ---------------------------------------------------------------- text rect overlap (Combo HUD)
+
+    private static bool Under(Transform t, Transform root, string name)
+    {
+        for (; t != null && t != root; t = t.parent) if (t.name == name) return true;
+        return false;
+    }
+
+    private static bool Overlaps(Rect a, Rect b)
+    {
+        return Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin) > 0.5f && Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin) > 0.5f;
+    }
+
+    /// <summary>
+    /// Reports every pair of text rects on the combo / mastery HUD that overlap at the current text size, texts below 28 px and rows
+    /// that leave the panel. The rows laid out by code (ComboHUD.ComputeLayout) are taken from that table, the others from the prefab
+    /// shifted by the band growth. Popups that are never shown together (judgement / MISS) and the never-shown sandbox banner are skipped.
+    /// Does not depend on the strings, so Simplified text gives the same result. Returns the WARN count.
+    /// </summary>
+    public static int CheckHudTextRects(StringBuilder report)
+    {
+        ComboHUD hud = Object.FindAnyObjectByType<ComboHUD>();
+        if (hud == null) return 0;
+        bool level = Object.FindAnyObjectByType<ComboLevelController>() != null;
+        float f = ComboHUD.FontFactorFor(ComboTheme.Scale);
+        ComboHUD.HudLayout lay = ComboHUD.ComputeLayout(f, level);
+        var rt = (RectTransform)hud.transform;
+        float shift = Mathf.Abs(rt.rect.height - lay.height) < 0.5f ? 0f : lay.dy;   // already laid out (play mode) or still the prefab
+        var names = new List<string>(); var rects = new List<Rect>();
+        var managed = new HashSet<string>();
+        int warns = 0;
+        foreach (ComboHUD.HudRow r in lay.rows)
+        {
+            managed.Add(r.name); names.Add(r.name); rects.Add(new Rect(r.x, r.y, r.w, r.h));
+            if (r.x < -0.5f || r.x + r.w > 700.5f || r.y + r.h > lay.height + 0.5f) { warns++; report.AppendLine("  WARN text row leaves the panel: " + r.name); }
+        }
+        var c = new Vector3[4];
+        foreach (Text t in hud.GetComponentsInChildren<Text>(true))
+        {
+            if (t.name == "LiquidatedFlash" || Under(t.transform, hud.transform, "SandboxBanner") || Under(t.transform, hud.transform, "LockedHintStrip")) continue;
+            if (managed.Contains(t.name))
+            {
+                if (t.fontSize < 28) { warns++; report.AppendLine("  WARN " + t.name + " font " + t.fontSize + " px is below 28"); }
+                continue;
+            }
+            t.rectTransform.GetWorldCorners(c);
+            Vector3 tl = rt.InverseTransformPoint(c[1]), br = rt.InverseTransformPoint(c[3]);
+            names.Add(t.name); rects.Add(new Rect(tl.x - rt.rect.xMin, rt.rect.yMax - tl.y + shift, br.x - tl.x, tl.y - br.y));
+        }
+        for (int i = 0; i < rects.Count; i++)
+            for (int j = i + 1; j < rects.Count; j++)
+            {
+                bool popups = (names[i] == "JudgementPopup" && names[j] == "MissPopup") || (names[i] == "MissPopup" && names[j] == "JudgementPopup");
+                if (popups || !Overlaps(rects[i], rects[j])) continue;
+                warns++;
+                report.AppendLine("  WARN text rects overlap on the Combo HUD: " + names[i] + " [" + rects[i].yMin.ToString("0") + ".." + rects[i].yMax.ToString("0") + "] / "
+                                  + names[j] + " [" + rects[j].yMin.ToString("0") + ".." + rects[j].yMax.ToString("0") + "]");
+            }
+        return warns;
+    }
+
     [MenuItem("Tools/Suhaas/Audit headset layout (all text sizes)")]
     public static void AuditAllSizesMenu()
     {
@@ -443,8 +517,12 @@ public static class ComboLayoutAudit
             List<Element> list = Collect();
             if (list.Count == 0) break;
             int warns = Run(list);
-            total += warns;
-            all.AppendLine(Table(list, "Headset layout audit, text size " + ComboAccessibility.SizeName + " (" + ComboTheme.Scale.ToString("0.00") + "x): " + warns + " WARN(s)"));
+            var textReport = new StringBuilder();
+            int textWarns = CheckHudTextRects(textReport);
+            total += warns + textWarns;
+            all.AppendLine(Table(list, "Headset layout audit, text size " + ComboAccessibility.SizeName + " (" + ComboTheme.Scale.ToString("0.00") + "x): " + (warns + textWarns) + " WARN(s)"));
+            all.AppendLine("Combo HUD text rect overlap check: " + textWarns + " WARN(s)");
+            all.Append(textReport);
         }
         ComboAccessibility.SetSizeForAudit(keep);
         Debug.Log("Layout audit at all three text sizes: " + total + " WARN(s) in total\n" + all);
@@ -456,7 +534,9 @@ public static class ComboLayoutAudit
         List<Element> list = Collect();
         if (list.Count == 0) return;
         int warns = Run(list);
-        Debug.Log(Table(list, "Headset layout audit: " + warns + " WARN(s)"));
+        var textReport = new StringBuilder();
+        int textWarns = CheckHudTextRects(textReport);
+        Debug.Log(Table(list, "Headset layout audit: " + (warns + textWarns) + " WARN(s)") + "Combo HUD text rect overlap check: " + textWarns + " WARN(s)\n" + textReport);
     }
 
     // ---------------------------------------------------------------- scene gizmo

@@ -236,17 +236,7 @@ public class ComboLureSpawner : MonoBehaviour
     private Material GetBaseMaterial()
     {
         if (baseMaterial != null) return baseMaterial;
-        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
-        if (sh == null) { baseMaterial = new Material(Shader.Find("Sprites/Default")); return baseMaterial; }
-        baseMaterial = new Material(sh);
-        baseMaterial.SetFloat("_Surface", 1f);
-        baseMaterial.SetFloat("_Blend", 0f);
-        baseMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        baseMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        baseMaterial.SetFloat("_ZWrite", 0f);
-        baseMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        baseMaterial.SetOverrideTag("RenderType", "Transparent");
-        baseMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        baseMaterial = ComboMaterials.UnlitTransparent(Color.white);
         return baseMaterial;
     }
 

@@ -80,7 +80,7 @@ public class ComboTarget : MonoBehaviour, IDamageable
                 ring.SetPosition(i, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 0.85f);
             }
             ring.widthMultiplier = 0.05f; // local units; the target is scaled 0.4
-            ring.material = new Material(Shader.Find("Sprites/Default"));
+            ring.material = ComboMaterials.Sprite(Color.white);
             ring.startColor = ring.endColor = Color.yellow;
             ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }

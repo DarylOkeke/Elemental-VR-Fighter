@@ -649,10 +649,15 @@ public class ComboProgression : MonoBehaviour
     private void OnAdvance(InputAction.CallbackContext c)
     {
         if (ComboPause.IsPaused) return;
-        string control = c.control != null ? c.control.name : "";
-        bool isEnter = control == "enter" || control == "numpadEnter" || control == "secondaryButton";   // Enter or right B
-        if (Stage == ProgressionStage.Reveal) CloseReveal();               // Enter / Space / right B
-        else if (Stage == ProgressionStage.Sandbox && isEnter) SkipSandbox(); // Enter only
+        // the score screen and the level intro own Enter / right B: one press never also advances this stage
+        if (ComboScoreScreen.IsOpen || ComboStartCard.IsOpen) return;
+        ComboLevelController lc = ComboLevelController.Instance;
+        if (lc != null && lc.IntroOpen) return;
+        // decided by the device path, not the control name (the Quest reports right B under another name): only Space is excluded
+        string path = c.control != null ? c.control.path : "";
+        bool isSpace = path.IndexOf("/space", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        if (Stage == ProgressionStage.Reveal) CloseReveal();                  // Enter / Space / right B
+        else if (Stage == ProgressionStage.Sandbox && !isSpace) SkipSandbox(); // Enter / right B, not Space
     }
 
     /// <summary>Debug (K): finishes whatever is showing, otherwise clears the next threshold immediately.</summary>
