@@ -16,7 +16,6 @@ public class EarthHandBender : MonoBehaviour
     public float foreheadHeightOffset = 0.12f;
     public float foreheadReleaseOffset = 0.02f;
     public float shieldPushOutDistance = 0.55f;
-    public float horizontalFollowSpeed = 12f;
 
     [Header("Ground Pointing Radius")]
     public float maxGroundRadius = 7.5f;
@@ -37,9 +36,11 @@ public class EarthHandBender : MonoBehaviour
 
     public EarthWallShield ActiveWall => activeWall;
     public bool IsHoldingFaceShield => activeWall != null && !activeWall.IsEnding && IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset);
+    public bool HasFullSizeOrb => activeOrb != null && (isOrbReady || activeOrb.transform.localScale.x >= 0.16f);
 
     private EarthOrbMove activeOrb;
     private EarthWallShield activeWall;
+    private bool isOrbReady = false;
 
     private Vector3 lastPosition;
     private readonly float[] speedBuffer = new float[6];
@@ -75,6 +76,23 @@ public class EarthHandBender : MonoBehaviour
         }
     }
 
+    public Vector3 ConsumeOrbForUltimate()
+    {
+        Vector3 pos = activeOrb != null ? activeOrb.transform.position : transform.position;
+        if (activeOrb != null)
+        {
+            activeOrb.OnHardenedAtHand -= HandleOrbHardened;
+            Destroy(activeOrb.gameObject);
+            activeOrb = null;
+        }
+        isOrbReady = false;
+        if (activeWall != null)
+        {
+            ReleaseActiveWall();
+        }
+        return pos;
+    }
+
     private bool IsHandAboveForehead(float radius, float heightOffset)
     {
         if (headTransform == null)
@@ -90,6 +108,11 @@ public class EarthHandBender : MonoBehaviour
 
     private void Update()
     {
+        if (UltimateState.IsAnyUltimateActive)
+        {
+            return;
+        }
+
         if (headTransform == null && Camera.main != null)
         {
             headTransform = Camera.main.transform;
@@ -121,6 +144,7 @@ public class EarthHandBender : MonoBehaviour
                 {
                     GameObject orbObj = Instantiate(earthOrbPrefab, groundPos, Quaternion.identity);
                     activeOrb = orbObj.GetComponent<EarthOrbMove>();
+                    isOrbReady = false;
                     if (activeOrb != null)
                     {
                         activeOrb.OnHardenedAtHand += HandleOrbHardened;
@@ -151,6 +175,7 @@ public class EarthHandBender : MonoBehaviour
                 activeOrb.OnHardenedAtHand -= HandleOrbHardened;
                 LaunchWithChestPlaneLogic(activeOrb, GetPeakHandSpeed());
                 activeOrb = null;
+                isOrbReady = false;
             }
         }
 
@@ -221,6 +246,7 @@ public class EarthHandBender : MonoBehaviour
         activeOrb.OnHardenedAtHand -= HandleOrbHardened;
         Destroy(activeOrb.gameObject);
         activeOrb = null;
+        isOrbReady = false;
 
         Vector3 flatForward = headTransform != null ? headTransform.forward : transform.forward;
         flatForward.y = 0f;
@@ -327,6 +353,7 @@ public class EarthHandBender : MonoBehaviour
 
     private void HandleOrbHardened()
     {
+        isOrbReady = true;
         StartCoroutine(TriggerHaptic(0.65f, 0.50f, 0.09f));
     }
 

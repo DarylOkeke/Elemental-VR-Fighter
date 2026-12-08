@@ -35,6 +35,7 @@ public class AirHandBender : MonoBehaviour
 
     public AirShieldWall ActiveShield => activeShield;
     public bool IsHoldingFaceShield => activeShield != null && !activeShield.IsEnding && IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset);
+    public bool HasFullSizeOrb => activeOrb != null && (activeOrb.IsFullyFormed || activeOrb.transform.localScale.x >= 0.16f);
 
     private AirOrbMove activeOrb;
     private AirShieldWall activeShield;
@@ -73,6 +74,22 @@ public class AirHandBender : MonoBehaviour
         }
     }
 
+    public Vector3 ConsumeOrbForUltimate()
+    {
+        Vector3 pos = activeOrb != null ? activeOrb.transform.position : transform.position;
+        if (activeOrb != null)
+        {
+            activeOrb.OnOrbFullyFormed -= HandleOrbFullyFormed;
+            activeOrb.CancelOrb();
+            activeOrb = null;
+        }
+        if (activeShield != null)
+        {
+            ReleaseActiveShield();
+        }
+        return pos;
+    }
+
     private bool IsHandAboveForehead(float radius, float heightOffset)
     {
         if (headTransform == null)
@@ -88,6 +105,11 @@ public class AirHandBender : MonoBehaviour
 
     private void Update()
     {
+        if (UltimateState.IsBendingDisabled)
+        {
+            return;
+        }
+
         if (headTransform == null && Camera.main != null)
         {
             headTransform = Camera.main.transform;

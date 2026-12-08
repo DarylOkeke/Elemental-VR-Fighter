@@ -34,9 +34,11 @@ public class FireHandBender : MonoBehaviour
 
     public FireWallShield ActiveWall => activeWall;
     public bool IsHoldingFaceShield => activeWall != null && !activeWall.IsEnding && IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset);
+    public bool HasFullSizeOrb => activeOrb != null && (isOrbReady || activeOrb.transform.localScale.x >= 0.16f);
 
     private FireOrbMove activeOrb;
     private FireWallShield activeWall;
+    private bool isOrbReady = false;
 
     private Vector3 lastPosition;
     private readonly float[] speedBuffer = new float[6];
@@ -72,6 +74,23 @@ public class FireHandBender : MonoBehaviour
         }
     }
 
+    public Vector3 ConsumeOrbForUltimate()
+    {
+        Vector3 pos = activeOrb != null ? activeOrb.transform.position : transform.position;
+        if (activeOrb != null)
+        {
+            activeOrb.OnIgnited -= HandleOrbIgnited;
+            activeOrb.CancelOrb();
+            activeOrb = null;
+        }
+        isOrbReady = false;
+        if (activeWall != null)
+        {
+            ReleaseActiveWall();
+        }
+        return pos;
+    }
+
     private bool IsHandAboveForehead(float radius, float heightOffset)
     {
         if (headTransform == null)
@@ -87,6 +106,11 @@ public class FireHandBender : MonoBehaviour
 
     private void Update()
     {
+        if (UltimateState.IsAnyUltimateActive)
+        {
+            return;
+        }
+
         if (headTransform == null && Camera.main != null)
         {
             headTransform = Camera.main.transform;
@@ -115,6 +139,7 @@ public class FireHandBender : MonoBehaviour
             {
                 GameObject orbObj = Instantiate(fireOrbPrefab, transform.position, Quaternion.identity);
                 activeOrb = orbObj.GetComponent<FireOrbMove>();
+                isOrbReady = false;
                 if (activeOrb != null)
                 {
                     activeOrb.OnIgnited += HandleOrbIgnited;
@@ -144,6 +169,7 @@ public class FireHandBender : MonoBehaviour
                 activeOrb.OnIgnited -= HandleOrbIgnited;
                 LaunchWithChestPlaneLogic(activeOrb, GetPeakHandSpeed());
                 activeOrb = null;
+                isOrbReady = false;
             }
         }
 
@@ -185,6 +211,7 @@ public class FireHandBender : MonoBehaviour
         activeOrb.OnIgnited -= HandleOrbIgnited;
         activeOrb.CancelOrb();
         activeOrb = null;
+        isOrbReady = false;
 
         Vector3 flatForward = headTransform != null ? headTransform.forward : transform.forward;
         flatForward.y = 0f;
@@ -269,6 +296,7 @@ public class FireHandBender : MonoBehaviour
 
     private void HandleOrbIgnited()
     {
+        isOrbReady = true;
         StartCoroutine(TriggerHaptic(0.3f, 0.25f, 0.05f));
     }
 

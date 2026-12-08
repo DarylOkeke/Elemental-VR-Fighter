@@ -37,6 +37,7 @@ public class WaterHandBender : MonoBehaviour
 
     public WaterShieldWall ActiveShield => activeShield;
     public bool IsHoldingFaceShield => activeShield != null && !activeShield.IsEnding && IsHandAboveForehead(overheadReleaseRadius, foreheadReleaseOffset);
+    public bool HasFullSizeOrb => activeOrb != null && (activeOrb.IsReadyToThrow || activeOrb.transform.localScale.x >= 0.16f);
 
     private Transform currentSatchelInRange;
     private WaterOrbMove activeOrb;
@@ -76,6 +77,22 @@ public class WaterHandBender : MonoBehaviour
         }
     }
 
+    public Vector3 ConsumeOrbForUltimate()
+    {
+        Vector3 pos = activeOrb != null ? activeOrb.transform.position : transform.position;
+        if (activeOrb != null)
+        {
+            activeOrb.OnStreamSnapped -= HandleStreamSnapped;
+            activeOrb.CancelDraw();
+            activeOrb = null;
+        }
+        if (activeShield != null)
+        {
+            ReleaseActiveShield();
+        }
+        return pos;
+    }
+
     private bool IsHandAboveForehead(float radius, float heightOffset)
     {
         if (headTransform == null)
@@ -91,6 +108,11 @@ public class WaterHandBender : MonoBehaviour
 
     private void Update()
     {
+        if (UltimateState.IsAnyUltimateActive)
+        {
+            return;
+        }
+
         if (headTransform == null && Camera.main != null)
         {
             headTransform = Camera.main.transform;
