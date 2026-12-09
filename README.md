@@ -1,23 +1,18 @@
 # Elemental VR Fighter
 
-We're building a 1v1 VR arena fighter based on elemental combat for CS 417.
+A multiplayer VR arena fighter for CS 417. Host or join a lobby, then face another player with elemental abilities and movement.
 
-## Getting started
+## Run from source
 
-`main` currently contains the folder structure only. The Unity starter is on `daryl/unity-scaffold`; it includes the arena and movement/health components, not a playable multiplayer match yet.
+1. Install Git LFS, clone this repository, and run `git lfs pull`.
+2. Open the repository in Unity Hub with **Unity 6000.5.6f1**. Install Android Build Support, SDK/NDK tools, and OpenJDK to build for Quest.
+3. Start in [LobbyScene](Assets/Scenes/LobbyScene.unity). Host a room on one headset and join it on the other. The lobby loads [GameScene](Assets/Scenes/GameScene.unity).
 
-1. Check out `daryl/unity-scaffold`.
-2. Open the repository folder in Unity Hub with **Unity 6000.5.6f1**.
-3. Open `Assets/ElementalFighter/Shared/Scenes/ElementalArena.unity`.
+For a standalone Quest build, select Android in **File → Build Profiles** and keep LobbyScene first and GameScene second. The separate test scenes are not the entry point for the team build.
 
-The project uses URP, OpenXR 1.17.1, XR Interaction Toolkit 3.5.1, and Input System 1.20.0.
+## Contributors
 
-## Project structure
-
-Under `Assets/ElementalFighter/`:
-
-- `Daryl/`: movement, dodging, and health
-- `Giovanni/`: elemental combat
-- `Suhaas/`: combos and ultimates
-- `Ethan/`: multiplayer and rounds
-- `Shared/Scenes/`: shared arena
+- Daryl Okeke: movement and practice systems
+- Giovanni Vera: elemental combat
+- Suhaas Kowthalam Jois: combos and progression
+- Ethan Olvera: multiplayer and match flow
