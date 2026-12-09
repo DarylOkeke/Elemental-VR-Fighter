@@ -90,10 +90,18 @@ public class LobbyManager : MonoBehaviourPunCallbacks
         Rebuild();
     }
 
-    public override void OnJoinedRoom()
+    // [FighterMatch] LobbyMatchStarter loads the arena once 2 players are in the room and both picked an element.
+    // This script only shows the waiting status (the original LoadLevel call was removed on purpose).
+    public override void OnJoinedRoom() { UpdateRoomStatus(); }
+    public override void OnPlayerEnteredRoom(Player newPlayer) { UpdateRoomStatus(); }
+    public override void OnPlayerLeftRoom(Player otherPlayer) { UpdateRoomStatus(); }
+
+    void UpdateRoomStatus()
     {
-        // The host loads the game scene; AutomaticallySyncScene drags everyone else along (and late joiners too).
-        if (PhotonNetwork.IsMasterClient) PhotonNetwork.LoadLevel(gameSceneName);
+        if (!PhotonNetwork.InRoom) return;
+        int count = PhotonNetwork.CurrentRoom.PlayerCount;
+        if (count < 2) SetStatus("Lobby ready. Pick your element and wait for an opponent...");
+        else SetStatus("Opponent found. Starting once you both picked an element...");
     }
 
     // ---------- helpers ----------
