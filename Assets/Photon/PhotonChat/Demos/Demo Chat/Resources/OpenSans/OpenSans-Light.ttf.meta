@@ -1,21 +1,21 @@
 fileFormatVersion: 2
-guid: a6aa145e5b99127428ecde3a5acbf68b
+guid: bbaca5b30a280e94898fcf473a98396c
 TrueTypeFontImporter:
-  serializedVersion: 2
+  externalObjects: {}
+  serializedVersion: 4
   fontSize: 16
   forceTextureCase: -2
-  characterSpacing: 1
-  characterPadding: 0
+  characterSpacing: 0
+  characterPadding: 1
   includeFontData: 1
-  use2xBehaviour: 0
-  fontNames: []
+  fontNames:
+  - Open Sans
+  fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1
   userData: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 119922
-  packageName: PUN 2 - FREE
-  packageVersion: 2.56
-  assetPath: Assets/Photon/PhotonChat/Demos/Demo Chat/Resources/OpenSans/OpenSans-Light.ttf
-  uploadId: 993206
+  assetBundleName: 
+  assetBundleVariant: 

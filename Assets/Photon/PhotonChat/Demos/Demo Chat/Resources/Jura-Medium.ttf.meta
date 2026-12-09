@@ -1,21 +1,21 @@
 fileFormatVersion: 2
-guid: d853fa7d5f479434e8c272b2dfa71983
+guid: d74ed240e14ad6f46bcad41c47d72697
 TrueTypeFontImporter:
-  serializedVersion: 2
+  externalObjects: {}
+  serializedVersion: 4
   fontSize: 16
   forceTextureCase: -2
-  characterSpacing: 1
-  characterPadding: 0
+  characterSpacing: 0
+  characterPadding: 1
   includeFontData: 1
-  use2xBehaviour: 0
-  fontNames: []
+  fontNames:
+  - Jura
+  fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1
   userData: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 119922
-  packageName: PUN 2 - FREE
-  packageVersion: 2.56
-  assetPath: Assets/Photon/PhotonChat/Demos/Demo Chat/Resources/Jura-Medium.ttf
-  uploadId: 993206
+  assetBundleName: 
+  assetBundleVariant: 

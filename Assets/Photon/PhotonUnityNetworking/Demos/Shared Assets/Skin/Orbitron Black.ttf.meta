@@ -1,22 +1,21 @@
 fileFormatVersion: 2
-guid: 495c9e2a934bcc640a8d7427b13cb680
+guid: 9cd9c2149591dd0479a1797f24c3b856
 TrueTypeFontImporter:
-  serializedVersion: 2
+  externalObjects: {}
+  serializedVersion: 4
   fontSize: 16
   forceTextureCase: -2
-  characterSpacing: 1
-  characterPadding: 0
+  characterSpacing: 0
+  characterPadding: 1
   includeFontData: 1
-  use2xBehaviour: 0
-  fontNames: []
+  fontNames:
+  - Orbitron
+  fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1
   userData: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 119922
-  packageName: PUN 2 - FREE
-  packageVersion: 2.56
-  assetPath: Assets/Photon/PhotonUnityNetworking/Demos/Shared Assets/Skin/Orbitron
-    Black.ttf
-  uploadId: 993206
+  assetBundleName: 
+  assetBundleVariant: 

@@ -1,21 +1,21 @@
 fileFormatVersion: 2
-guid: 23ccffaf915b101419d098a118141d9a
+guid: 828e15daaff9d0f47a97923949e010ee
 TrueTypeFontImporter:
-  serializedVersion: 2
+  externalObjects: {}
+  serializedVersion: 4
   fontSize: 16
   forceTextureCase: -2
-  characterSpacing: 1
-  characterPadding: 0
+  characterSpacing: 0
+  characterPadding: 1
   includeFontData: 1
-  use2xBehaviour: 0
-  fontNames: []
+  fontNames:
+  - Open Sans
+  fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1
   userData: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 119922
-  packageName: PUN 2 - FREE
-  packageVersion: 2.56
-  assetPath: Assets/Photon/PhotonChat/Demos/Demo Chat/Resources/OpenSans/OpenSans-Semibold.ttf
-  uploadId: 993206
+  assetBundleName: 
+  assetBundleVariant: 
