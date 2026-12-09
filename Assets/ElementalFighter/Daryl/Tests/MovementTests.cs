@@ -54,6 +54,31 @@ public class MovementTests
         Assert.AreEqual(stopped,root.transform.position);dash.enabled=true;dash.TryDash();yield return new WaitForSeconds(0.3f);
         Assert.That(root.transform.position.z,Is.EqualTo(stopped.z+2).Within(0.01));
     }
+    [UnityTest]
+    public IEnumerator ResetDashStopsMovementAndClearsCooldown()
+    {
+        var dash = root.AddComponent<DashController>();
+        Set(dash, "playerRoot", root.transform);
+        Set(dash, "viewTransform", root.transform);
+        Set(dash, "dashDuration", 1f);
+        Set(dash, "cooldown", 10f);
+
+        dash.TryDash();
+        Assert.IsTrue(dash.IsDashing);
+        Assert.Greater(dash.CooldownRemaining, 0f);
+        dash.ResetDash();
+        var spawn = new Vector3(0, 0, -3);
+        root.transform.position = spawn;
+        yield return null;
+        yield return null;
+
+        Assert.AreEqual(spawn, root.transform.position);
+        Assert.IsFalse(dash.IsDashing);
+        Assert.AreEqual(0f, dash.CooldownRemaining);
+        dash.TryDash();
+        Assert.IsTrue(dash.IsDashing);
+    }
+
     [UnityTest] public IEnumerator DashDoesNotLeaveArena()
     {
         var bounds=root.AddComponent<ArenaBounds>();Set(bounds,"playerRoot",root.transform);
@@ -67,6 +92,27 @@ public class MovementTests
         var slider=ui.AddComponent<Slider>();var bar=ui.AddComponent<HealthBar>();Set(bar,"health",health);Set(bar,"slider",slider);ui.SetActive(true);
         yield return null;health.TakeDamage(25);Assert.That(slider.value,Is.EqualTo(0.75f).Within(0.001));
     }
+    [UnityTest]
+    public IEnumerator HealthBarFindsParentHealthWhenUnassigned()
+    {
+        var health = root.AddComponent<Health>();
+        var ui = new GameObject("UI", typeof(RectTransform));
+        ui.SetActive(false);
+        ui.transform.SetParent(root.transform);
+        var slider = ui.AddComponent<Slider>();
+        var bar = ui.AddComponent<HealthBar>();
+        Set(bar, "slider", slider);
+        ui.SetActive(true);
+
+        yield return null;
+        health.TakeDamage(25f);
+        Assert.That(slider.value, Is.EqualTo(0.75f).Within(0.001f));
+        ui.SetActive(false);
+        health.ResetHealth();
+        ui.SetActive(true);
+        Assert.That(slider.value, Is.EqualTo(1f).Within(0.001f));
+    }
+
     [UnityTest] public IEnumerator BodyFollowsHeadPositionButStaysUpright()
     {
         var head=new GameObject("Head");head.transform.SetParent(root.transform);head.transform.position=new Vector3(1,1.5f,2);head.transform.rotation=Quaternion.Euler(30,90,20);

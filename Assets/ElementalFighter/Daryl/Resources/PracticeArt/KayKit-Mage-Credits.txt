@@ -1,0 +1,5 @@
+Mage model and animation by Kay Lousberg (KayKit Character Pack: Adventurers 1.0).
+https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Unity export retains Idle, Running_Strafe_Left, Running_Strafe_Right and
+Spellcast_Shoot; unused props and clips are omitted. Original atlas included.
