@@ -917,6 +917,7 @@ public class EarthUltimateController : MonoBehaviour
             rockDamagePerSecond,
             rockMatToUse
         );
+        SpellNet.TrackZone(() => beam.TargetPoint, () => beam != null, ElementType.Earth, beamImpactRadius + 0.45f);
 
         state.activeBeam = beam;
         SpawnEarthBurst(wallAnchorPoint, 0.45f, 24, 5.0f);
@@ -1014,7 +1015,7 @@ public class EarthUltimateController : MonoBehaviour
                 continue;
             }
 
-            if (nearby[i].GetComponentInParent<WaterShieldWall>() != null ||
+            if ((nearby[i].GetComponentInParent<WaterShieldWall>() != null || nearby[i].GetComponentInParent<IShield>() != null) ||
                 nearby[i].GetComponentInParent<EarthWallShield>() != null ||
                 nearby[i].GetComponentInParent<FireWallShield>() != null ||
                 nearby[i].GetComponentInParent<AirShieldWall>() != null)

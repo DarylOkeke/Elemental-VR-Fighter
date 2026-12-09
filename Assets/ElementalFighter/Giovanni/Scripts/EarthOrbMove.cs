@@ -457,7 +457,7 @@ public class EarthOrbMove : MonoBehaviour
                 valid = false;
             }
 
-            if (valid && (c.GetComponentInParent<WaterShieldWall>() != null
+            if (valid && ((c.GetComponentInParent<WaterShieldWall>() != null || c.GetComponentInParent<IShield>() != null)
                 || c.GetComponentInParent<AirShieldWall>() != null
                 || c.GetComponentInParent<FireWallShield>() != null
                 || c.GetComponentInParent<EarthWallShield>() != null))

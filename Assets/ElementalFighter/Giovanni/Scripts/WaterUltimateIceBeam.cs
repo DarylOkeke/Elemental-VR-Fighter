@@ -22,6 +22,7 @@ public class WaterUltimateIceBeam : MonoBehaviour
     private GameObject owner;
     private Vector3 cloudAnchor;
     private Vector3 currentGroundTarget;
+    public Vector3 GroundTarget => currentGroundTarget;
     private Vector3 desiredGroundTarget;
 
     private float cloudRadius;

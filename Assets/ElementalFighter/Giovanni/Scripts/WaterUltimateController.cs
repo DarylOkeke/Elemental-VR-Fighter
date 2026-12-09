@@ -452,6 +452,7 @@ public class WaterUltimateController : MonoBehaviour
             iceDamagePerSecond,
             iceShardMaterial
         );
+        SpellNet.TrackZone(() => beam.GroundTarget, () => beam != null, ElementType.Water, groundConeRadius + 0.35f);
 
         state.activeBeam = beam;
         StartCoroutine(TriggerHaptic(state.controller, 0.85f, 0.75f, 0.18f));
@@ -477,7 +478,7 @@ public class WaterUltimateController : MonoBehaviour
                 continue;
             }
 
-            if (nearby[i].GetComponentInParent<WaterShieldWall>() != null ||
+            if ((nearby[i].GetComponentInParent<WaterShieldWall>() != null || nearby[i].GetComponentInParent<IShield>() != null) ||
                 nearby[i].GetComponentInParent<EarthWallShield>() != null ||
                 nearby[i].GetComponentInParent<FireWallShield>() != null ||
                 nearby[i].GetComponentInParent<AirShieldWall>() != null)

@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-public class WaterShieldWall : MonoBehaviour, IDamageable
+public class WaterShieldWall : MonoBehaviour, IDamageable, IShield
 {
     [Header("Wide Water Shield Dimensions")]
     public float shieldWidth = 2.45f;

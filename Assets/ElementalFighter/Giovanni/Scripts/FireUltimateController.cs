@@ -704,6 +704,7 @@ public class FireUltimateController : MonoBehaviour
             thunderGroundConeRadius,
             thunderDamagePerSecond
         );
+        SpellNet.TrackZone(() => beam.GroundTarget, () => beam != null, ElementType.Fire, thunderGroundConeRadius + 0.45f);
 
         state.activeBeam = beam;
         StartCoroutine(TriggerHaptic(state.controller, 0.90f, 0.80f, 0.18f));
@@ -721,7 +722,7 @@ public class FireUltimateController : MonoBehaviour
             if (playerRoot != null && nearby[i].transform.IsChildOf(playerRoot.transform)) continue;
             if (nearby[i].GetComponentInParent<IDamageable>() == null) continue;
 
-            if (nearby[i].GetComponentInParent<WaterShieldWall>() != null ||
+            if ((nearby[i].GetComponentInParent<WaterShieldWall>() != null || nearby[i].GetComponentInParent<IShield>() != null) ||
                 nearby[i].GetComponentInParent<EarthWallShield>() != null ||
                 nearby[i].GetComponentInParent<FireWallShield>() != null ||
                 nearby[i].GetComponentInParent<AirShieldWall>() != null)

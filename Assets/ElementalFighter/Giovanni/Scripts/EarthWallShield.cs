@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-public class EarthWallShield : MonoBehaviour, IDamageable
+public class EarthWallShield : MonoBehaviour, IDamageable, IShield
 {
     [Header("Wide Stationary Earth Wall")]
     public float wallWidth = 2.65f;

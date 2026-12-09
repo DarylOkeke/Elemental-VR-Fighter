@@ -16,6 +16,8 @@ GameObject:
   - component: {fileID: 132936945063345837}
   - component: {fileID: 1795034991184943688}
   - component: {fileID: 5559891802905490796}
+  - component: {fileID: 2316763764548722271}
+  - component: {fileID: 7142697242355286895}
   m_Layer: 0
   m_Name: NetworkedPlayer
   m_TagString: Untagged
@@ -63,6 +65,7 @@ MonoBehaviour:
   ObservedComponents:
   - {fileID: 5956898145383045840}
   - {fileID: 3053575548175905073}
+  - {fileID: 2316763764548722271}
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
@@ -113,7 +116,7 @@ MonoBehaviour:
   useRightHand:
     m_UseReference: 0
     m_Action:
-      m_Name: 
+      m_Name: Use Right Hand
       m_Type: 0
       m_ExpectedControlType: 
       m_Id: bfbdd175-3ed6-4f41-aedc-9ffb32056ecc
@@ -126,7 +129,7 @@ MonoBehaviour:
   useLeftHand:
     m_UseReference: 0
     m_Action:
-      m_Name: 
+      m_Name: Use Left Hand
       m_Type: 0
       m_ExpectedControlType: 
       m_Id: 933d7398-0f12-4011-912a-72007f0f5945
@@ -193,6 +196,35 @@ MonoBehaviour:
   minDistance: 1.5
   maxDistance: 15
   talkingIcon: {fileID: 4532827602799020447}
+--- !u!114 &2316763764548722271
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 509848244485750847}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcfcc304a2f11c24f9c77d950cfadbdb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHealth
+  maxHealth: 100
+--- !u!114 &7142697242355286895
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 509848244485750847}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b02b6a6ed12eb14289aa2f35930872f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RemotePlayerHitbox
+  head: {fileID: 7494506783280688271}
+  radius: 0.28
+  topPadding: 0.12
+  flushInterval: 0.05
 --- !u!1 &3431987838708565879
 GameObject:
   m_ObjectHideFlags: 0
@@ -473,7 +505,6 @@ GameObject:
   m_Component:
   - component: {fileID: 7494506783280688271}
   - component: {fileID: 5511736331319365100}
-  - component: {fileID: 5562243234434209021}
   - component: {fileID: 5687947022677743922}
   - component: {fileID: 2229523168464602653}
   - component: {fileID: 7613082540736460083}
@@ -508,27 +539,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5514402364422942649}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
---- !u!135 &5562243234434209021
-SphereCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5514402364422942649}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Radius: 0.5
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!23 &5687947022677743922
 MeshRenderer:
   m_ObjectHideFlags: 0

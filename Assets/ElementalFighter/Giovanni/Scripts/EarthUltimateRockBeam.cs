@@ -25,6 +25,7 @@ public class EarthUltimateRockBeam : MonoBehaviour
     private GameObject owner;
     private Vector3 wallAnchor;
     private Vector3 currentTargetPoint;
+    public Vector3 TargetPoint => currentTargetPoint;
     private Vector3 desiredTargetPoint;
 
     private float wallConeRadius;

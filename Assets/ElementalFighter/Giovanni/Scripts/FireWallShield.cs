@@ -3,7 +3,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-public class FireWallShield : MonoBehaviour, IDamageable
+public class FireWallShield : MonoBehaviour, IDamageable, IShield
 {
     [Header("Wide Oval Fire Glass Dimensions")]
     public float shieldWidth = 2.45f;

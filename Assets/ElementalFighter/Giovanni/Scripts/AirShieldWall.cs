@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-public class AirShieldWall : MonoBehaviour, IDamageable
+public class AirShieldWall : MonoBehaviour, IDamageable, IShield
 {
     [Header("Wide Air Shield Dimensions")]
     public float shieldWidth = 2.45f;

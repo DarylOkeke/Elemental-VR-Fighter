@@ -139,6 +139,7 @@ public class FireHandBender : MonoBehaviour
             {
                 GameObject orbObj = Instantiate(fireOrbPrefab, transform.position, Quaternion.identity);
                 activeOrb = orbObj.GetComponent<FireOrbMove>();
+                SpellNet.TrackProjectile(orbObj.transform, ElementType.Fire);
                 isOrbReady = false;
                 if (activeOrb != null)
                 {
@@ -229,6 +230,7 @@ public class FireHandBender : MonoBehaviour
         activeWall.horizontalFollowSpeed = horizontalFollowSpeed;
         activeWall.OnFireWallLocked += HandleFireWallLocked;
         activeWall.Initialize(playerRoot, transform, headTransform, orbStartPos, pushedOutPos, flatForward, wallMat, moltenLavaMaterial);
+        { var netShield = activeWall; SpellNet.TrackShield(netShield.transform, ElementType.Fire, netShield, () => netShield != null && netShield.IsLockedWall); }
 
         StartCoroutine(TriggerHaptic(0.45f, 0.4f, 0.08f));
     }

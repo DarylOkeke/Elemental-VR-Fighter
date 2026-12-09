@@ -138,6 +138,7 @@ public class AirHandBender : MonoBehaviour
             {
                 GameObject orbObj = Instantiate(airOrbPrefab, transform.position, Quaternion.identity);
                 activeOrb = orbObj.GetComponent<AirOrbMove>();
+                SpellNet.TrackProjectile(orbObj.transform, ElementType.Air);
                 if (activeOrb != null)
                 {
                     activeOrb.OnOrbFullyFormed += HandleOrbFullyFormed;
@@ -243,6 +244,7 @@ public class AirHandBender : MonoBehaviour
             shieldMat,
             cloudShieldMaterial
         );
+        { var netShield = activeShield; SpellNet.TrackShield(netShield.transform, ElementType.Air, netShield, () => netShield != null && netShield.IsCloudHardened); }
 
         StartCoroutine(TriggerHaptic(0.25f, 0.28f, 0.07f));
     }

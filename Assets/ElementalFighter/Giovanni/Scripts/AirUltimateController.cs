@@ -677,6 +677,7 @@ public class AirUltimateController : MonoBehaviour
             tornadoDamagePerSecond,
             cloudSpiralDissolveDuration
         );
+        { var netTornado = activeTornado; SpellNet.TrackZone(() => netTornado.transform.position, () => netTornado != null, ElementType.Air, tornadoBaseRadius + 0.55f); }
 
         StartCoroutine(TriggerDualHaptics(0.95f, 0.85f, 0.28f));
     }
@@ -820,7 +821,7 @@ public class AirUltimateController : MonoBehaviour
             if (playerRoot != null && nearby[i].transform.IsChildOf(playerRoot.transform)) continue;
             if (nearby[i].GetComponentInParent<IDamageable>() == null) continue;
 
-            if (nearby[i].GetComponentInParent<WaterShieldWall>() != null ||
+            if ((nearby[i].GetComponentInParent<WaterShieldWall>() != null || nearby[i].GetComponentInParent<IShield>() != null) ||
                 nearby[i].GetComponentInParent<EarthWallShield>() != null ||
                 nearby[i].GetComponentInParent<FireWallShield>() != null ||
                 nearby[i].GetComponentInParent<AirShieldWall>() != null ||
@@ -1213,6 +1214,16 @@ public class AirUltimateController : MonoBehaviour
 public class AirUltimateInvincibilityBarrier : MonoBehaviour, IDamageable
 {
     private GameObject owner;
+
+    private void OnEnable()
+    {
+        if (PlayerHealth.Local != null) PlayerHealth.Local.Invulnerable = true;
+    }
+
+    private void OnDisable()
+    {
+        if (PlayerHealth.Local != null) PlayerHealth.Local.Invulnerable = false;
+    }
 
     public void Initialize(GameObject playerOwner)
     {

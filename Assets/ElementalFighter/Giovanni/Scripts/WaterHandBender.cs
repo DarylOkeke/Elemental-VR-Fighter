@@ -141,6 +141,7 @@ public class WaterHandBender : MonoBehaviour
             {
                 GameObject orbObj = Instantiate(waterOrbPrefab, currentSatchelInRange.position, Quaternion.identity);
                 activeOrb = orbObj.GetComponent<WaterOrbMove>();
+                SpellNet.TrackProjectile(orbObj.transform, ElementType.Water);
                 if (activeOrb != null)
                 {
                     activeOrb.OnStreamSnapped += HandleStreamSnapped;
@@ -246,6 +247,7 @@ public class WaterHandBender : MonoBehaviour
             shieldMat,
             iceShieldMaterial
         );
+        { var netShield = activeShield; SpellNet.TrackShield(netShield.transform, ElementType.Water, netShield, () => netShield != null && netShield.IsFrozen); }
 
         StartCoroutine(TriggerHaptic(0.3f, 0.3f, 0.07f));
     }

@@ -150,8 +150,7 @@ PlayerSettings:
   tvOSBundleVersion: 1.0
   bundleVersion: 0.1.0
   preloadedAssets:
-  - {fileID: 881538356568941206, guid: 06df38a57ae913a40b2685a1df3d473f, type: 2}
-  - {fileID: 7566017890725746992, guid: 1ed680aaf98e1cb4788942b6da5d0fe0, type: 2}
+  - {fileID: 11400000, guid: 5c055c633f3ea4f70b470e9399666cad, type: 2}
   metroInputSource: 0
   wsaTransparentSwapchain: 0
   xboxOneDisableKinectGpuReservation: 1

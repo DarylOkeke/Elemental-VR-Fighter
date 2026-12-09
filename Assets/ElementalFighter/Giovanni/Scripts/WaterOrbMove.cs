@@ -197,7 +197,7 @@ public class WaterOrbMove : MonoBehaviour
             if (owner != null && c.transform.IsChildOf(owner.transform)) continue;
 
             // Only pull toward damageable entities (enemies / opponent rigs), not water shields
-            if (c.GetComponentInParent<WaterShieldWall>() != null) continue;
+            if ((c.GetComponentInParent<WaterShieldWall>() != null || c.GetComponentInParent<IShield>() != null)) continue;
             IDamageable damageable = c.GetComponentInParent<IDamageable>();
             if (damageable == null) continue;
 

@@ -49,6 +49,9 @@ MonoBehaviour:
   - RPC_Chat
   - RPC_Result
   - RPC_Spend
+  - RPC_PlayerDied
+  - RPC_ShieldDamage
+  - RPC_TakeDamage
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 0

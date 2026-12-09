@@ -144,6 +144,7 @@ public class EarthHandBender : MonoBehaviour
                 {
                     GameObject orbObj = Instantiate(earthOrbPrefab, groundPos, Quaternion.identity);
                     activeOrb = orbObj.GetComponent<EarthOrbMove>();
+                    SpellNet.TrackProjectile(orbObj.transform, ElementType.Earth);
                     isOrbReady = false;
                     if (activeOrb != null)
                     {
@@ -265,6 +266,7 @@ public class EarthHandBender : MonoBehaviour
         activeWall = wallObj.AddComponent<EarthWallShield>();
         activeWall.OnWallHardened += HandleWallHardened;
         activeWall.Initialize(playerRoot, transform, headTransform, groundPos, flatForward, matToUse);
+        { var netShield = activeWall; SpellNet.TrackShield(netShield.transform, ElementType.Earth, netShield, () => netShield != null && netShield.IsHardened); }
 
         StartCoroutine(TriggerHaptic(0.55f, 0.45f, 0.09f));
     }

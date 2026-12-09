@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &7907313051270418463
+--- !u!1 &8303709289293172175
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,15 +8,16 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2253408008351801945}
-  - component: {fileID: 8159510991168362067}
-  - component: {fileID: 5457851813009316554}
-  - component: {fileID: 381192287350117481}
-  - component: {fileID: 2621619085391573223}
-  - component: {fileID: 5087367951431093908}
-  - component: {fileID: 643973940908028433}
-  - component: {fileID: 2400200110183474843}
-  - component: {fileID: 4607299472057632680}
+  - component: {fileID: 3852144342662686464}
+  - component: {fileID: 3010219878356239301}
+  - component: {fileID: 5248041966341897441}
+  - component: {fileID: 7521776542429602123}
+  - component: {fileID: 2704785759735330229}
+  - component: {fileID: 2283074263822949109}
+  - component: {fileID: -5597497399314547284}
+  - component: {fileID: 1887074054385759787}
+  - component: {fileID: 2917231419396413236}
+  - component: {fileID: -1956297339234891296}
   m_Layer: 0
   m_Name: WaterOrb
   m_TagString: Untagged
@@ -24,59 +25,38 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &2253408008351801945
+--- !u!4 &3852144342662686464
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
+  m_GameObject: {fileID: 8303709289293172175}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.12, y: 0.12, z: 0.12}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &8159510991168362067
+--- !u!33 &3010219878356239301
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
+  m_GameObject: {fileID: 8303709289293172175}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
---- !u!135 &5457851813009316554
-SphereCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Radius: 0.5
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!23 &381192287350117481
+--- !u!23 &5248041966341897441
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
+  m_GameObject: {fileID: 8303709289293172175}
   m_Enabled: 1
-  m_CastShadows: 1
+  m_CastShadows: 0
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
@@ -93,7 +73,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ca64f574ce44efa46b698d749f1b3127, type: 2}
+  - {fileID: 2100000, guid: e00b96674584f4c6a8cb07289df5b4f4, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -102,7 +82,7 @@ MeshRenderer:
   m_LightProbeVolumeOverride: {fileID: 0}
   m_ScaleInLightmap: 1
   m_ReceiveGI: 1
-  m_PreserveUVs: 1
+  m_PreserveUVs: 0
   m_IgnoreNormalsForChartDetection: 0
   m_ImportantGI: 0
   m_StitchLightmapSeams: 1
@@ -117,13 +97,34 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!54 &2621619085391573223
+--- !u!135 &7521776542429602123
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8303709289293172175}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 0.5
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!54 &2704785759735330229
 Rigidbody:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
+  m_GameObject: {fileID: 8303709289293172175}
   serializedVersion: 5
   m_Mass: 1
   m_LinearDamping: 0
@@ -144,13 +145,50 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
---- !u!114 &5087367951431093908
+--- !u!114 &2283074263822949109
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
+  m_GameObject: {fileID: 8303709289293172175}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c80f8ce51a18670458b8564bb4ac7e1a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaterOrbMove
+  waterMaterial: {fileID: 2100000, guid: e00b96674584f4c6a8cb07289df5b4f4, type: 2}
+  minOrbScale: 0.04
+  fullOrbScale: 0.24
+  heightForFullSize: 0.45
+  tubeSegments: 14
+  radialSegments: 8
+  streamThicknessMultiplier: 0.45
+  streamRetractDuration: 0.28
+  absorbPulseStrength: 0.16
+  absorbPulseDuration: 0.18
+  dragLagTime: 0.09
+  maxStretch: 0.45
+  stretchSensitivity: 1.6
+  dropSpeedThreshold: 0.5
+  launchSpeedMultiplier: 6
+  minLaunchSpeed: 3
+  maxLaunchSpeed: 35
+  planeRiseResponsiveness: 7
+  maxPlaneRiseSpeed: 4
+  flightLifetime: 5
+  damage: 15
+  enableTargetMagnet: 1
+  magnetRadius: 15
+  magnetStrength: 0.2
+  magnetForwardConeDot: 0.35
+--- !u!114 &-5597497399314547284
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8303709289293172175}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0ad34abafad169848a38072baa96cdb2, type: 3}
@@ -274,13 +312,13 @@ MonoBehaviour:
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
   m_MaxAngularVelocityDelta: 20
---- !u!114 &643973940908028433
+--- !u!114 &1887074054385759787
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
+  m_GameObject: {fileID: 8303709289293172175}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
@@ -293,18 +331,18 @@ MonoBehaviour:
   OwnershipTransfer: 0
   observableSearch: 2
   ObservedComponents:
-  - {fileID: 2400200110183474843}
-  - {fileID: 4607299472057632680}
+  - {fileID: 2917231419396413236}
+  - {fileID: -1956297339234891296}
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
---- !u!114 &2400200110183474843
+--- !u!114 &2917231419396413236
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
+  m_GameObject: {fileID: 8303709289293172175}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 627855c7f81362d41938ffe0b1475957, type: 3}
@@ -314,16 +352,16 @@ MonoBehaviour:
   m_SynchronizeRotation: 1
   m_SynchronizeScale: 0
   m_UseLocal: 1
---- !u!114 &4607299472057632680
+--- !u!114 &-1956297339234891296
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7907313051270418463}
+  m_GameObject: {fileID: 8303709289293172175}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d4ca0e01c060f0c4a87edab3f1cd9550, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkedGrabbable
-  transformSync: {fileID: 2400200110183474843}
+  transformSync: {fileID: 2917231419396413236}
