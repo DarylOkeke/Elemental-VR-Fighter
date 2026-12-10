@@ -319,6 +319,34 @@ public static class BendingFightSetup
             notes.Add("Created ReadyButton at (0, 1.15, 0.55) - move it wherever your players spawn.");
         }
 
+        // ---- Back-to-lobby button (appears after the match, next to the ready button)
+        if (UnityEngine.Object.FindFirstObjectByType<LobbyButton>() == null)
+        {
+            ReadyButton existingReady = UnityEngine.Object.FindFirstObjectByType<ReadyButton>();
+            Vector3 lp = (existingReady != null ? existingReady.transform.position : new Vector3(0f, fy + 1.1f, 0.2f)) + new Vector3(0.5f, 0f, 0f);
+            GameObject lroot = new GameObject("LobbyButton");
+            lroot.transform.position = lp;
+            GameObject lvis = new GameObject("Visual");
+            lvis.transform.SetParent(lroot.transform, false);
+
+            GameObject ldisc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            ldisc.name = "Disc";
+            UnityEngine.Object.DestroyImmediate(ldisc.GetComponent<Collider>());
+            ldisc.transform.SetParent(lvis.transform, false);
+            ldisc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            ldisc.transform.localScale = new Vector3(0.34f, 0.03f, 0.34f);
+            ldisc.GetComponent<Renderer>().sharedMaterial = TempMat(new Color(0.25f, 0.5f, 0.95f));
+
+            GameObject lcanvas = MakeWorldCanvas("LobbyLabel", lp + new Vector3(0f, 0f, -0.03f), new Vector2(320, 160), 0.0012f);
+            lcanvas.transform.SetParent(lvis.transform, true);
+            var llabel = MakeText(lcanvas.transform, "Label", "BACK TO\nLOBBY", 36, Vector2.zero, new Vector2(300, 140));
+
+            LobbyButton lb = lroot.AddComponent<LobbyButton>();
+            lb.visual = lvis; lb.body = ldisc.GetComponent<Renderer>(); lb.label = llabel;
+            EditorUtility.SetDirty(lb);
+            notes.Add("Created LobbyButton next to the ReadyButton (shows after the match).");
+        }
+
         // ---- HUD
         if (UnityEngine.Object.FindFirstObjectByType<MatchHUD>() == null)
         {

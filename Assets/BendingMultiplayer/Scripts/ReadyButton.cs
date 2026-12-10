@@ -31,14 +31,14 @@ public class ReadyButton : MonoBehaviour
 
         Color c;
         string text;
-        if (m.State == MatchState.MatchOver) { text = "REMATCH"; c = Gold; }
-        else
         {
+            bool over = m.State == MatchState.MatchOver;
+            string word = over ? "REMATCH" : "READY";
             bool me = MatchManager.IsReady(PhotonNetwork.LocalPlayer);
             int ready = 0, total = m.Fighters().Count;
             foreach (var p in m.Fighters()) if (MatchManager.IsReady(p)) ready++;
-            text = me ? "READY!\n(" + ready + "/" + Mathf.Max(total, m.MinFighters) + ")" : "READY?\ntouch me";
-            c = me ? On : Idle;
+            text = me ? word + "!\n(" + ready + "/" + Mathf.Max(total, m.MinFighters) + ")" : word + "?\ntouch me";
+            c = me ? On : (over ? Gold : Idle);
         }
         if (label != null) label.text = text;
         if (body != null) body.material.color = c;
@@ -60,7 +60,6 @@ public class ReadyButton : MonoBehaviour
         MatchManager m = MatchManager.Instance;
         if (m == null) return;
         cooldown = Time.time + 0.8f;
-        if (m.State == MatchState.Waiting) m.ToggleReady();
-        else if (m.State == MatchState.MatchOver) m.RequestRematch();
+        m.ToggleReady(); // Waiting = ready for first fight, MatchOver = ready for rematch
     }
 }

@@ -29,7 +29,9 @@ public class PlayerHealth : MonoBehaviourPun, IPunObservable
 
     public void ResetForRound()
     {
-        if (photonView.IsMine) Current = maxHealth;
+        if (!photonView.IsMine) return;
+        Current = maxHealth;
+        Invulnerable = false;
     }
 
     [PunRPC]

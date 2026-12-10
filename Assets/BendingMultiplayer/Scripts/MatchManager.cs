@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine;
@@ -32,6 +33,7 @@ public class MatchManager : MonoBehaviourPunCallbacks
     [SerializeField] float countdownSeconds = 3f;
     [SerializeField] float roundSeconds = 90f;
     [SerializeField] float roundOverSeconds = 4f;
+    [SerializeField] string lobbySceneName = "LobbyScene";
 
     public event Action Changed;
 
@@ -104,10 +106,20 @@ public class MatchManager : MonoBehaviourPunCallbacks
         return PhotonNetwork.CurrentRoom == null ? 0 : Geti(PhotonNetwork.CurrentRoom.CustomProperties, FightKeys.WinsPrefix + actor, 0);
     }
 
+    /// <summary>
+    /// "Ready" is stamped with the room's state-change counter, so it only counts for the state it was pressed in.
+    /// A stale ready flag from an earlier state (or a disconnected player) can never auto-start anything.
+    /// </summary>
     public static bool IsReady(Player p)
     {
         object o;
-        return p != null && p.CustomProperties.TryGetValue(FightKeys.Ready, out o) && o is bool && (bool)o;
+        return p != null && p.CustomProperties.TryGetValue(FightKeys.Ready, out o) && o is int && (int)o == CurSeq();
+    }
+
+    static int CurSeq()
+    {
+        Room room = PhotonNetwork.CurrentRoom;
+        return room == null ? 0 : Geti(room.CustomProperties, FightKeys.Seq, 0);
     }
 
     public float Dealt(Player p)
@@ -125,17 +137,45 @@ public class MatchManager : MonoBehaviourPunCallbacks
 
     // ------------------------------------------------------------------ player actions
 
+    /// <summary>Same ready system before the first fight AND before a rematch.</summary>
     public void ToggleReady()
     {
-        if (State != MatchState.Waiting) return;
+        if (State != MatchState.Waiting && State != MatchState.MatchOver) return;
         if (FighterIndex(PhotonNetwork.LocalPlayer) < 0) return;
         SetLocalReady(!IsReady(PhotonNetwork.LocalPlayer));
     }
 
-    public void RequestRematch()
+    public void RequestRematch() { ToggleReady(); }
+
+    bool leaving;
+
+    /// <summary>Leaves the room and goes back to the lobby scene.</summary>
+    public void LeaveToLobby()
     {
-        if (State != MatchState.MatchOver) return;
-        photonView.RPC(nameof(RPC_Rematch), RpcTarget.MasterClient);
+        // prefer the project's own GameSceneManager.LeaveToLobby() if it exists in this scene
+        foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (mb == null || mb.GetType().Name != "GameSceneManager") continue;
+            MethodInfo mi = mb.GetType().GetMethod("LeaveToLobby", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (mi != null && mi.GetParameters().Length == 0) { mi.Invoke(mb, null); return; }
+        }
+        SpellNet.ClearLocal();
+        if (PhotonNetwork.InRoom) { leaving = true; PhotonNetwork.LeaveRoom(); }
+        else UnityEngine.SceneManagement.SceneManager.LoadScene(lobbySceneName);
+    }
+
+    public override void OnLeftRoom()
+    {
+        if (leaving) { leaving = false; UnityEngine.SceneManagement.SceneManager.LoadScene(lobbySceneName); }
+    }
+
+    public string DebugLine()
+    {
+        Player me = PhotonNetwork.LocalPlayer;
+        PlayerHealth h = PlayerHealth.Local;
+        return State + "  seq " + appliedSeq + "  me#" + me.ActorNumber + " idx " + FighterIndex(me) +
+               "  players " + PhotonNetwork.PlayerList.Length +
+               "  alive " + (h != null && h.IsAlive) + "  inv " + (h != null && h.Invulnerable);
     }
 
     /// <summary>Called by the local PlayerHealth when we hit 0.</summary>
@@ -146,23 +186,28 @@ public class MatchManager : MonoBehaviourPunCallbacks
 
     static void SetLocalReady(bool r)
     {
-        PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable { { FightKeys.Ready, r } });
+        PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable { { FightKeys.Ready, r ? CurSeq() : -1 } });
     }
 
     // ------------------------------------------------------------------ master logic
 
+    float nextSync;
+
     void Update()
     {
+        // safety net: if a room-property callback was ever missed (rejoin, master switch) catch up within 0.5s
+        if (PhotonNetwork.InRoom && Time.time >= nextSync) { nextSync = Time.time + 0.5f; Sync(); }
+
         if (!PhotonNetwork.InRoom || !PhotonNetwork.IsMasterClient) return;
         double age = StateAge;
         switch (State)
         {
             case MatchState.Waiting:
-            {
-                List<Player> f = Fighters();
-                if (f.Count >= minFighters && f.All(IsReady)) StartMatch();
-                break;
-            }
+                {
+                    List<Player> f = Fighters();
+                    if (f.Count >= minFighters && f.All(IsReady)) StartMatch();
+                    break;
+                }
             case MatchState.Countdown:
                 if (age >= countdownSeconds) Transition(MatchState.Fighting, Round, -1, null);
                 break;
@@ -172,6 +217,14 @@ public class MatchManager : MonoBehaviourPunCallbacks
             case MatchState.RoundOver:
                 if (age >= roundOverSeconds) Transition(MatchState.Countdown, Round + 1, -1, null);
                 break;
+            case MatchState.MatchOver:
+                {
+                    // rematch uses the same ready system: both fighters must press REMATCH,
+                    // and the result screen stays up for at least 3 seconds first
+                    List<Player> f = Fighters();
+                    if (age >= 3.0 && f.Count >= minFighters && f.All(IsReady)) StartMatch();
+                    break;
+                }
         }
     }
 
@@ -287,12 +340,14 @@ public class MatchManager : MonoBehaviourPunCallbacks
 
             case MatchState.Fighting:
                 FighterRig.Request(true);
+                ResetHealth(); // clean slate: full health, not dead, not invulnerable
                 break;
 
             case MatchState.RoundOver:
             case MatchState.MatchOver:
                 FighterRig.Request(false);
                 SpellNet.ClearLocal();
+                if (s == MatchState.MatchOver) SetLocalReady(false); // everyone must press REMATCH again
                 PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable { { FightKeys.Dealt, MatchStats.DamageDealt } });
                 break;
         }
