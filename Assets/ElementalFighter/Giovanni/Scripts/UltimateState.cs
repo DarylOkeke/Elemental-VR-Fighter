@@ -4,9 +4,17 @@ public static class UltimateState
     public static bool IsBendingDisabled { get; private set; }
     public static ElementType ActiveElement { get; private set; }
 
+    /// <summary>Optional permission check. The multiplayer arena sets it so an ultimate needs a full ultimate meter. Null = always allowed.</summary>
+    public static System.Func<ElementType, bool> Gate;
+
     public static bool TryBeginUltimate(ElementType element, bool disableBendingImmediately = true)
     {
         if (IsAnyUltimateActive)
+        {
+            return false;
+        }
+
+        if (Gate != null && !Gate(element))
         {
             return false;
         }

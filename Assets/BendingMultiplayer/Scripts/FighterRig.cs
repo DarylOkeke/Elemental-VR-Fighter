@@ -33,6 +33,8 @@ public class FighterRig : MonoBehaviour
     IEnumerator Start()
     {
         if (GetComponent<SpellAutoTracker>() == null) gameObject.AddComponent<SpellAutoTracker>();
+        if (GetComponent<ArenaBalance>() == null) gameObject.AddComponent<ArenaBalance>(); // tuning numbers
+        if (GetComponent<ArenaMeter>() == null) gameObject.AddComponent<ArenaMeter>(); // combo meter drives the ultimates
         if (GetComponent<UltNetSender>() == null) gameObject.AddComponent<UltNetSender>(); // streams your ultimates to the opponent
         if (PhotonNetwork.SerializationRate < 20) PhotonNetwork.SerializationRate = 20; // smoother remote spells
 
@@ -76,7 +78,9 @@ public class FighterRig : MonoBehaviour
         foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             if (mb == null || mb.GetType().Assembly != mine || mb is FighterRig) continue;
-            if (mb.GetType().Name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0 && !gated.Contains(mb)) gated.Add(mb);
+            string n = mb.GetType().Name;
+            if (n.StartsWith("Combo") || n == "UltimateMeter") continue; // the combo system keeps running all match (meter, HUD, report)
+            if (n.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0 && !gated.Contains(mb)) gated.Add(mb);
         }
     }
 

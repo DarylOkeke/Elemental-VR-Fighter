@@ -83,6 +83,7 @@ GameObject:
   - component: {fileID: 8403241137507398714}
   - component: {fileID: 5833550964901938210}
   - component: {fileID: 8393831419914385829}
+  - component: {fileID: 5697379671420628884}
   m_Layer: 0
   m_Name: Daryl_MovementRig
   m_TagString: Untagged
@@ -177,6 +178,39 @@ MonoBehaviour:
   dashDistance: 2
   dashDuration: 0.18
   cooldown: 1.5
+--- !u!114 &5697379671420628884
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 575635445697165425}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f123718128898ff48b65f13d60b50c8a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArenaBalance
+  playerMaxHealth: -1
+  allOrbDamageMultiplier: 1
+  allUltimateDamageMultiplier: 1
+  fireOrb: -1
+  waterOrb: -1
+  earthOrb: -1
+  airOrb: -1
+  fireUltimate: -1
+  waterUltimate: -1
+  earthUltimate: -1
+  airUltimate: -1
+  fireWall: -1
+  fireWallHardened: -1
+  waterWall: -1
+  iceWall: -1
+  airWall: -1
+  cloudWall: -1
+  earthWall: -1
+  earthWallHardened: -1
+  meterGainMultiplier: 1
+  meterMax: -1
 --- !u!1 &1901855573321595358
 GameObject:
   m_ObjectHideFlags: 0
