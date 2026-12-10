@@ -1,0 +1,560 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2667403399012356862
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 508304215820192177}
+  - component: {fileID: 4387743947876780639}
+  m_Layer: 0
+  m_Name: Suhaas_PracticeRig
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &508304215820192177
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2667403399012356862}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 512202121275069843}
+  - {fileID: 8983592043118285914}
+  - {fileID: 6228952582645657562}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4387743947876780639
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2667403399012356862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b0a8f64351a418458e5278f2e0c1ea8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PracticeRigHost
+  leftAnchor: {fileID: 512202121275069843}
+  rightAnchor: {fileID: 8983592043118285914}
+  bendingSystem: {fileID: 6228952582645657562}
+--- !u!1 &4453248397062139387
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8983592043118285914}
+  - component: {fileID: 7809783984696679909}
+  - component: {fileID: 7591429588818595848}
+  - component: {fileID: 650700496674695703}
+  - component: {fileID: 5760910693378619494}
+  - component: {fileID: 8223883582025277770}
+  - component: {fileID: 7317636698470937809}
+  - component: {fileID: 9022772664490295282}
+  m_Layer: 0
+  m_Name: RightHandAnchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8983592043118285914
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4453248397062139387}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 508304215820192177}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7809783984696679909
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4453248397062139387}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a662aa4b78b9674a92f4a05a9c2cb99, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PracticeHandAnchor
+  left: 0
+--- !u!135 &7591429588818595848
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4453248397062139387}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 0.1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!54 &650700496674695703
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4453248397062139387}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &5760910693378619494
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4453248397062139387}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9907ea73b2d48f141bcd55945196f385, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FireHandBender
+  controller: 2
+  grabButton: 16384
+  overheadActivateRadius: 0.45
+  overheadReleaseRadius: 0.62
+  foreheadHeightOffset: 0.12
+  foreheadReleaseOffset: 0.02
+  shieldPushOutDistance: 0.5
+  horizontalFollowSpeed: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  fireOrbPrefab: {fileID: 7027343104459535654, guid: 102c4992d7efd574daaea70b2cda9576, type: 3}
+  fireWallMaterial: {fileID: 2100000, guid: 048a6c3402ee7dd4fa8577760a0c7cc9, type: 2}
+  moltenLavaMaterial: {fileID: 0}
+  playerRoot: {fileID: 0}
+--- !u!114 &8223883582025277770
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4453248397062139387}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf8c1803b79d02d4eae5520adf67be51, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaterHandBender
+  controller: 2
+  grabButton: 16384
+  overheadActivateRadius: 0.45
+  overheadReleaseRadius: 0.62
+  foreheadHeightOffset: 0.12
+  foreheadReleaseOffset: 0.02
+  shieldPushOutDistance: 0.5
+  horizontalFollowSpeed: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  waterOrbPrefab: {fileID: 8303709289293172175, guid: cd9ba2080dce0654d9d354531fc31243, type: 3}
+  waterShieldMaterial: {fileID: 2100000, guid: 1b4b8a8575613e545a85c4fb88fffc41, type: 2}
+  iceShieldMaterial: {fileID: 0}
+  playerRoot: {fileID: 0}
+  satchelTag: WaterSatchel
+  chestTag: ChestZone
+  requireSnapToThrow: 0
+--- !u!114 &7317636698470937809
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4453248397062139387}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 205a27faa13043841b8dad456144e054, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EarthHandBender
+  controller: 2
+  grabButton: 16384
+  overheadActivateRadius: 0.45
+  overheadReleaseRadius: 0.62
+  foreheadHeightOffset: 0.12
+  foreheadReleaseOffset: 0.02
+  shieldPushOutDistance: 0.55
+  maxGroundRadius: 7.5
+  maxRayDistance: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  earthOrbPrefab: {fileID: 1801933070705658867, guid: 9050d612b483f9a4782d438da1e5bd3f, type: 3}
+  earthRockMaterial: {fileID: 2100000, guid: b892d608f48cdb9479f8272d7f80a601, type: 2}
+  playerRoot: {fileID: 0}
+--- !u!114 &9022772664490295282
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4453248397062139387}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acba1fc6075824543be015d31e027a9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AirHandBender
+  controller: 2
+  grabButton: 16384
+  overheadActivateRadius: 0.45
+  overheadReleaseRadius: 0.62
+  foreheadHeightOffset: 0.12
+  foreheadReleaseOffset: 0.02
+  shieldPushOutDistance: 0.5
+  horizontalFollowSpeed: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  airOrbPrefab: {fileID: 4797285849931367548, guid: ea6c5ca3b00044342a088c61fe0aaf5b, type: 3}
+  airShieldMaterial: {fileID: 2100000, guid: d8497c5638aac04468f0ce79d8f18f32, type: 2}
+  cloudShieldMaterial: {fileID: 0}
+  playerRoot: {fileID: 0}
+  requireFullFormToThrow: 0
+--- !u!1 &8875251000752922966
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 512202121275069843}
+  - component: {fileID: 3569809726615162942}
+  - component: {fileID: 308625951738091901}
+  - component: {fileID: 1740525862192006230}
+  - component: {fileID: 1006305563075094113}
+  - component: {fileID: 5957224678190700863}
+  - component: {fileID: 257199951685766083}
+  - component: {fileID: 8963425586682700806}
+  m_Layer: 0
+  m_Name: LeftHandAnchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &512202121275069843
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8875251000752922966}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 508304215820192177}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3569809726615162942
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8875251000752922966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a662aa4b78b9674a92f4a05a9c2cb99, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PracticeHandAnchor
+  left: 1
+--- !u!135 &308625951738091901
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8875251000752922966}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 0.1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!54 &1740525862192006230
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8875251000752922966}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &1006305563075094113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8875251000752922966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9907ea73b2d48f141bcd55945196f385, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FireHandBender
+  controller: 1
+  grabButton: 16384
+  overheadActivateRadius: 0.45
+  overheadReleaseRadius: 0.62
+  foreheadHeightOffset: 0.12
+  foreheadReleaseOffset: 0.02
+  shieldPushOutDistance: 0.5
+  horizontalFollowSpeed: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  fireOrbPrefab: {fileID: 7027343104459535654, guid: 102c4992d7efd574daaea70b2cda9576, type: 3}
+  fireWallMaterial: {fileID: 2100000, guid: 048a6c3402ee7dd4fa8577760a0c7cc9, type: 2}
+  moltenLavaMaterial: {fileID: 0}
+  playerRoot: {fileID: 0}
+--- !u!114 &5957224678190700863
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8875251000752922966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf8c1803b79d02d4eae5520adf67be51, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaterHandBender
+  controller: 1
+  grabButton: 16384
+  overheadActivateRadius: 0.45
+  overheadReleaseRadius: 0.62
+  foreheadHeightOffset: 0.12
+  foreheadReleaseOffset: 0.02
+  shieldPushOutDistance: 0.5
+  horizontalFollowSpeed: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  waterOrbPrefab: {fileID: 8303709289293172175, guid: cd9ba2080dce0654d9d354531fc31243, type: 3}
+  waterShieldMaterial: {fileID: 2100000, guid: 1b4b8a8575613e545a85c4fb88fffc41, type: 2}
+  iceShieldMaterial: {fileID: 0}
+  playerRoot: {fileID: 0}
+  satchelTag: WaterSatchel
+  chestTag: ChestZone
+  requireSnapToThrow: 0
+--- !u!114 &257199951685766083
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8875251000752922966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 205a27faa13043841b8dad456144e054, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EarthHandBender
+  controller: 1
+  grabButton: 16384
+  overheadActivateRadius: 0.45
+  overheadReleaseRadius: 0.62
+  foreheadHeightOffset: 0.12
+  foreheadReleaseOffset: 0.02
+  shieldPushOutDistance: 0.55
+  maxGroundRadius: 7.5
+  maxRayDistance: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  earthOrbPrefab: {fileID: 1801933070705658867, guid: 9050d612b483f9a4782d438da1e5bd3f, type: 3}
+  earthRockMaterial: {fileID: 2100000, guid: b892d608f48cdb9479f8272d7f80a601, type: 2}
+  playerRoot: {fileID: 0}
+--- !u!114 &8963425586682700806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8875251000752922966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acba1fc6075824543be015d31e027a9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AirHandBender
+  controller: 1
+  grabButton: 16384
+  overheadActivateRadius: 0.45
+  overheadReleaseRadius: 0.62
+  foreheadHeightOffset: 0.12
+  foreheadReleaseOffset: 0.02
+  shieldPushOutDistance: 0.5
+  horizontalFollowSpeed: 12
+  headTransform: {fileID: 0}
+  planeHeightOffset: -0.3
+  highHandThreshold: 0.08
+  lowHandThreshold: -0.6
+  highShotUpSlope: 0.45
+  lowShotDownSlope: 0.4
+  airOrbPrefab: {fileID: 4797285849931367548, guid: ea6c5ca3b00044342a088c61fe0aaf5b, type: 3}
+  airShieldMaterial: {fileID: 2100000, guid: d8497c5638aac04468f0ce79d8f18f32, type: 2}
+  cloudShieldMaterial: {fileID: 0}
+  playerRoot: {fileID: 0}
+  requireFullFormToThrow: 0
+--- !u!1001 &6146266803869584583
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 508304215820192177}
+    m_Modifications:
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2052817380448449713, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+      propertyPath: m_Name
+      value: ElementalBendingSystem
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+--- !u!4 &6228952582645657562 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 232571203879215901, guid: 30d8cebfd7f070643988cd1720e63504, type: 3}
+  m_PrefabInstance: {fileID: 6146266803869584583}
+  m_PrefabAsset: {fileID: 0}

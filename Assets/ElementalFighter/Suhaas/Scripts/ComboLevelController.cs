@@ -361,6 +361,8 @@ public class ComboLevelController : MonoBehaviour
         ComboSave.RequestSave("level");
         if (OnScoreScreenClosed != null) OnScoreScreenClosed(Stats);
         if (door != null) door.SetOpen(def.levelIndex >= ComboSession.LevelCount ? "PLAY AGAIN" : "NEXT LEVEL");
+        // lobby practice run: the end of the course is the "Practice again / Back to lobby" choice
+        if (PracticeSession.FromLobby && def.levelIndex >= ComboSession.LevelCount) PracticeEndChoice.Show();
     }
 
     /// <summary>Debug (J): clears the remaining thresholds (skipping reveals and sandboxes); the score screen follows as usual.</summary>
@@ -396,8 +398,22 @@ public class ComboLevelController : MonoBehaviour
         else
         {
             ComboSession.CourseComplete = true;
-            ResetCourse();   // last level: "Play again"
+            if (PracticeSession.FromLobby) PracticeEndChoice.Show();   // lobby practice run: choice instead of the automatic restart
+            else ResetCourse();   // last level: "Play again"
         }
+    }
+
+    /// <summary>
+    /// Pause menu "Skip Level" (lobby practice run): goes on to the next level without finishing this one. Nothing is recorded for the
+    /// skipped level (no stats, score, rank or achievement); the loader prepares the next level's normal carry-over. After level 3 the
+    /// end-of-course choice opens instead. Not the pause menu's "Next Chart" (which changes the sequence chart).
+    /// </summary>
+    public void SkipLevel()
+    {
+        if (ComboLevelLoader.Loading || ComboScoreScreen.IsOpen) return;
+        if (def.levelIndex < ComboSession.LevelCount)
+            ComboLevelLoader.Load(def.levelIndex + 1, string.IsNullOrEmpty(def.nextScenePath) ? null : def.nextScenePath);
+        else PracticeEndChoice.Show();
     }
 
     /// <summary>Pause-menu Restart: the current level again from its starting state (settings are kept).</summary>
