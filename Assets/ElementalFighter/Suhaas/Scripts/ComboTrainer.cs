@@ -164,8 +164,12 @@ public class ComboTrainer : MonoBehaviour
             if (progression == null || progression.IsElementUnlocked(currentElement)) break;
         }
     }
-    private void OnWhiff(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; if (tracker != null) tracker.RegisterWhiff(); }
-    private void OnUltimate(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; TryUltimate(); }
+    // Lobby practice run with the bending rig running: real orbs raise the hits and Giovanni's ultimates run, so the simulated
+    // hits / whiffs / ultimate are off (the same trigger or key would otherwise count a second time).
+    private static bool SimulatedOff { get { return PracticeSession.RealHitsActive; } }
+
+    private void OnWhiff(InputAction.CallbackContext c) { if (ComboPause.IsPaused || SimulatedOff) return; if (tracker != null) tracker.RegisterWhiff(); }
+    private void OnUltimate(InputAction.CallbackContext c) { if (ComboPause.IsPaused || SimulatedOff) return; TryUltimate(); }
     private void OnReset(InputAction.CallbackContext c) { if (ComboPause.IsPaused) return; DoReset(); }
     private void OnEnemyHit(InputAction.CallbackContext c)
     { if (ComboPause.IsPaused) return;
@@ -300,6 +304,7 @@ public class ComboTrainer : MonoBehaviour
 
     private void Hit(ElementType e)
     {
+        if (SimulatedOff) return;
         // locked elements raise no hit; the HUD shows "LOCKED - <goal>"
         if (progression != null && !progression.IsElementUnlocked(e))
         {

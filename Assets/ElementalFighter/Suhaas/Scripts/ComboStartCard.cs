@@ -27,6 +27,7 @@ public class ComboStartCard : MonoBehaviour
     /// <summary>Called by the level controller at start: true when the card will be shown before the level intro.</summary>
     public static bool Claim()
     {
+        if (PracticeSession.FromLobby) return false;   // lobby practice run: always starts at Level 1, no "Welcome back / Continue"
         if (shownThisSession || !ComboSave.HasProgress) return false;
         shownThisSession = true;
         ComboAchievements.Ensure();

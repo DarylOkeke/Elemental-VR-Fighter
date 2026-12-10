@@ -129,7 +129,7 @@ public class ComboPauseMenu : MonoBehaviour
         widgets.Clear();
         widgets.AddRange(new ComboMenuWidget[]
         {
-            resumeButton, restartButton, nextChartButton,
+            resumeButton, restartButton, SkipActive ? skipButton : null, nextChartButton,
             goalsButton != null && goalsButton.gameObject.activeSelf ? goalsButton : null,
             showResourcesToggle, hintsToggle, achievementsButton, highlightsButton, accessibilityButton, quitButton,
             masterSlider, musicSlider, sfxSlider, resetAudioButton,
@@ -209,7 +209,7 @@ public class ComboPauseMenu : MonoBehaviour
     private void OnPauseKey(InputAction.CallbackContext c)
     {
         // Esc / left Y inside an achievements or highlights panel go back to the menu, they do not close it
-        if (ComboStartCard.IsOpen) return;                       // the start card owns the screen
+        if (ComboStartCard.IsOpen || PracticeEndChoice.IsOpen) return;   // the start card / the end-of-course choice owns the screen
         if (ComboResourcesPanel.IsOpen) { ComboResourcesPanel.CloseIfOpen(); return; }   // back to the menu (or just closed)
         if (ComboCollectionsPanel.IsOpen) { if (panels != null) panels.Close(); return; }
         if (ComboAccessibilityPanel.IsOpen) { if (accessPanel != null) accessPanel.Close(); return; }
@@ -225,6 +225,7 @@ public class ComboPauseMenu : MonoBehaviour
         EnsureReady();
         if (IsOpen || canvasRoot == null || ComboStartCard.IsOpen) return;
         EnsureGoalsButton();
+        EnsureSkipButton();
         EnsureCollectionButtons();
         UpdateLevelFooter();
         UpdateSaveFooter();
@@ -258,6 +259,7 @@ public class ComboPauseMenu : MonoBehaviour
         ComboPause.Set(false);
         if (music != null) music.DuckFactor = 1f;
         ResetQuit();
+        ResetSkip();
         ComboSettings.Save(tuning);                 // also covers keyboard changes
         OnPauseChanged?.Invoke(false);
     }
@@ -362,6 +364,49 @@ public class ComboPauseMenu : MonoBehaviour
             goalsButton.Clicked += DoShowGoals;
         }
         goalsButton.gameObject.SetActive(true);
+    }
+
+    // ---- lobby practice run: "Skip Level" is cloned from Next Chart at runtime (a separate button: Next Chart changes the sequence chart)
+    private ComboMenuButton skipButton;
+    private bool skipArmed;
+    private float skipDeadline;
+    private bool SkipActive { get { return skipButton != null && skipButton.gameObject.activeSelf; } }
+
+    private void EnsureSkipButton()
+    {
+        bool wanted = PracticeSession.FromLobby && ComboLevelController.Instance != null && nextChartButton != null;
+        if (!wanted) { if (skipButton != null) skipButton.gameObject.SetActive(false); return; }
+        if (skipButton == null)
+        {
+            skipButton = Instantiate(nextChartButton, nextChartButton.transform.parent);
+            skipButton.name = "SkipLevel";
+            skipButton.Clicked += DoSkipLevel;
+        }
+        skipButton.gameObject.SetActive(true);
+        ResetSkip();
+    }
+
+    // Two steps like Quit: the first click arms it ("Skip? Click again"), the second within quitConfirmSeconds skips.
+    private void DoSkipLevel()
+    {
+        ComboLevelController lc = ComboLevelController.Instance;
+        if (lc == null) return;
+        if (!skipArmed)
+        {
+            skipArmed = true;
+            skipDeadline = Time.unscaledTime + quitConfirmSeconds;
+            skipButton.Text = "Skip? Click again";
+            return;
+        }
+        ResetSkip();
+        Close();                 // timeScale and the pause flag back to normal before the level changes
+        lc.SkipLevel();
+    }
+
+    private void ResetSkip()
+    {
+        skipArmed = false;
+        if (skipButton != null) skipButton.Text = "Skip Level";
     }
 
     // ---- part 7A: "Achievements" / "Highlights" share one row of the left column (cloned from Next Chart at runtime)
@@ -472,7 +517,14 @@ public class ComboPauseMenu : MonoBehaviour
         foreach (ComboMenuWidget w in new ComboMenuWidget[] { resumeButton, restartButton, nextChartButton, goals ? goalsButton : null, showResourcesToggle, hintsToggle })
         {
             if (w == null) continue;
-            Row(w.RectTransform, LeftX, y, ColW, RowH);
+            if (w == restartButton && SkipActive)
+            {
+                // lobby practice run: "Restart" and "Skip Level" share one row, so the column does not grow
+                float skipHalf = (ColW - Gap) * 0.5f;
+                Row(w.RectTransform, LeftX, y, skipHalf, RowH);
+                Row(skipButton.RectTransform, LeftX + skipHalf + Gap, y, skipHalf, RowH);
+            }
+            else Row(w.RectTransform, LeftX, y, ColW, RowH);
             y += RowH + Gap;
         }
         if (achievementsButton != null && highlightsButton != null)
@@ -619,10 +671,18 @@ public class ComboPauseMenu : MonoBehaviour
         {
             quitArmed = true;
             quitDeadline = Time.unscaledTime + quitConfirmSeconds;
-            if (quitButton != null) quitButton.Text = ComboText.T("menu.quitAgain");
+            if (quitButton != null) quitButton.Text = PracticeSession.FromLobby ? "Back to Lobby - click again" : ComboText.T("menu.quitAgain");
             return;
         }
         ComboSettings.Save(tuning);
+        if (PracticeSession.FromLobby)
+        {
+            // lobby practice run: never quits the app; fades out and loads the lobby (Photon stays connected)
+            ResetQuit();
+            Close();
+            PracticeSession.ReturnToLobby();
+            return;
+        }
         Application.Quit();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
@@ -632,7 +692,7 @@ public class ComboPauseMenu : MonoBehaviour
     private void ResetQuit()
     {
         quitArmed = false;
-        if (quitButton != null) quitButton.Text = "Quit";
+        if (quitButton != null) quitButton.Text = PracticeSession.FromLobby ? "Back to Lobby" : "Quit";
     }
 
     private void SetFooter(string text, Color c, float seconds)
@@ -732,6 +792,7 @@ public class ComboPauseMenu : MonoBehaviour
     {
         float now = Time.unscaledTime;
         if (quitArmed && now >= quitDeadline) ResetQuit();
+        if (skipArmed && now >= skipDeadline) ResetSkip();
         if (messageDeadline > 0f && now >= messageDeadline) SetFooter("", FooterInfo, 0f);
         else if (IsOpen) RefreshFooter();
         if (toast != null && toast.activeSelf && now >= toastEnd) toast.SetActive(false);
