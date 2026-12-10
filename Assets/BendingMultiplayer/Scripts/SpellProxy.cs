@@ -47,6 +47,7 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
     Transform visual;
     Renderer rend;
     Color baseColor;
+    SpellFxRemote.WallView wall;
 
     public void OnPhotonInstantiate(PhotonMessageInfo info)
     {
@@ -120,11 +121,15 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
         Vector3 sc = clamp ? Vector3.Max(netScale, Vector3.one * 0.12f) : netScale;
         transform.localScale = Vector3.Lerp(transform.localScale, sc, t);
 
-        if (kind == Kind.Shield && rend != null && netHard != lastHard)
+        if (kind == Kind.Shield && netHard != lastHard)
         {
             lastHard = netHard;
-            Color c = baseColor; c.a = netHard ? 0.75f : 0.4f;
-            rend.material.color = c;
+            if (wall != null) wall.SetHard(netHard);
+            else if (rend != null)
+            {
+                Color c = baseColor; c.a = netHard ? 0.75f : 0.4f;
+                rend.material.color = c;
+            }
         }
         // the placeholder column for beams/tornadoes steps aside once the owner's real effects are mirrored
         if (kind == Kind.Zone && !usesPrefab && rend != null) rend.enabled = !OwnerHasFullVisuals(ownerActor);
@@ -214,6 +219,7 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
                 inst.transform.localRotation = Quaternion.identity;
                 inst.transform.localScale = Vector3.one;
                 SpellVisualClone.Begin(inst);
+                if (kind == Kind.Projectile) SpellFxRemote.AttachProjectile(inst, element);
                 usesPrefab = true;
                 AddFullVisual(ownerActor, 1);
             }
@@ -242,14 +248,20 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
                 {
                     if (!usesPrefab)
                     {
-                        visual.gameObject.AddComponent<MeshFilter>().sharedMesh = Mesh(PrimitiveType.Sphere);
-                        rend = visual.gameObject.AddComponent<MeshRenderer>();
-                        Color c = baseColor; c.a = 0.4f;
-                        rend.material = Mat(c);
+                        wall = SpellFxRemote.BuildWall(visual, element);
+                        if (wall == null)
+                        {
+                            visual.gameObject.AddComponent<MeshFilter>().sharedMesh = Mesh(PrimitiveType.Sphere);
+                            rend = visual.gameObject.AddComponent<MeshRenderer>();
+                            Color c = baseColor; c.a = 0.4f;
+                            rend.material = Mat(c);
+                        }
                     }
                     // collider + damage forwarding always, so enemy orbs hit this shield
                     BoxCollider box = gameObject.AddComponent<BoxCollider>();
-                    box.size = new Vector3(0.85f, 0.95f, 0.85f);
+                    box.isTrigger = false;
+                    box.size = element == ElementType.Earth ? new Vector3(1f, 1f, 1.15f) : new Vector3(0.85f, 0.95f, 0.85f);
+                    Debug.Log("[SpellProxy] remote " + element + " wall from actor " + ownerActor);
                     Rigidbody rb = gameObject.AddComponent<Rigidbody>();
                     rb.isKinematic = true; rb.useGravity = false;
                     RemoteDamageable rd = gameObject.AddComponent<RemoteDamageable>();

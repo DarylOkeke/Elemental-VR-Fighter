@@ -27,6 +27,7 @@ public class SpellAutoTracker : MonoBehaviour
         foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
             if (mb == null) continue;
+            if (TrackWall(mb)) continue;
             int e = Classify(mb.GetType());
             if (e < 0) continue;
             SpellNet.TrackProjectile(mb.transform, (ElementType)e);
@@ -39,6 +40,27 @@ public class SpellAutoTracker : MonoBehaviour
             if (go.GetComponent<PhotonView>() != null || go.GetComponent<SpellProxy>() != null) continue;
             SpellNet.TrackVisual(go.transform, GuessElement(go.name));
         }
+    }
+
+    // wall scripts -> (element, name of the bool property that says "hardened")
+    static readonly Dictionary<string, KeyValuePair<ElementType, string>> Walls = new Dictionary<string, KeyValuePair<ElementType, string>>
+    {
+        { "FireWallShield",  new KeyValuePair<ElementType, string>(ElementType.Fire,  "IsLockedWall") },
+        { "WaterShieldWall", new KeyValuePair<ElementType, string>(ElementType.Water, "IsFrozen") },
+        { "AirShieldWall",   new KeyValuePair<ElementType, string>(ElementType.Air,   "IsCloudHardened") },
+        { "EarthWallShield", new KeyValuePair<ElementType, string>(ElementType.Earth, "IsHardened") },
+    };
+
+    /// <summary>Mirrors the real walls even when the bender scripts don't call SpellNet.TrackShield themselves.</summary>
+    static bool TrackWall(MonoBehaviour mb)
+    {
+        KeyValuePair<ElementType, string> info;
+        if (!Walls.TryGetValue(mb.GetType().Name, out info)) return false;
+        System.Reflection.PropertyInfo prop = mb.GetType().GetProperty(info.Value);
+        MonoBehaviour wall = mb;
+        Func<bool> hard = () => wall != null && prop != null && prop.PropertyType == typeof(bool) && (bool)prop.GetValue(wall, null);
+        SpellNet.TrackShield(mb.transform, info.Key, mb as IDamageable, hard);
+        return true;
     }
 
     static ElementType GuessElement(string n)
