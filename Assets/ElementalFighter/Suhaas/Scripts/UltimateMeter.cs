@@ -79,6 +79,16 @@ public class UltimateMeter : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Display hook for an ultimate fired by another system (the multiplayer arena): empties the meter and raises
+    /// OnUltimateActivated(element). Not gated by Unlocked or by the meter being full.
+    /// </summary>
+    public void NotifyUltimateUsed(ElementType element)
+    {
+        SetMeter(0f, false);
+        OnUltimateActivated?.Invoke(element);
+    }
+
     /// <summary>Adds meter directly (e.g. a sequence bonus). No-op when full.</summary>
     public void AddMeter(float amount)
     {

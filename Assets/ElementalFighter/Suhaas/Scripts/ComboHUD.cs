@@ -215,10 +215,321 @@ public class ComboHUD : MonoBehaviour
         return l;
     }
 
+    // ---------------------------------------------------------------- compact mode (ElementalArena only; set by ComboGameBootstrap)
+
+    /// <summary>Margin (px) on all four sides of the compact panel: 4 px border + 20 px padding.</summary>
+    public const float CompactMargin = 24f;
+    private const float CompactBorderPx = 4f, CompactWidth = 700f, CompactMinFont = 28;
+
+    private bool compact, report;
+    private Text statsText, titleText, comboLabelText, ultLabelText;
+    private Image borderImg, bgImg, ultGlow, windowFillImage, ultFillImage;
+    private Texture2D glassTex;
+    private Sprite glassSprite;
+    private Color borderColour = NeutralBorder;
+    private readonly CanvasGroup[] elementGroups = new CanvasGroup[4];
+    private int shownElement = -2;
+
+    private static readonly Color NeutralBorder = new Color(0.55f, 0.58f, 0.65f);
+    // Fire orange, Water blue, Earth green, Air white-grey (ElementType order)
+    private static readonly Color[] ElementBorder =
+    {
+        new Color(1f, 0.45f, 0.1f), new Color(0.25f, 0.55f, 1f), new Color(0.4f, 0.8f, 0.3f), new Color(0.85f, 0.9f, 0.95f)
+    };
+    private static readonly Color UltPurple = new Color(0.62f, 0.28f, 0.95f);
+    private static readonly Color TierYellow = new Color(1f, 0.9f, 0.2f), TierOrange = new Color(1f, 0.55f, 0.1f), TierRed = new Color(1f, 0.25f, 0.2f);
+
+    /// <summary>True when the arena's compact layout is on.</summary>
+    public bool IsCompact { get { return compact; } }
+
+    /// <summary>The compact score row ("SCORE n"); read by the arena debug panel.</summary>
+    public Text CompactScoreText { get { return scoreText; } }
+    /// <summary>The compact stats row ("BEST COMBO / HITS / PERFECT"); read by the arena debug panel.</summary>
+    public Text CompactStatsText { get { return statsText; } }
+
+    /// <summary>True while the compact HUD shows the combo report (match state RoundOver or MatchOver).</summary>
+    public bool IsReport { get { return report; } }
+
+    /// <summary>Panel height in canvas pixels (the layout resizes it).</summary>
+    public float PanelHeightPixels { get { return ((RectTransform)transform).sizeDelta.y; } }
+
+    /// <summary>Panel height in metres at the current scale (canvas scale x zoom).</summary>
+    public float PanelHeightMetres { get { return PanelHeightPixels * transform.localScale.y; } }
+
+    /// <summary>
+    /// Compact, polished layout for the arena (one-way: on for the rest of the HUD's life). ComboTest and the level scenes never call this.
+    /// </summary>
+    public void SetCompactMode(bool on)
+    {
+        if (compact == on) return;
+        compact = on;
+        // OnEnable stops early when the tracker was not there yet; without it no layout, texts or accessibility card exist
+        if (on && tracker == null && isActiveAndEnabled) { OnDisable(); OnEnable(); }
+        if (on) BuildCompact();
+        if (hudCard != null) hudCard.manualPosition = on;   // the arena keeper places the HUD relative to the head
+        layoutKey = -1;
+        ApplyHudLayout();
+    }
+
+    private static Text CloneText(Text src, string name)
+    {
+        GameObject go = Instantiate(src.gameObject, src.transform.parent, false);
+        go.name = name;
+        ComboThemeTag tag = go.GetComponent<ComboThemeTag>();
+        if (tag != null) tag.Rebind();
+        return go.GetComponent<Text>();
+    }
+
+    private void BuildCompact()
+    {
+        if (statsText == null && scoreText != null)
+        {
+            statsText = CloneText(scoreText, "Stats");
+            titleText = CloneText(scoreText, "ReportTitle");
+            titleText.color = Gold;
+            titleText.fontStyle = FontStyle.Bold;
+            scoreText.fontStyle = FontStyle.Bold;
+            titleText.gameObject.SetActive(false);
+        }
+        Transform t;
+        if (comboLabelText == null) { t = transform.Find("ComboLabel"); if (t != null) comboLabelText = t.GetComponent<Text>(); }
+        if (ultLabelText == null) { t = transform.Find("UltimateSection/UltLabel"); if (t != null) ultLabelText = t.GetComponent<Text>(); }
+        if (windowFillImage == null && windowFill != null) windowFillImage = windowFill.GetComponent<Image>();
+        if (ultFillImage == null && ultimateFill != null) ultFillImage = ultimateFill.GetComponent<Image>();
+
+        // dark glass: a vertical gradient (darker at the bottom) on the background, an accent border behind it
+        if (glassSprite == null)
+        {
+            const int n = 32;
+            glassTex = new Texture2D(1, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+            Color top = new Color(0.09f, 0.11f, 0.19f, 0.86f), bottom = new Color(0.02f, 0.025f, 0.05f, 0.95f);
+            for (int i = 0; i < n; i++) glassTex.SetPixel(0, i, Color.Lerp(bottom, top, i / (float)(n - 1)));   // row 0 is the bottom
+            glassTex.Apply();
+            glassSprite = Sprite.Create(glassTex, new Rect(0, 0, 1, n), new Vector2(0.5f, 0.5f), 100f);
+            glassSprite.hideFlags = HideFlags.HideAndDontSave;
+        }
+        t = transform.Find("Background");
+        bgImg = t != null ? t.GetComponent<Image>() : null;
+        if (bgImg != null) { bgImg.sprite = glassSprite; bgImg.color = Color.white; }
+        if (borderImg == null)
+        {
+            var go = new GameObject("CompactBorder", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(transform, false);
+            go.transform.SetAsFirstSibling();
+            borderImg = go.GetComponent<Image>();
+            borderImg.raycastTarget = false;
+            borderImg.color = NeutralBorder;
+            ComboTheme.Tag(borderImg, ComboThemeRole.PanelBorder);
+        }
+        if (ultGlow == null && ultimateSection != null)
+        {
+            var go = new GameObject("UltGlow", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(ultimateSection.transform, false);
+            go.transform.SetAsFirstSibling();
+            ultGlow = go.GetComponent<Image>();
+            ultGlow.raycastTarget = false;
+            ultGlow.color = new Color(0.7f, 0.35f, 1f, 0f);
+        }
+        FightProfile.Load();
+        for (int i = 0; i < 4; i++)
+        {
+            if (chargeSections == null || i >= chargeSections.Length || chargeSections[i] == null) continue;
+            elementGroups[i] = chargeSections[i].GetComponent<CanvasGroup>();
+            if (elementGroups[i] == null) elementGroups[i] = chargeSections[i].AddComponent<CanvasGroup>();
+            elementGroups[i].interactable = false; elementGroups[i].blocksRaycasts = false;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (glassSprite != null) Destroy(glassSprite);
+        if (glassTex != null) Destroy(glassTex);
+    }
+
+    private static HudRow Row(float x, float y, float w, float h) { return new HudRow { x = x, y = y, w = w, h = h }; }
+
+    private static void PutRect(RectTransform r, float x, float y, float w, float h)
+    {
+        if (r == null) return;
+        r.anchorMin = r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 1f);
+        r.anchoredPosition = new Vector2(x, -y); r.sizeDelta = new Vector2(w, h);
+    }
+
+    // the font is set as the new base size: the theme tag multiplies it by the text-size factor
+    private static void Size(Text t, int px)
+    {
+        if (t != null && t.fontSize != px) t.fontSize = Mathf.Max(px, (int)CompactMinFont);
+    }
+
+    private void Live(string n, bool visible)
+    {
+        Transform t = transform.Find(n);
+        if (t != null && t.gameObject.activeSelf != visible) t.gameObject.SetActive(visible);
+    }
+
+    // The compact panel. Live: combo block, ultimate, four element rows, score, stats. Report: the same numbers, larger.
+    // Every text is 28 px or more (times the text-size factor); every row is high enough for its text, so nothing overlaps.
+    private void ApplyCompactLayout(float f)
+    {
+        float m = CompactMargin, w = CompactWidth - 2f * m;
+        float line = Mathf.Ceil(34f * f);
+        float y = m;
+
+        foreach (Transform ch in transform)
+        {
+            var r = ch as RectTransform;
+            if (r != null && (r.name == "UltimateSection" || r.name.StartsWith("ChargeSection_"))) r.anchoredPosition = Vector2.zero;
+        }
+        string[] live = { "ComboNumber", "ComboLabel", "Multiplier", "JudgementPopup", "MissPopup", "JudgeStrip", "MissStrip", "WindowBar" };
+        foreach (string n in live) Live(n, !report);
+        if (titleText != null) titleText.gameObject.SetActive(report);
+
+        if (report)
+        {
+            float t = Mathf.Ceil(48f * f), s = Mathf.Ceil(67f * f), st = Mathf.Ceil(144f * f);
+            Size(titleText, 40); Place(titleText, Row(m, y, w, t), TextAnchor.MiddleLeft, false); y += t + 8f;
+            Size(scoreText, 56); Place(scoreText, Row(m, y, w, s), TextAnchor.MiddleLeft, false); y += s + 8f;
+            Size(statsText, 40); Place(statsText, Row(m, y, w, st), TextAnchor.UpperLeft, true); y += st;
+        }
+        else
+        {
+            float numH = Mathf.Ceil(130f * f);
+            Place(comboText, Row(m, y, 200f, numH), TextAnchor.MiddleCenter, false);
+            Place(multiplierText, Row(230f, y + 30f, 170f, Mathf.Ceil(62f * f)), TextAnchor.MiddleLeft, false);
+            HudRow pop = Row(406f, y + 10f, 270f, Mathf.Ceil(80f * f));
+            Place(judgementText, pop, TextAnchor.MiddleLeft, false);
+            Place(missText, pop, TextAnchor.MiddleLeft, false);
+            if (judgeStrip != null) PutRect(judgeStrip.rectTransform, pop.x, pop.y, pop.w, pop.h);
+            if (missStrip != null) PutRect(missStrip.rectTransform, pop.x, pop.y, pop.w, pop.h);
+            y += numH;
+
+            Size(comboLabelText, 28); Place(comboLabelText, Row(m, y, 200f, line), TextAnchor.MiddleLeft, false); y += line + 6f;
+
+            if (windowFill != null) PutRect(windowFill.parent as RectTransform, m, y, w, 14f);
+            y += 14f + 14f;
+
+            Size(ultLabelText, 28); Place(ultLabelText, Row(m, y, 200f, line), TextAnchor.MiddleLeft, false);
+            Size(ultimateReadyText, 28); Place(ultimateReadyText, Row(m + 210f, y, w - 210f, line), TextAnchor.MiddleRight, false);
+            y += line + 4f;
+
+            float barH = Mathf.Ceil(36f * f);
+            if (ultimateFill != null) PutRect(ultimateFill.parent as RectTransform, m, y, w, barH);
+            Size(ultimatePercentText, 28); Place(ultimatePercentText, Row(m, y, w, barH), TextAnchor.MiddleCenter, false);
+            if (ultGlow != null) PutRect(ultGlow.rectTransform, m - 6f, y - 6f, w + 12f, barH + 12f);
+            y += barH + 16f;
+
+            float gap = 14f, col = (w - 3f * gap) * 0.25f;
+            for (int i = 0; i < 4; i++)
+            {
+                float x = m + i * (col + gap);
+                if (chargeSections != null && i < chargeSections.Length && chargeSections[i] != null)
+                {
+                    Transform lt = chargeSections[i].transform.Find("ChargeLabel_" + ComboTheme.ElementNames[i].ToUpperInvariant());
+                    Text label = lt != null ? lt.GetComponent<Text>() : null;
+                    Size(label, 28); Place(label, Row(x, y, col, line), TextAnchor.MiddleLeft, false);
+                }
+                if (chargeFills != null && i < chargeFills.Length && chargeFills[i] != null)
+                    PutRect(chargeFills[i].parent as RectTransform, x, y + line + 2f, col, 18f);
+            }
+            y += line + 2f + 18f + 16f;
+
+            float sh = Mathf.Ceil(48f * f);
+            Size(scoreText, 40); Place(scoreText, Row(m, y, w, sh), TextAnchor.MiddleLeft, false); y += sh + 2f;
+            bool wrap = f > 1.15f;                              // a larger text size wraps the stats onto two lines
+            float th = wrap ? 2f * line : line;
+            Size(statsText, 28); Place(statsText, Row(m, y, w, th), TextAnchor.UpperLeft, wrap); y += th;
+        }
+
+        // the score rows are the last thing drawn (nothing in the panel can cover them) and are always active
+        foreach (Text row in new[] { scoreText, statsText })
+        {
+            if (row == null) continue;
+            if (!row.gameObject.activeSelf) row.gameObject.SetActive(true);
+            row.enabled = true;
+            row.transform.SetAsLastSibling();
+        }
+        if (titleText != null) titleText.transform.SetAsLastSibling();
+
+        float height = y + m;
+        ((RectTransform)transform).sizeDelta = new Vector2(CompactWidth, height);
+        if (borderImg != null) PutRect(borderImg.rectTransform, 0f, 0f, CompactWidth, height);
+        if (bgImg != null) PutRect(bgImg.rectTransform, CompactBorderPx, CompactBorderPx, CompactWidth - 2f * CompactBorderPx, height - 2f * CompactBorderPx);
+        Transform fo = transform.Find("FlashOverlay");
+        if (fo != null) PutRect(fo as RectTransform, 0f, 0f, CompactWidth, height);
+        Transform mb = transform.Find("MasteryBoard");
+        if (mb != null) PutRect(mb as RectTransform, 0f, 0f, CompactWidth, height);
+    }
+
+    private void UpdateCompactTexts()
+    {
+        if (scoreText == null) return;
+        int score = resources != null ? Mathf.RoundToInt(resources.Get(ResourceId.Score)) : 0;
+        int hits = resources != null ? Mathf.RoundToInt(resources.Get(ResourceId.HitsLanded)) : 0;
+        int perfect = resources != null ? Mathf.RoundToInt(resources.Get(ResourceId.PerfectHits)) : 0;
+        scoreText.text = "SCORE " + score;
+        if (statsText == null) return;
+        if (report)
+        {
+            if (titleText != null) titleText.text = "COMBO REPORT";
+            statsText.text = "BEST COMBO " + tracker.MaxCombo + "\nHITS " + hits + "\nPERFECT " + perfect;
+        }
+        else
+            statsText.text = "BEST COMBO " + tracker.MaxCombo + "   HITS " + hits + "   PERFECT " + perfect;
+    }
+
+    // colours and glow: border by element, combo tier, window bar, ultimate bar, element highlight
+    private void UpdateCompactVisuals()
+    {
+        MatchManager mm = MatchManager.Instance;
+        bool wantReport = mm != null && (mm.State == MatchState.RoundOver || mm.State == MatchState.MatchOver);
+        if (wantReport != report) { report = wantReport; layoutKey = -1; }
+
+        Color target = tracker.CurrentCombo > 0 ? ElementBorder[Mathf.Clamp((int)tracker.LastElement, 0, 3)] : NeutralBorder;
+        borderColour = Color.Lerp(borderColour, target, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
+        if (borderImg != null) borderImg.color = borderColour;
+
+        int combo = tracker.CurrentCombo;
+        if (comboText != null)
+            comboText.color = combo >= 15 ? TierRed : combo >= 10 ? TierOrange : combo >= 5 ? TierYellow : Color.white;
+
+        if (windowFillImage != null)
+        {
+            float r = tracker.WindowRemaining01;
+            windowFillImage.color = r > 0.5f ? Color.Lerp(TierYellow, new Color(0.4f, 1f, 0.5f), (r - 0.5f) * 2f) : Color.Lerp(TierRed, TierYellow, r * 2f);
+        }
+
+        bool full = meter != null && meter.IsFull;
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
+        if (ultFillImage != null) ultFillImage.color = full ? Color.Lerp(UltPurple, new Color(0.85f, 0.6f, 1f), pulse) : UltPurple;
+        if (ultGlow != null) ultGlow.color = new Color(0.7f, 0.35f, 1f, full ? 0.15f + 0.35f * pulse : 0f);
+
+        // the element chosen in the lobby stays bright; Avatar keeps all four bright
+        int sel = ChosenElementIndex();
+        if (sel != shownElement)
+        {
+            shownElement = sel;
+            for (int i = 0; i < 4; i++)
+                if (elementGroups[i] != null) elementGroups[i].alpha = sel < 0 || sel == i ? 1f : 0.4f;
+        }
+    }
+
+    // ElementType index (Fire, Water, Earth, Air) of FightProfile.Element; -1 for Avatar (all four)
+    private static int ChosenElementIndex()
+    {
+        switch (FightProfile.Element)
+        {
+            case ElementMenuSelector.BendingElement.Fire: return 0;
+            case ElementMenuSelector.BendingElement.Water: return 1;
+            case ElementMenuSelector.BendingElement.Earth: return 2;
+            case ElementMenuSelector.BendingElement.Air: return 3;
+            default: return -1;
+        }
+    }
+
     /// <summary>Panel growth (px) the layout adds at the current text size (the layout audit uses it in edit mode).</summary>
     public static float PanelHeightFor(bool level) { return ComputeLayout(FontFactorFor(ComboTheme.Scale), level).height; }
 
-    private static readonly string[] ShiftSkip = { "Background", "FlashOverlay", "MasteryBoard", "LockedHintStrip", "SandboxBanner", "ComboNumber", "Score", "LureLine", "LureCounter" };
+    private static readonly string[] ShiftSkip = { "Background", "FlashOverlay", "MasteryBoard", "LockedHintStrip", "SandboxBanner", "ComboNumber", "Score", "Stats", "ReportTitle", "CompactBorder", "LureLine", "LureCounter" };
     private readonly System.Collections.Generic.Dictionary<RectTransform, Vector2> shiftBase = new System.Collections.Generic.Dictionary<RectTransform, Vector2>();
     private int layoutKey = -1;
 
@@ -237,11 +548,12 @@ public class ComboHUD : MonoBehaviour
     private void ApplyHudLayout()
     {
         if (hudCard == null) return;
-        bool level = ComboLevelController.Instance != null && masteryBoard != null;
+        bool level = !compact && ComboLevelController.Instance != null && masteryBoard != null;
         float f = hudCard.FontFactor;
-        int key = Mathf.RoundToInt(f * 1000f) * 4 + (level ? 1 : 0) + (levelHeaderText != null ? 2 : 0);
+        int key = Mathf.RoundToInt(f * 1000f) * 16 + (level ? 1 : 0) + (levelHeaderText != null ? 2 : 0) + (compact ? 4 : 0) + (report ? 8 : 0);
         if (key == layoutKey) return;
         layoutKey = key;
+        if (compact) { ApplyCompactLayout(f); return; }
         HudLayout l = ComputeLayout(f, level);
         var root = (RectTransform)transform;
         root.sizeDelta = new Vector2(root.sizeDelta.x, l.height);
@@ -282,6 +594,7 @@ public class ComboHUD : MonoBehaviour
         ComboTheme.Tag(missText, ComboThemeRole.Warning);
         ComboTheme.Tag(lockedHintText, ComboThemeRole.Warning);
         hudCard = ComboCard.Setup((RectTransform)transform, ComboCard.Mode.Zoom, false, HudMaxZoom);
+        if (compact) hudCard.manualPosition = true;
         judgeStrip = MakePopupStrip(judgementText, "JudgeStrip");
         missStrip = MakePopupStrip(missText, "MissStrip");
         if (masteryPips != null)
@@ -443,7 +756,7 @@ public class ComboHUD : MonoBehaviour
     private void OnJudged(HitJudgement j, int combo)
     {
         if (judgementText == null) return;
-        judgementText.text = ComboText.T("judge." + j, j.ToString().ToUpper());
+        judgementText.text = compact ? (j == HitJudgement.Perfect ? "PERFECT!" : j == HitJudgement.Good ? "GOOD" : "LATE") : ComboText.T("judge." + j, j.ToString().ToUpper());
         judgementText.color = j == HitJudgement.Perfect ? Gold : j == HitJudgement.Good ? Color.white : Grey;
         judgeT = 0f;
     }
@@ -502,9 +815,16 @@ public class ComboHUD : MonoBehaviour
         }
     }
 
+    private float nextRebind;
+
     private void Update()
     {
-        if (tracker == null) return;
+        if (tracker == null)
+        {
+            // compact (arena) mode: the combo system may appear after the HUD; look again once a second
+            if (compact && Time.unscaledTime >= nextRebind) { nextRebind = Time.unscaledTime + 1f; OnDisable(); OnEnable(); if (tracker != null) layoutKey = -1; }
+            return;
+        }
         UpdateLiquidated();
         UpdateElementLetters();
         UpdateCombo();
@@ -513,7 +833,8 @@ public class ComboHUD : MonoBehaviour
         UpdateSequence();
         UpdateProgression();
         UpdateLure();
-        if (scoreText != null && resources != null)
+        if (compact) { UpdateCompactTexts(); UpdateCompactVisuals(); }
+        else if (scoreText != null && resources != null)
             scoreText.text = "Score " + Mathf.RoundToInt(resources.Get(ResourceId.Score)) +
                              "    Hits " + Mathf.RoundToInt(resources.Get(ResourceId.HitsLanded));
     }
@@ -556,7 +877,7 @@ public class ComboHUD : MonoBehaviour
         if (ultimateReadyText != null)
         {
             ultimateReadyText.gameObject.SetActive(meter.IsFull);
-            if (meter.IsFull) ultimateReadyText.text = ComboText.F("hud.ready", ComboHints.Ultimate);
+            if (meter.IsFull) ultimateReadyText.text = compact ? "READY - both triggers" : ComboText.F("hud.ready", ComboHints.Ultimate);
             if (meter.IsFull) SetAlpha(ultimateReadyText, 0.7f + 0.3f * Mathf.Sin(Time.time * 8f));
         }
         if (resources != null && chargeFills != null)
@@ -603,7 +924,7 @@ public class ComboHUD : MonoBehaviour
 
     private void UpdateLure()
     {
-        bool on = lureSpawner != null && progression != null && progression.ClearedCount > 0;
+        bool on = !compact && lureSpawner != null && progression != null && progression.ClearedCount > 0;
         SetActive(lureText != null ? lureText.gameObject : null, on);
         SetActive(lureCounterText != null ? lureCounterText.gameObject : null, on);
         if (!on) return;
@@ -625,13 +946,13 @@ public class ComboHUD : MonoBehaviour
     private void UpdateProgression()
     {
         ComboProgression p = progression;
-        bool gated = p != null;
+        bool gated = p != null && !compact;   // compact (arena): no mastery, sandbox, sequence or lure sections, whatever the scene has
 
-        SetActive(ultimateSection, !gated || p.IsUltimateUnlocked);
+        SetActive(ultimateSection, !report && (!gated || p.IsUltimateUnlocked));
         if (chargeSections != null)
             for (int i = 0; i < chargeSections.Length; i++)
-                SetActive(chargeSections[i], i == 0 || !gated || p.IsElementUnlocked((ElementType)i));
-        SetActive(sequenceSection, !gated || p.AreSequencesUnlocked);
+                SetActive(chargeSections[i], !report && (i == 0 || !gated || p.IsElementUnlocked((ElementType)i)));
+        SetActive(sequenceSection, !compact && runner != null && runner.Enabled && (!gated || p.AreSequencesUnlocked));   // no runner or sequences off (arena): no empty sequence panel
         SetActive(masteryBoard, gated);
 
         if (!gated)
