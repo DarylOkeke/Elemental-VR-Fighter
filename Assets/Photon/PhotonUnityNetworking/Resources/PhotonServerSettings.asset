@@ -52,6 +52,7 @@ MonoBehaviour:
   - RPC_Died
   - RPC_Rematch
   - RPC_RemoteDamage
+  - RPC_Wall
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 0

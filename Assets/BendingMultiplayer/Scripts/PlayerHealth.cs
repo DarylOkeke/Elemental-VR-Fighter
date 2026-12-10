@@ -15,6 +15,7 @@ public class PlayerHealth : MonoBehaviourPun, IPunObservable
 
     public float maxHealth = 100f;
     public bool Invulnerable;
+    public float spawnProtection = 1f;
 
     public float Current { get; private set; }
     public bool IsAlive { get { return Current > 0f; } }
@@ -40,6 +41,7 @@ public class PlayerHealth : MonoBehaviourPun, IPunObservable
         if (!photonView.IsMine || Invulnerable || !IsAlive) return;
         MatchManager m = MatchManager.Instance;
         if (m != null && !m.FightingNow) return; // no damage during warm-up / countdown / between rounds
+        if (m != null && m.StateAge < spawnProtection) return; // 1s grace at the start of every round
 
         Current = Mathf.Max(0f, Current - amount);
         if (Damaged != null) Damaged(amount, (ElementType)element);

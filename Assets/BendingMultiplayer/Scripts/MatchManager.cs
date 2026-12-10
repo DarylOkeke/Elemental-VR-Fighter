@@ -175,7 +175,8 @@ public class MatchManager : MonoBehaviourPunCallbacks
         PlayerHealth h = PlayerHealth.Local;
         return State + "  seq " + appliedSeq + "  me#" + me.ActorNumber + " idx " + FighterIndex(me) +
                "  players " + PhotonNetwork.PlayerList.Length +
-               "  alive " + (h != null && h.IsAlive) + "  inv " + (h != null && h.Invulnerable);
+               "  alive " + (h != null && h.IsAlive) + "  inv " + (h != null && h.Invulnerable) +
+               "  spells mine " + SpellProxy.MineCount + " remote " + SpellProxy.RemoteCount + "  ult remote " + UltNetProxy.RemoteCount;
     }
 
     /// <summary>Called by the local PlayerHealth when we hit 0.</summary>
@@ -326,6 +327,7 @@ public class MatchManager : MonoBehaviourPunCallbacks
                 FighterRig.Request(true); // free warm-up; PlayerHealth ignores damage outside Fighting
                 SetLocalReady(false);
                 SpellNet.ClearLocal();
+                if (firstApply) SpellPurge.Mark(); else SpellPurge.Purge();
                 ResetHealth();
                 if (!firstApply) MoveTo(waitingSpawns);
                 break;
@@ -334,6 +336,7 @@ public class MatchManager : MonoBehaviourPunCallbacks
                 FighterRig.Request(false);
                 if (Round == 1) MatchStats.DamageDealt = 0f;
                 SpellNet.ClearLocal();
+                SpellPurge.Purge(); // kill ultimates / effects left over from the last round
                 ResetHealth();
                 MoveTo(fighterSpawns);
                 break;
@@ -341,12 +344,14 @@ public class MatchManager : MonoBehaviourPunCallbacks
             case MatchState.Fighting:
                 FighterRig.Request(true);
                 ResetHealth(); // clean slate: full health, not dead, not invulnerable
+                SpellPurge.Mark();
                 break;
 
             case MatchState.RoundOver:
             case MatchState.MatchOver:
                 FighterRig.Request(false);
                 SpellNet.ClearLocal();
+                SpellPurge.Purge(); // the round is over: remove every ultimate / effect still running
                 if (s == MatchState.MatchOver) SetLocalReady(false); // everyone must press REMATCH again
                 PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable { { FightKeys.Dealt, MatchStats.DamageDealt } });
                 break;

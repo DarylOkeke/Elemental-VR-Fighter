@@ -5,20 +5,31 @@ using UnityEngine;
 
 /// <summary>
 /// Networked stand-in for a locally simulated spell.
-///  - Owner: follows the real projectile/shield/zone and streams its pose; destroys itself when the source dies.
-///  - Everyone else: shows a simple visual; shield proxies also get a collider that forwards damage to the owner,
-///    who applies it to the real shield (so enemy orbs actually hit your shield).
+///  - Owner: follows the real object (projectile / shield / any spawned effect / zone) and streams its pose.
+///  - Everyone else: shows the SAME prefab the owner is using (looked up by name in SpellVisualLibrary, with scripts and
+///    physics stripped). If the prefab isn't in the library it falls back to a simple glowing shape.
+///  - Shield proxies also get a collider that forwards damage to the owner, who applies it to the real shield.
 /// </summary>
 public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagicCallback
 {
-    public enum Kind { Projectile = 0, Shield = 1, Zone = 2 }
+    public enum Kind { Projectile = 0, Shield = 1, Zone = 2, Visual = 3 }
+
+    /// <summary>Assigned on the prefab by the setup menu; keeps the fallback shader in builds.</summary>
+    public Material spellMaterial;
 
     static readonly List<SpellProxy> mine = new List<SpellProxy>();
     static readonly Dictionary<PrimitiveType, Mesh> meshes = new Dictionary<PrimitiveType, Mesh>();
+    static readonly Dictionary<int, int> fullVisualsByOwner = new Dictionary<int, int>();
+
+    public static int MineCount { get { return mine.Count; } }
+    public static int RemoteCount { get; private set; }
 
     Kind kind;
     ElementType element;
     float radius;
+    string visualKey = "";
+    bool isRemote, usesPrefab;
+    int ownerActor;
 
     // owner side
     Transform source;
@@ -28,9 +39,11 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
     bool bound, hardNow;
 
     // remote side
-    Vector3 netPos, netScale = Vector3.one;
+    Vector3 netPos, netScale = Vector3.one, netVel;
     Quaternion netRot = Quaternion.identity;
     bool netHard, got, lastHard;
+    double lastSent;
+    float recvTime;
     Transform visual;
     Renderer rend;
     Color baseColor;
@@ -41,8 +54,12 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
         kind = (Kind)(int)d[0];
         element = (ElementType)(int)d[1];
         radius = (float)d[2];
+        visualKey = d.Length > 3 && d[3] is string ? (string)d[3] : "";
 
         if (photonView.IsMine) { mine.Add(this); return; }
+        isRemote = true;
+        ownerActor = photonView.OwnerActorNr;
+        RemoteCount++;
         BuildRemote();
     }
 
@@ -52,7 +69,28 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
         bound = true;
     }
 
-    void OnDestroy() { mine.Remove(this); }
+    void OnDestroy()
+    {
+        mine.Remove(this);
+        if (isRemote)
+        {
+            RemoteCount--;
+            if (usesPrefab) AddFullVisual(ownerActor, -1);
+        }
+    }
+
+    static void AddFullVisual(int actor, int delta)
+    {
+        int n;
+        fullVisualsByOwner.TryGetValue(actor, out n);
+        fullVisualsByOwner[actor] = Mathf.Max(0, n + delta);
+    }
+
+    static bool OwnerHasFullVisuals(int actor)
+    {
+        int n;
+        return fullVisualsByOwner.TryGetValue(actor, out n) && n > 0;
+    }
 
     public static void DestroyAllMine()
     {
@@ -72,10 +110,15 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
         if (photonView.IsMine) { OwnerTick(); return; }
         if (!got) return;
 
+        Vector3 target = netPos;
+        if (kind == Kind.Projectile || kind == Kind.Visual) target += netVel * Mathf.Min(0.25f, Time.time - recvTime);
+
         float t = 1f - Mathf.Exp(-25f * Time.deltaTime);
-        transform.position = Vector3.Lerp(transform.position, netPos, t);
+        transform.position = Vector3.Lerp(transform.position, target, t);
         transform.rotation = Quaternion.Slerp(transform.rotation, netRot, t);
-        transform.localScale = Vector3.Lerp(transform.localScale, netScale, t);
+        bool clamp = kind == Kind.Projectile && !usesPrefab; // only the placeholder ball needs a minimum size
+        Vector3 sc = clamp ? Vector3.Max(netScale, Vector3.one * 0.12f) : netScale;
+        transform.localScale = Vector3.Lerp(transform.localScale, sc, t);
 
         if (kind == Kind.Shield && rend != null && netHard != lastHard)
         {
@@ -83,6 +126,8 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
             Color c = baseColor; c.a = netHard ? 0.75f : 0.4f;
             rend.material.color = c;
         }
+        // the placeholder column for beams/tornadoes steps aside once the owner's real effects are mirrored
+        if (kind == Kind.Zone && !usesPrefab && rend != null) rend.enabled = !OwnerHasFullVisuals(ownerActor);
     }
 
     void OwnerTick()
@@ -115,10 +160,21 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
         }
         else
         {
-            netPos = (Vector3)stream.ReceiveNext();
+            Vector3 p = (Vector3)stream.ReceiveNext();
             netRot = (Quaternion)stream.ReceiveNext();
             netScale = (Vector3)stream.ReceiveNext();
             netHard = (bool)stream.ReceiveNext();
+
+            double sent = info.SentServerTime;
+            if (lastSent > 0 && sent > lastSent)
+            {
+                float dt = (float)(sent - lastSent);
+                if (dt > 0.005f && dt < 1f) netVel = (p - netPos) / dt;
+            }
+            lastSent = sent;
+            recvTime = Time.time;
+            netPos = p;
+
             if (!got)
             {
                 got = true;
@@ -144,46 +200,82 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
         baseColor = ColorOf(element);
         visual = new GameObject("Visual").transform;
         visual.SetParent(transform, false);
-        GameObject v = visual.gameObject;
+        bool showNow = false;
 
+        // 1) the real thing: same prefab the owner's bending script spawned
+        GameObject prefab = SpellVisualLibrary.Find(visualKey);
+        if (prefab != null)
+        {
+            GameObject inst = SpellVisualClone.Make(prefab);
+            if (inst != null)
+            {
+                inst.transform.SetParent(visual, false);
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one;
+                SpellVisualClone.Begin(inst);
+                usesPrefab = true;
+                AddFullVisual(ownerActor, 1);
+            }
+        }
+
+        // 2) placeholders when the prefab is unknown
         switch (kind)
         {
             case Kind.Projectile:
-            {
-                v.AddComponent<MeshFilter>().sharedMesh = Mesh(PrimitiveType.Sphere);
-                rend = v.AddComponent<MeshRenderer>();
-                rend.material = Mat(baseColor);
-                TrailRenderer tr = v.AddComponent<TrailRenderer>();
-                tr.time = 0.25f; tr.widthMultiplier = 0.1f; tr.material = Mat(baseColor);
-                Color end = baseColor; end.a = 0f;
-                tr.startColor = baseColor; tr.endColor = end;
+                if (!usesPrefab)
+                {
+                    visual.gameObject.AddComponent<MeshFilter>().sharedMesh = Mesh(PrimitiveType.Sphere);
+                    rend = visual.gameObject.AddComponent<MeshRenderer>();
+                    rend.material = Mat(baseColor);
+                    TrailRenderer tr = visual.gameObject.AddComponent<TrailRenderer>();
+                    tr.time = 0.3f; tr.widthMultiplier = 0.14f; tr.material = Mat(baseColor);
+                    Color end = baseColor; end.a = 0f;
+                    tr.startColor = baseColor; tr.endColor = end;
+                    netPos = transform.position; netRot = transform.rotation; netScale = Vector3.one * 0.2f;
+                    transform.localScale = netScale;
+                    got = true; showNow = true;
+                }
                 break;
-            }
+
             case Kind.Shield:
-            {
-                v.AddComponent<MeshFilter>().sharedMesh = Mesh(PrimitiveType.Sphere);
-                rend = v.AddComponent<MeshRenderer>();
-                Color c = baseColor; c.a = 0.4f;
-                rend.material = Mat(c);
-                BoxCollider box = gameObject.AddComponent<BoxCollider>();
-                box.size = new Vector3(0.85f, 0.95f, 0.85f);
-                Rigidbody rb = gameObject.AddComponent<Rigidbody>();
-                rb.isKinematic = true; rb.useGravity = false;
-                RemoteDamageable rd = gameObject.AddComponent<RemoteDamageable>();
-                rd.countsAsDealt = false;
+                {
+                    if (!usesPrefab)
+                    {
+                        visual.gameObject.AddComponent<MeshFilter>().sharedMesh = Mesh(PrimitiveType.Sphere);
+                        rend = visual.gameObject.AddComponent<MeshRenderer>();
+                        Color c = baseColor; c.a = 0.4f;
+                        rend.material = Mat(c);
+                    }
+                    // collider + damage forwarding always, so enemy orbs hit this shield
+                    BoxCollider box = gameObject.AddComponent<BoxCollider>();
+                    box.size = new Vector3(0.85f, 0.95f, 0.85f);
+                    Rigidbody rb = gameObject.AddComponent<Rigidbody>();
+                    rb.isKinematic = true; rb.useGravity = false;
+                    RemoteDamageable rd = gameObject.AddComponent<RemoteDamageable>();
+                    rd.countsAsDealt = false;
+                    break;
+                }
+
+            case Kind.Zone:
+                if (!usesPrefab)
+                {
+                    visual.gameObject.AddComponent<MeshFilter>().sharedMesh = Mesh(PrimitiveType.Cylinder);
+                    rend = visual.gameObject.AddComponent<MeshRenderer>();
+                    Color c = baseColor; c.a = 0.3f;
+                    rend.material = Mat(c);
+                    float d = Mathf.Max(0.3f, radius * 2f);
+                    visual.localScale = new Vector3(d, 1.1f, d);
+                    visual.localPosition = new Vector3(0f, 1.1f, 0f);
+                    netPos = transform.position; netRot = Quaternion.identity; netScale = Vector3.one;
+                    got = true; showNow = true;
+                }
                 break;
-            }
-            default: // Zone: translucent disc marking the impact/hazard area
-            {
-                v.AddComponent<MeshFilter>().sharedMesh = Mesh(PrimitiveType.Cylinder);
-                rend = v.AddComponent<MeshRenderer>();
-                Color c = baseColor; c.a = 0.35f;
-                rend.material = Mat(c);
-                visual.localScale = new Vector3(Mathf.Max(0.2f, radius * 2f), 0.02f, Mathf.Max(0.2f, radius * 2f));
+
+            default: // Kind.Visual: nothing to show without the prefab
                 break;
-            }
         }
-        visual.gameObject.SetActive(false); // until first data arrives
+        visual.gameObject.SetActive(showNow);
     }
 
     static Mesh Mesh(PrimitiveType t)
@@ -197,10 +289,18 @@ public class SpellProxy : MonoBehaviourPun, IPunObservable, IPunInstantiateMagic
         return m;
     }
 
-    static Material Mat(Color c)
+    Material Mat(Color c)
     {
-        Shader s = Shader.Find("Sprites/Default");
-        Material m = new Material(s);
+        Material m;
+        if (spellMaterial != null) m = new Material(spellMaterial);
+        else
+        {
+            Shader s = Shader.Find("Sprites/Default");
+            if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
+            if (s == null) s = Shader.Find("Unlit/Color");
+            if (s == null) s = Shader.Find("Standard");
+            m = new Material(s);
+        }
         m.color = c;
         return m;
     }

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Photon.Pun;
 using UnityEngine;
 
 /// <summary>
@@ -31,6 +32,10 @@ public class FighterRig : MonoBehaviour
 
     IEnumerator Start()
     {
+        if (GetComponent<SpellAutoTracker>() == null) gameObject.AddComponent<SpellAutoTracker>();
+        if (GetComponent<UltNetSender>() == null) gameObject.AddComponent<UltNetSender>(); // streams your ultimates to the opponent
+        if (PhotonNetwork.SerializationRate < 20) PhotonNetwork.SerializationRate = 20; // smoother remote spells
+
         if (selector == null) selector = FindFirstObjectByType<ElementMenuSelector>(FindObjectsInactive.Include);
         // let ElementMenuSelector.Start() finish building its menu / bender lists first
         yield return null;
@@ -49,17 +54,30 @@ public class FighterRig : MonoBehaviour
         Collect("WaterHandBender"); Collect("AirHandBender"); Collect("FireHandBender"); Collect("EarthHandBender");
         Collect("WaterUltimateController"); Collect("AirUltimateController");
         Collect("FireUltimateController"); Collect("EarthUltimateController");
+        // anything else that runs ultimates or combos is paused between rounds too
+        CollectContaining("Ultimate"); CollectContaining("Combo");
         if (selector != null) gated.Add(selector);
 
         ready = true;
         SetBendingAllowed(requested);
+        SpellPurge.Mark(); // baseline for round cleanup / effect mirroring
     }
 
     void Collect(string typeName)
     {
         // scene-wide: in ElementalArena the benders live in other prefabs, not under this rig
         foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            if (mb != null && mb.GetType().Name == typeName) gated.Add(mb);
+            if (mb != null && mb.GetType().Name == typeName && !gated.Contains(mb)) gated.Add(mb);
+    }
+
+    void CollectContaining(string part)
+    {
+        System.Reflection.Assembly mine = typeof(FighterRig).Assembly; // project scripts only
+        foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (mb == null || mb.GetType().Assembly != mine || mb is FighterRig) continue;
+            if (mb.GetType().Name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0 && !gated.Contains(mb)) gated.Add(mb);
+        }
     }
 
     public void SetBendingAllowed(bool on)

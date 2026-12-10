@@ -22,6 +22,8 @@ public class RemoteDamageable : MonoBehaviour, IDamageable
     public void TakeDamage(float damage, ElementType element, GameObject attacker)
     {
         if (pv == null || pv.IsMine || damage <= 0f) return;
+        MatchManager m = MatchManager.Instance;
+        if (m != null && !m.FightingNow) return; // nothing lands outside a live round
         pending += damage;
         pendingElement = element;
         if (countsAsDealt) MatchStats.DamageDealt += damage;

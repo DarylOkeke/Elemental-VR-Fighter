@@ -49,7 +49,10 @@ public static class BendingFightSetup
     static void Menu6() { notes.Clear(); if (OpenSceneByName("LobbyScene")) RetargetLobby("ElementalArena"); Done("Lobby retarget"); }
 
     [MenuItem("Bending/Fight/7. Set Up ElementalArena For Multiplayer")]
-    static void Menu7() { notes.Clear(); BuildPrefabs(); if (OpenSceneByName("ElementalArena")) { SetupArena(); Validate(); } Done("ElementalArena setup"); }
+    static void Menu7() { notes.Clear(); BuildPrefabs(); if (OpenSceneByName("ElementalArena")) { SetupArena(); BuildLibrary(); Validate(); } Done("ElementalArena setup"); }
+
+    [MenuItem("Bending/Fight/8. Build Spell Visual Library (full-quality remote spells)")]
+    static void Menu8() { notes.Clear(); BuildLibrary(); Done("Spell visual library"); }
 
     // ------------------------------------------------------------------ prefabs
 
@@ -65,6 +68,17 @@ public static class BendingFightSetup
         PhotonView pv = go.AddComponent<PhotonView>();
         SpellProxy sp = go.AddComponent<SpellProxy>();
         Observe(pv, sp, ViewSynchronization.Unreliable);
+
+        // a material ASSET referenced by the prefab keeps its shader in device builds (Shader.Find alone can fail there)
+        string matPath = dir + "/SpellProxyMat.mat";
+        Material spellMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (spellMat == null)
+        {
+            Shader sh = Shader.Find("Sprites/Default");
+            if (sh != null) { spellMat = new Material(sh); AssetDatabase.CreateAsset(spellMat, matPath); }
+            else notes.Add("WARNING: shader 'Sprites/Default' not found; remote spells will use a fallback shader.");
+        }
+        sp.spellMaterial = spellMat;
         PrefabUtility.SaveAsPrefabAsset(go, dir + "/SpellProxy.prefab");
         UnityEngine.Object.DestroyImmediate(go);
         notes.Add("Built " + dir + "/SpellProxy.prefab");
@@ -367,6 +381,88 @@ public static class BendingFightSetup
         GameObject g = GameObject.Find(name);
         if (g == null) { g = new GameObject(name); g.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f)); }
         return g.transform;
+    }
+
+    // ------------------------------------------------------------------ spell visual library
+
+    /// <summary>
+    /// Open the arena scene first. Collects every prefab asset that the project's scripts in this scene reference
+    /// (orbs, walls, ultimates, effects), plus the prefabs those reference, and stores them in Resources so other
+    /// players can show the same visuals.
+    /// </summary>
+    static void BuildLibrary()
+    {
+        Assembly projectAsm = typeof(SpellProxy).Assembly;
+        Dictionary<string, GameObject> found = new Dictionary<string, GameObject>();
+        Queue<GameObject> queue = new Queue<GameObject>();
+
+        foreach (MonoBehaviour mb in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (mb == null || mb.GetType().Assembly != projectAsm) continue;
+            CollectPrefabRefs(new SerializedObject(mb), found, queue);
+        }
+        int guard = 0;
+        while (queue.Count > 0 && guard++ < 500)
+        {
+            GameObject p = queue.Dequeue();
+            foreach (MonoBehaviour mb in p.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (mb == null || mb.GetType().Assembly != projectAsm) continue;
+                CollectPrefabRefs(new SerializedObject(mb), found, null);
+            }
+        }
+
+        string dir = ResDir();
+        string path = dir + "/SpellVisualLibrary.asset";
+        SpellVisualLibrary lib = AssetDatabase.LoadAssetAtPath<SpellVisualLibrary>(path);
+        if (lib == null)
+        {
+            lib = ScriptableObject.CreateInstance<SpellVisualLibrary>();
+            AssetDatabase.CreateAsset(lib, path);
+        }
+        lib.entries = found.Select(kv => new SpellVisualLibrary.Entry { key = kv.Key, prefab = kv.Value }).ToList();
+        EditorUtility.SetDirty(lib);
+        AssetDatabase.SaveAssets();
+
+        notes.Add("SpellVisualLibrary: " + found.Count + " prefabs -> " + path);
+        notes.Add("  " + string.Join(", ", found.Keys.Take(25).ToArray()) + (found.Count > 25 ? ", ..." : ""));
+        if (found.Count == 0) notes.Add("WARNING: nothing found - open the arena scene (with the bending prefabs in it) before running this.");
+    }
+
+    static void CollectPrefabRefs(SerializedObject so, Dictionary<string, GameObject> found, Queue<GameObject> queue)
+    {
+        SerializedProperty it = so.GetIterator();
+        bool enter = true;
+        while (it.NextVisible(enter))
+        {
+            enter = true;
+            if (it.propertyType != SerializedPropertyType.ObjectReference) continue;
+
+            UnityEngine.Object o = it.objectReferenceValue;
+            GameObject go = o as GameObject;
+            if (go == null && o is Component) go = ((Component)o).gameObject;
+            if (go == null) continue;
+
+            string p = AssetDatabase.GetAssetPath(go);
+            if (string.IsNullOrEmpty(p) || !p.StartsWith("Assets/")) continue;   // scene objects and packages
+            GameObject root = go.transform.root.gameObject;
+            if (!PrefabUtility.IsPartOfPrefabAsset(root)) continue;
+            if (root.GetComponentInChildren<PhotonView>(true) != null) continue;          // networked prefabs (avatars, proxies)
+            if (root.GetComponentInChildren<Canvas>(true) != null) continue;               // UI
+            if (root.GetComponentInChildren<SkinnedMeshRenderer>(true) != null) continue;  // characters
+            if (found.ContainsKey(root.name)) continue;
+
+            found[root.name] = root;
+            if (queue != null) queue.Enqueue(root);
+        }
+    }
+
+    static string ResDir()
+    {
+        string npPath = AssetDatabase.FindAssets("NetworkedPlayer t:Prefab").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault();
+        string dir = npPath != null ? Path.GetDirectoryName(npPath).Replace('\\', '/') : "Assets/Resources";
+        Directory.CreateDirectory(dir);
+        return dir;
     }
 
     // ------------------------------------------------------------------ retarget lobby + ElementalArena
