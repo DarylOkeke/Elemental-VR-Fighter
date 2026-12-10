@@ -17,6 +17,23 @@ public static class SpellPurge
     static readonly HashSet<GameObject> baseline = new HashSet<GameObject>(); // object references, no instance IDs needed
     public static bool Ready { get; private set; }
 
+    // The baseline is static and survives scene loads, but the rig can too. After going back to the lobby and
+    // joining again, the new arena's root objects were all "not in the baseline", so the next round purge
+    // destroyed the whole arena. Forget the baseline whenever a scene is loaded; the match re-marks it.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Hook()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode != LoadSceneMode.Single) return;
+        baseline.Clear();
+        Ready = false;
+    }
+
     public static void Mark()
     {
         baseline.Clear();
